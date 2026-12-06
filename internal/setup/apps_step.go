@@ -14,7 +14,7 @@ import (
 
 // appServices are deployed by the apps step: the wired apps and their
 // helpers.
-var appServices = append(slices.Clone(wiring.Apps), "flaresolverr", "unpackerr")
+var appServices = append(slices.Clone(wiring.Apps), wiring.Helpers...)
 
 // folders resolves configured folders on the share once per task.
 func (s *Service) folders(e *env) wiring.Folders {

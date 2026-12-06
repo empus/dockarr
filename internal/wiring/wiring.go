@@ -19,6 +19,10 @@ import (
 // and Bazarr connect to Sonarr and Radarr.
 var Apps = []string{"sonarr", "radarr", "prowlarr", "bazarr"}
 
+// Helpers run beside the apps: FlareSolverr and Unpackerr need no setup;
+// qbit_manage, Cleanuparr and Recyclarr are configured by Wire.
+var Helpers = []string{"flaresolverr", "unpackerr", "qbit_manage", "cleanuparr", "recyclarr"}
+
 // wireOrder is the order Wire configures in: SABnzbd first (Sonarr and
 // Radarr test its categories), then the apps, then the helpers that connect
 // to them.
@@ -189,6 +193,15 @@ func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
 		}
 		f.Status, f.Detail = c.result()
 		out = append(out, f)
+	}
+	for _, id := range Helpers {
+		if r.enabled(id) {
+			f := Finding{ID: id, Label: r.name(id), Status: OK, Detail: "running"}
+			if !r.running(ctx, id) {
+				f.Status, f.Detail = Fail, "not running. Deploy and connect starts it."
+			}
+			out = append(out, f)
+		}
 	}
 	return out
 }
