@@ -14,7 +14,7 @@ export function useIndexers() {
   return useQuery({ queryKey: key, queryFn: () => unwrap(api.GET('/api/indexers')) })
 }
 
-/** Private trackers Prowlarr can add; fetched only while picking one. */
+/** Indexers Prowlarr can add (private trackers and Usenet indexers); fetched only while picking one. */
 export function useIndexerDefs(enabled: boolean) {
   return useQuery({
     queryKey: [...key, 'definitions'],
@@ -46,5 +46,32 @@ export function useTestIndexer() {
   return useMutation({
     mutationFn: (id: number) => unwrap(api.POST('/api/indexers/{id}/test', { params: { path: { id } } })),
     onSettled: () => qc.invalidateQueries({ queryKey: key, exact: true }),
+  })
+}
+
+/** An indexer's form with its current values, for editing. */
+export function useIndexerSettings(id: number | null) {
+  return useQuery({
+    queryKey: [...key, id],
+    queryFn: () => unwrap(api.GET('/api/indexers/{id}', { params: { path: { id: id ?? 0 } } })),
+    enabled: id !== null,
+    gcTime: 0, // read it fresh each time the dialog opens
+  })
+}
+
+export function useUpdateIndexer() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, values }: { id: number; values: Record<string, unknown> }) =>
+      unwrap(api.PUT('/api/indexers/{id}', { params: { path: { id } }, body: { values } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key, exact: true }),
+  })
+}
+
+export function useRemoveIndexer() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/indexers/{id}', { params: { path: { id } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key, exact: true }),
   })
 }

@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { densityPref, sidebarPref } from '../../lib/prefs'
 import { PasskeysPanel } from './PasskeysPanel'
-import { Segmented } from './Segmented'
+import { Segmented } from '../../components/ui/Segmented'
 import styles from './SettingsPage.module.css'
 
 export function SettingsPage() {

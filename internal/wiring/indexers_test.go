@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -40,7 +41,11 @@ const schemaJSON = `[
    {"name":"baseSettings.queryLimit","label":"Query Limit","type":"number","advanced":true}]},
  {"name":"Public","definitionName":"public","implementation":"Cardigann","privacy":"public","fields":[]},
  {"name":"Torznab","implementation":"Torznab","privacy":"private","fields":[]},
- {"name":"Captcha","definitionName":"captcha","implementation":"Cardigann","privacy":"private","fields":[{"name":"c","type":"cardigannCaptcha"}]}
+ {"name":"Captcha","definitionName":"captcha","implementation":"Cardigann","privacy":"private","fields":[{"name":"c","type":"cardigannCaptcha"}]},
+ {"name":"Newznab","implementation":"Newznab","definitionName":"Newznab","protocol":"usenet","privacy":"private",
+  "fields":[{"name":"baseUrl","label":"URL","type":"textbox"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"},
+   {"name":"categories","label":"Categories","type":"select","value":[]}],
+  "presets":[{"name":"NZBgeek","fields":[{"name":"baseUrl","label":"URL","type":"textbox","value":"https://api.nzbgeek.info"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"}]}]}
 ]`
 
 func (f *fakeProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -78,6 +83,32 @@ func (f *fakeProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case path == "/indexer":
 		reply(f.added)
+	case strings.HasPrefix(path, "/indexer/") && path != "/indexer/test":
+		var id int
+		fmt.Sscanf(strings.TrimPrefix(path, "/indexer/"), "%d", &id)
+		if id < 1 || id > len(f.added) || f.added[id-1] == nil {
+			http.NotFound(w, r)
+			return
+		}
+		switch r.Method {
+		case http.MethodDelete:
+			f.added[id-1] = nil
+		case http.MethodPut:
+			var p provider
+			json.NewDecoder(r.Body).Decode(&p)
+			if pw := p.field("password"); pw != "********" && pw != "right" {
+				w.WriteHeader(http.StatusBadRequest)
+				w.Write([]byte(`[{"errorMessage":"Invalid login"}]`))
+				return
+			}
+			f.added[id-1] = p
+		default: // Prowlarr masks secrets
+			b, _ := json.Marshal(f.added[id-1])
+			var p provider
+			json.Unmarshal(b, &p)
+			p.set("password", "********")
+			reply(p)
+		}
 	case path == "/log" && f.logReads == 0:
 		f.logReads++ // Prowlarr logs just after it answers
 		reply(map[string]any{"records": []any{}})
@@ -116,8 +147,22 @@ func TestIndexers(t *testing.T) {
 	w.HostAddr = "127.0.0.1"
 
 	defs, err := w.IndexerDefs(ctx)
-	if err != nil || len(defs) != 2 || defs[1].ID != "tracker" {
-		t.Fatalf("defs = %+v, %v (only private trackers, no generic feeds)", defs, err)
+	var names []string
+	for _, d := range defs {
+		names = append(names, d.Name+"/"+d.Protocol)
+	}
+	if err != nil || strings.Join(names, ",") != "Another Newznab indexer/usenet,Captcha/torrent,NZBgeek/usenet,Tracker/torrent" {
+		t.Fatalf("defs = %v, %v (private trackers and Usenet indexers, no generic torrent feeds)", names, err)
+	}
+	geek, _ := w.IndexerForm(ctx, "newznab:NZBgeek")
+	if len(geek.Fields) != 2 || geek.Fields[0].Value != "https://api.nzbgeek.info" || geek.Fields[1].Type != "secret" || geek.Protocol != "usenet" {
+		t.Errorf("NZBgeek form = %+v", geek)
+	}
+	if other, _ := w.IndexerForm(ctx, "Newznab"); len(other.Fields) != 3 || other.Fields[0].Name != nameField || other.Fields[1].Type != "text" {
+		t.Errorf("generic Newznab form = %+v (a name, its address and an API key)", other.Fields)
+	}
+	if _, err := w.AddIndexer(ctx, "Newznab", map[string]any{"baseUrl": "https://nzb.example"}); err == nil || !strings.Contains(err.Error(), "name") {
+		t.Errorf("a generic indexer needs a name: %v", err)
 	}
 	f, _ := w.IndexerForm(ctx, "tracker")
 	types := map[string]string{}
@@ -147,7 +192,30 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("saved = %v", p)
 	}
 	list, _ := w.Indexers(ctx)
-	if len(list) != 1 || !list[0].Flaresolverr || list[0].Name != "Tracker" {
+	if len(list) != 1 || !list[0].Flaresolverr || list[0].Name != "Tracker" || list[0].Protocol != "torrent" {
 		t.Errorf("list = %+v", list)
+	}
+
+	// Editing: secrets come back empty, and an empty one keeps the saved value.
+	ef, err := w.IndexerSettings(ctx, 1)
+	for _, fd := range ef.Fields {
+		if fd.Name == "password" && (fd.Value != "" || !fd.Saved) {
+			t.Errorf("password field = %+v, %v", fd, err)
+		}
+	}
+	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{"username": "me2", "password": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if p := fp.added[0]; p.field("username") != "me2" || p.field("password") != "********" {
+		t.Errorf("updated = %v", p)
+	}
+	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{"password": "bad"}); !errors.As(err, &rj) {
+		t.Errorf("a wrong login on edit = %v", err)
+	}
+	if err := w.RemoveIndexer(ctx, 1); err != nil || fp.added[0] != nil {
+		t.Errorf("remove = %v", err)
+	}
+	if err := w.RemoveIndexer(ctx, 1); !errors.As(err, &rj) {
+		t.Errorf("removing it twice = %v", err)
 	}
 }

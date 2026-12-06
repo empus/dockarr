@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,22 +14,25 @@ import (
 )
 
 // Indexers are added in Prowlarr, which syncs them to Sonarr and Radarr.
-// dockarr offers Prowlarr's own definitions of private trackers and shows
-// the fields each one needs; credentials go straight to Prowlarr and are
-// never stored by dockarr.
+// dockarr offers Prowlarr's own definitions (private torrent trackers, and
+// Usenet indexers: Prowlarr's Newznab presets such as NZBgeek, or any other
+// Newznab address) and shows the fields each one needs; credentials go
+// straight to Prowlarr and are never stored by dockarr.
 
-// IndexerDef is one tracker Prowlarr knows.
+// IndexerDef is one indexer Prowlarr knows.
 type IndexerDef struct {
 	ID          string `json:"id" doc:"Definition to pass when adding it"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Language    string `json:"language"`
+	Protocol    string `json:"protocol" enum:"torrent,usenet"`
 }
 
 // Indexer is one indexer in Prowlarr.
 type Indexer struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
+	Protocol     string `json:"protocol" enum:"torrent,usenet"`
 	Enabled      bool   `json:"enabled"`
 	Flaresolverr bool   `json:"flaresolverr" doc:"Goes through FlareSolverr"`
 	Problem      string `json:"problem,omitempty" doc:"Prowlarr's last error, while it's backing off"`
@@ -43,8 +45,15 @@ type Rejected struct{ Message string }
 func (e *Rejected) Error() string { return e.Message }
 
 // Prowlarr's generic indexers need a feed URL rather than a login; they're
-// not trackers to pick from a list.
+// not trackers to pick from a list. Newznab is offered for Usenet, through
+// its presets and as "another Newznab indexer".
 var generic = []string{"Newznab", "Torznab", "Torrent RSS Feed"}
+
+const (
+	newznab   = "Newznab"
+	idKey     = "_dockarr_id" // a preset's definition ID; removed before saving
+	nameField = "_name"       // the form field that names a generic indexer
+)
 
 // schemaCache holds Prowlarr's definitions (6 MB) for an hour.
 type schemaCache struct {
@@ -76,9 +85,14 @@ func (w *Wirer) definitions(ctx context.Context, a api) ([]provider, error) {
 	if err := a.get(ctx, "/indexer/schema", &all); err != nil {
 		return nil, fmt.Errorf("read Prowlarr's indexer list: %w", err)
 	}
-	defs := all[:0]
+	defs := []provider{}
 	for _, p := range all {
-		if p["privacy"] == "private" && !slices.Contains(generic, str(p["implementation"])) {
+		impl := str(p["implementation"])
+		switch {
+		case impl == newznab:
+			defs = append(defs, newznabDefs(p)...)
+		case slices.Contains(generic, impl):
+		case str(p["protocol"]) == "usenet", p["privacy"] == "private":
 			defs = append(defs, p)
 		}
 	}
@@ -89,15 +103,54 @@ func (w *Wirer) definitions(ctx context.Context, a api) ([]provider, error) {
 	return defs, nil
 }
 
+// newznabDefs turns Prowlarr's Newznab definition into one definition per
+// preset (NZBgeek, DrunkenSlug…), filled in from the generic one, plus the
+// generic one for any other Newznab indexer.
+func newznabDefs(p provider) []provider {
+	presets, _ := p["presets"].([]any)
+	delete(p, "presets")
+	var out []provider
+	for _, x := range presets {
+		pm, ok := x.(map[string]any)
+		if !ok {
+			continue
+		}
+		for k, v := range p {
+			if _, set := pm[k]; !set {
+				pm[k] = v
+			}
+		}
+		pm[idKey] = "newznab:" + str(pm["name"])
+		out = append(out, pm)
+	}
+	p["name"], p["description"] = "Another Newznab indexer", "Any Usenet indexer that speaks Newznab: its address and your API key"
+	return append(out, p)
+}
+
 func defID(p provider) string {
-	if id := str(p["definitionName"]); id != "" {
-		return id
+	for _, k := range []string{idKey, "definitionName"} {
+		if id := str(p[k]); id != "" {
+			return id
+		}
 	}
 	return str(p["implementation"])
 }
 
+// isGeneric is an indexer defined by its address, not a site Prowlarr knows.
+func isGeneric(p provider) bool {
+	impl, def := str(p["implementation"]), str(p["definitionName"])
+	return slices.Contains(generic, impl) && p[idKey] == nil && (def == "" || strings.EqualFold(def, impl))
+}
+
 func def(p provider) IndexerDef {
-	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"])}
+	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]), Protocol: protocol(p)}
+}
+
+func protocol(p provider) string {
+	if str(p["protocol"]) == "usenet" {
+		return "usenet"
+	}
+	return "torrent"
 }
 
 // prowlarr starts a pass for an indexer request.
@@ -113,7 +166,8 @@ func (w *Wirer) prowlarr(ctx context.Context) (*run, api, error) {
 	return r, a, err
 }
 
-// IndexerDefs lists the private trackers Prowlarr can add.
+// IndexerDefs lists the indexers Prowlarr can add: private trackers and
+// Usenet indexers.
 func (w *Wirer) IndexerDefs(ctx context.Context) ([]IndexerDef, error) {
 	_, a, err := w.prowlarr(ctx)
 	if err != nil {
@@ -151,7 +205,7 @@ func (w *Wirer) find(ctx context.Context, a api, id string) (provider, error) {
 	}
 	i := slices.IndexFunc(defs, func(p provider) bool { return defID(p) == id })
 	if i < 0 {
-		return nil, &Rejected{"Prowlarr has no private indexer " + id}
+		return nil, &Rejected{"Prowlarr has no indexer " + id}
 	}
 	// A deep copy, so filling it in doesn't change the cache.
 	b, _ := json.Marshal(defs[i])
@@ -171,19 +225,10 @@ func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any
 	if err != nil {
 		return Indexer{}, err
 	}
-	f := form(p)
-	if f.Unsupported != "" {
-		return Indexer{}, &Rejected{f.Unsupported}
+	if err := apply(p, values, false); err != nil {
+		return Indexer{}, err
 	}
-	for name, v := range values {
-		i := slices.IndexFunc(f.Fields, func(fd IndexerField) bool { return fd.Name == name && fd.Type != "info" })
-		if i < 0 {
-			return Indexer{}, &Rejected{"unknown field " + name}
-		}
-		if err := f.Fields[i].set(v); err != nil {
-			return Indexer{}, err
-		}
-	}
+	delete(p, idKey)
 	var profiles []struct{ ID int }
 	if err := a.get(ctx, "/appprofile", &profiles); err != nil || len(profiles) == 0 {
 		return Indexer{}, errors.Join(errors.New("Prowlarr has no sync profile"), err)
@@ -208,7 +253,7 @@ func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any
 		var se *statusError
 		switch {
 		case err == nil:
-			ix := Indexer{ID: saved.ID, Name: str(p["name"]), Enabled: true, Flaresolverr: flare}
+			ix := Indexer{ID: saved.ID, Name: str(p["name"]), Protocol: protocol(p), Enabled: true, Flaresolverr: flare}
 			return ix, r.syncIndexers(ctx, a)
 		case !flare && r.enabled("flaresolverr") && strings.Contains(strings.ToLower(err.Error()), "cloudflare"):
 			flare = true // try again through FlareSolverr
@@ -242,7 +287,7 @@ func (r *run) indexers(ctx context.Context, a api) ([]Indexer, error) {
 	tag, _ := r.tagID(ctx, a, "flaresolverr")
 	out := []Indexer{}
 	for _, p := range list {
-		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Enabled: p["enable"] == true}
+		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true}
 		tags, _ := p["tags"].([]any)
 		ix.Flaresolverr = tag > 0 && slices.Contains(tags, any(float64(tag)))
 		for _, s := range status {
@@ -334,64 +379,6 @@ func (r *run) command(ctx context.Context, a api, name string) error {
 	}
 }
 
-// CheckIndexers reports Prowlarr's indexers, whether Prowlarr has seen them
-// failing, and whether Sonarr and Radarr received them.
-func (w *Wirer) CheckIndexers(ctx context.Context) []Finding {
-	ix := Finding{ID: "indexers", Label: "Private indexers in Prowlarr", Status: Fail}
-	r, a, err := w.prowlarr(ctx)
-	if err != nil {
-		ix.Detail = err.Error()
-		return []Finding{ix}
-	}
-	list, err := r.indexers(ctx, a)
-	if err != nil {
-		ix.Detail = err.Error()
-		return []Finding{ix}
-	}
-	// Prowlarr's own failure tracking, not a fresh test: testing signs in to
-	// every tracker, and private trackers don't like needless requests.
-	var c checker
-	var names []string
-	for _, i := range list {
-		switch {
-		case !i.Enabled:
-			c.caution("%s is turned off", i.Name)
-		case i.Problem != "":
-			c.fail("%s is %s. Test it to see why.", i.Name, i.Problem)
-		default:
-			names = append(names, i.Name)
-		}
-	}
-	if len(list) == 0 {
-		c.fail("none yet. Add one below.")
-	} else if len(names) > 0 {
-		c.good(strings.Join(names, ", ") + " working")
-	}
-	ix.Status, ix.Detail = c.result()
-	out := []Finding{ix}
-	for _, id := range []string{"sonarr", "radarr"} {
-		if !r.enabled(id) || len(names) == 0 {
-			continue
-		}
-		f := Finding{ID: "sync-" + id, Label: r.name(id) + " has them"}
-		app, err := r.client(id)
-		var got []provider
-		if err == nil {
-			err = app.get(ctx, "/indexer", &got)
-		}
-		switch {
-		case err != nil:
-			f.Status, f.Detail = Fail, err.Error()
-		case len(got) == 0:
-			f.Status, f.Detail = Warn, "not yet. Prowlarr syncs only indexers with "+map[string]string{"sonarr": "TV", "radarr": "movie"}[id]+" categories; Sync now pushes them."
-		default:
-			f.Status, f.Detail = OK, fmt.Sprintf("%d from Prowlarr", len(got))
-		}
-		out = append(out, f)
-	}
-	return out
-}
-
 // tagID returns a tag's ID, or 0 if it doesn't exist.
 func (r *run) tagID(ctx context.Context, a api, label string) (int, error) {
 	var tags []struct {
@@ -407,76 +394,6 @@ func (r *run) tagID(ctx context.Context, a api, label string) (int, error) {
 		}
 	}
 	return 0, nil
-}
-
-// siteError keeps the site's own words from Prowlarr's message, e.g.
-// "Unable to connect to indexer, check the log … Error: Invalid login!".
-func siteError(msg string) string {
-	if i := strings.LastIndex(msg, "Error:"); i >= 0 && strings.TrimSpace(msg[i+6:]) != "" {
-		return strings.TrimSpace(msg[i+6:])
-	}
-	return msg
-}
-
-// siteAnswer returns what the site replied to a failed test, which Prowlarr
-// logs but leaves out of its API error (e.g. only "Forbidden"), as
-// ` The site said: "…"`, or "" if it didn't log one. Prowlarr writes its log
-// just after it answers, so this waits up to 3 seconds for the entry.
-func siteAnswer(ctx context.Context, a api, since time.Time) string {
-	for range 10 {
-		if said := loggedReply(ctx, a, since); said != "" {
-			return ` The site said: "` + said + `"`
-		}
-		select {
-		case <-ctx.Done():
-			return ""
-		case <-time.After(300 * time.Millisecond):
-		}
-	}
-	return ""
-}
-
-// loggedReply is the body of the newest "HTTP Error" warning Prowlarr logged
-// since a time, made readable.
-func loggedReply(ctx context.Context, a api, since time.Time) string {
-	var res struct {
-		Records []struct {
-			Time    time.Time `json:"time"`
-			Message string    `json:"message"`
-		} `json:"records"`
-	}
-	if a.get(ctx, "/log?page=1&pageSize=20&sortKey=time&sortDirection=descending&level=warn", &res) != nil {
-		return ""
-	}
-	for _, rec := range res.Records {
-		if rec.Time.Before(since.Add(-2 * time.Second)) {
-			break
-		}
-		// "HTTP Error - Res: HTTP/2.0 [GET] <url>: 403.Forbidden (38 bytes)\n<body>"
-		head, body, ok := strings.Cut(rec.Message, "\n")
-		if ok && strings.HasPrefix(head, "HTTP Error - Res:") {
-			return tidyBody(body)
-		}
-	}
-	return ""
-}
-
-// tidyBody makes a response body readable: a JSON error's message, or the
-// text of an HTML page, shortened.
-func tidyBody(body string) string {
-	var j map[string]any
-	if json.Unmarshal([]byte(body), &j) == nil {
-		for _, k := range []string{"error", "message", "msg"} {
-			if s := str(j[k]); s != "" {
-				return s
-			}
-		}
-	}
-	t := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(body, " "))), " ")
-	if len(t) > 200 {
-		t = t[:200] + "…"
-	}
-	return t
 }
 
 func str(v any) string { s, _ := v.(string); return s }

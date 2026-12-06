@@ -138,7 +138,13 @@ export function StepView({
         ))}
       </div>
 
-      {cfg.panel === 'indexers' && <IndexersPanel onChange={recheck} />}
+      {cfg.panel === 'indexers' && (
+        <IndexersPanel
+          torrent={!!stack.services.find((s) => s.id === 'qbittorrent')?.enabled}
+          usenet={!!stack.services.find((s) => s.id === 'sabnzbd')?.enabled}
+          onChange={recheck}
+        />
+      )}
       {cfg.panel === 'vpn' && <VpnStatus busy={busy} onChange={recheck} />}
 
       {links.length > 0 && (

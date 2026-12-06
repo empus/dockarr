@@ -202,7 +202,7 @@ export interface paths {
         get: operations["list-indexers"];
         put?: never;
         /**
-         * Add a private tracker to Prowlarr
+         * Add an indexer to Prowlarr
          * @description Prowlarr signs in to test it first; a wrong login or unreachable site is a 422 with Prowlarr's message. Can take up to two minutes.
          */
         post: operations["add-indexer"];
@@ -219,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Private trackers Prowlarr can add */
+        /** Indexers Prowlarr can add: private torrent trackers and Usenet indexers */
         get: operations["list-indexer-definitions"];
         put?: never;
         post?: never;
@@ -236,11 +236,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The fields a tracker needs */
+        /** The fields an indexer needs */
         get: operations["get-indexer-form"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/indexers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An indexer's form with its current values, for editing; secrets come back empty, marked as saved */
+        get: operations["get-indexer-settings"];
+        /**
+         * Change an indexer in Prowlarr
+         * @description Prowlarr tests it before saving, then syncs it to Sonarr and Radarr. An empty secret keeps the saved one.
+         */
+        put: operations["update-indexer"];
+        post?: never;
+        /** Remove an indexer from Prowlarr, and with its next sync from Sonarr and Radarr */
+        delete: operations["remove-indexer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -766,6 +788,8 @@ export interface components {
             name: string;
             /** @description Prowlarr's last error, while it's backing off */
             problem?: string;
+            /** @enum {string} */
+            protocol: "torrent" | "usenet";
         };
         IndexerDef: {
             description: string;
@@ -773,15 +797,19 @@ export interface components {
             id: string;
             language: string;
             name: string;
+            /** @enum {string} */
+            protocol: "torrent" | "usenet";
         };
         IndexerField: {
             help?: string;
             label: string;
             name: string;
             options?: components["schemas"]["IndexerOpt"][];
+            /** @description A secret that has a value; leave it empty to keep it */
+            saved?: boolean;
             /** @enum {string} */
             type: "text" | "secret" | "checkbox" | "number" | "select" | "multiselect" | "info";
-            /** @description Default value */
+            /** @description Default value, or the current one when editing (never a secret's) */
             value: unknown;
         };
         IndexerForm: {
@@ -797,6 +825,8 @@ export interface components {
             id: string;
             language: string;
             name: string;
+            /** @enum {string} */
+            protocol: "torrent" | "usenet";
             /** @description Why it can't be added from dockarr (add it in Prowlarr) */
             unsupported?: string;
         };
@@ -1047,6 +1077,18 @@ export interface components {
              */
             readonly $schema?: string;
             taskId: string;
+        };
+        "Update-indexerRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Update-indexerRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Field name to value, as listed by the indexer's form */
+            values: {
+                [key: string]: unknown;
+            };
         };
         "Update-setup-stepRequest": {
             /**
@@ -1811,6 +1853,155 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["IndexerForm"];
                 };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-indexer-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerForm"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-indexer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Update-indexerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-indexer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unprocessable Entity */
             422: {

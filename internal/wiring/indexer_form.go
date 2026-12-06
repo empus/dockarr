@@ -13,7 +13,8 @@ type IndexerField struct {
 	Label    string         `json:"label"`
 	Type     string         `json:"type" enum:"text,secret,checkbox,number,select,multiselect,info"`
 	Help     string         `json:"help,omitempty"`
-	Value    any            `json:"value" doc:"Default value"`
+	Value    any            `json:"value" doc:"Default value, or the current one when editing (never a secret's)"`
+	Saved    bool           `json:"saved,omitempty" doc:"A secret that has a value; leave it empty to keep it"`
 	Options  []IndexerOpt   `json:"options,omitempty"`
 	original map[string]any // the schema field
 }
@@ -35,6 +36,13 @@ var tags = regexp.MustCompile(`<[^>]*>`)
 
 func form(p provider) IndexerForm {
 	f := IndexerForm{IndexerDef: def(p), Fields: []IndexerField{}}
+	if isGeneric(p) {
+		name := str(p["name"])
+		if p["id"] == nil {
+			name = "" // a new one: the user names it
+		}
+		f.Fields = append(f.Fields, IndexerField{Name: nameField, Label: "Name", Type: "text", Value: name, original: map[string]any{}})
+	}
 	for _, raw := range p.fields() {
 		m, _ := raw.(map[string]any)
 		if m == nil || m["advanced"] == true || m["hidden"] == "hidden" {
@@ -49,9 +57,11 @@ func form(p provider) IndexerForm {
 			fd.Type, fd.Value = "info", strings.TrimSpace(html.UnescapeString(tags.ReplaceAllString(str(m["value"]), "")))
 		case t == "checkbox", t == "number":
 			fd.Type = t
+		case fd.Name == "baseUrl" && len(urls(p)) == 0:
+			fd.Type = "text" // a generic indexer: the user's address
 		case fd.Name == "baseUrl":
 			fd.Type = "select"
-			urls, _ := p["indexerUrls"].([]any)
+			urls := urls(p)
 			for _, u := range urls {
 				fd.Options = append(fd.Options, IndexerOpt{u, str(u)})
 			}
@@ -69,6 +79,9 @@ func form(p provider) IndexerForm {
 				om, _ := o.(map[string]any)
 				fd.Options = append(fd.Options, IndexerOpt{om["value"], str(om["name"])})
 			}
+			if len(fd.Options) == 0 {
+				continue // Prowlarr fills its options in later (e.g. a Newznab site's categories); keep its default
+			}
 		case t == "password", m["privacy"] == "password", m["privacy"] == "apiKey":
 			fd.Type = "secret"
 		default:
@@ -77,6 +90,39 @@ func form(p provider) IndexerForm {
 		f.Fields = append(f.Fields, fd)
 	}
 	return f
+}
+
+func urls(p provider) []any { u, _ := p["indexerUrls"].([]any); return u }
+
+// apply validates submitted values against an indexer's form and sets them
+// on it. When editing, an empty secret keeps the saved one.
+func apply(p provider, values map[string]any, editing bool) error {
+	f := form(p)
+	if f.Unsupported != "" {
+		return &Rejected{f.Unsupported}
+	}
+	for name, v := range values {
+		i := slices.IndexFunc(f.Fields, func(fd IndexerField) bool { return fd.Name == name && fd.Type != "info" })
+		if i < 0 {
+			return &Rejected{"unknown field " + name}
+		}
+		fd := f.Fields[i]
+		if editing && fd.Type == "secret" && v == "" {
+			continue
+		}
+		if err := fd.set(v); err != nil {
+			return err
+		}
+		if name == nameField {
+			if s := strings.TrimSpace(str(v)); s != "" {
+				p["name"] = s
+			}
+		}
+	}
+	if isGeneric(p) && str(p["name"]) == str(p["implementation"]) || p["name"] == "Another Newznab indexer" {
+		return &Rejected{"give it a name"}
+	}
+	return nil
 }
 
 // set validates one submitted value against its field and stores it.

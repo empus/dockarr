@@ -622,11 +622,19 @@
           "problem": {
             "description": "Prowlarr's last error, while it's backing off",
             "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "torrent",
+              "usenet"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
+          "protocol",
           "enabled",
           "flaresolverr"
         ],
@@ -647,13 +655,21 @@
           },
           "name": {
             "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "torrent",
+              "usenet"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "description",
-          "language"
+          "language",
+          "protocol"
         ],
         "type": "object"
       },
@@ -675,6 +691,10 @@
             },
             "type": "array"
           },
+          "saved": {
+            "description": "A secret that has a value; leave it empty to keep it",
+            "type": "boolean"
+          },
           "type": {
             "enum": [
               "text",
@@ -688,7 +708,7 @@
             "type": "string"
           },
           "value": {
-            "description": "Default value"
+            "description": "Default value, or the current one when editing (never a secret's)"
           }
         },
         "required": [
@@ -730,6 +750,13 @@
           "name": {
             "type": "string"
           },
+          "protocol": {
+            "enum": [
+              "torrent",
+              "usenet"
+            ],
+            "type": "string"
+          },
           "unsupported": {
             "description": "Why it can't be added from dockarr (add it in Prowlarr)",
             "type": "string"
@@ -740,7 +767,8 @@
           "id",
           "name",
           "description",
-          "language"
+          "language",
+          "protocol"
         ],
         "type": "object"
       },
@@ -1419,6 +1447,29 @@
         },
         "required": [
           "taskId"
+        ],
+        "type": "object"
+      },
+      "Update-indexerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Update-indexerRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {},
+            "description": "Field name to value, as listed by the indexer's form",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
         ],
         "type": "object"
       },
@@ -2369,7 +2420,7 @@
             "session": []
           }
         ],
-        "summary": "Add a private tracker to Prowlarr",
+        "summary": "Add an indexer to Prowlarr",
         "tags": [
           "indexers"
         ]
@@ -2428,7 +2479,7 @@
             "session": []
           }
         ],
-        "summary": "Private trackers Prowlarr can add",
+        "summary": "Indexers Prowlarr can add: private torrent trackers and Usenet indexers",
         "tags": [
           "indexers"
         ]
@@ -2495,7 +2546,208 @@
             "session": []
           }
         ],
-        "summary": "The fields a tracker needs",
+        "summary": "The fields an indexer needs",
+        "tags": [
+          "indexers"
+        ]
+      }
+    },
+    "/api/indexers/{id}": {
+      "delete": {
+        "operationId": "remove-indexer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove an indexer from Prowlarr, and with its next sync from Sonarr and Radarr",
+        "tags": [
+          "indexers"
+        ]
+      },
+      "get": {
+        "operationId": "get-indexer-settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexerForm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "An indexer's form with its current values, for editing; secrets come back empty, marked as saved",
+        "tags": [
+          "indexers"
+        ]
+      },
+      "put": {
+        "description": "Prowlarr tests it before saving, then syncs it to Sonarr and Radarr. An empty secret keeps the saved one.",
+        "operationId": "update-indexer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update-indexerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Indexer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change an indexer in Prowlarr",
         "tags": [
           "indexers"
         ]

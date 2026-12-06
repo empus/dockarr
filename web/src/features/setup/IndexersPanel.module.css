@@ -64,3 +64,8 @@
 .ok {
   color: var(--ok);
 }
+
+.actions {
+  display: inline-flex;
+  gap: 6px;
+}

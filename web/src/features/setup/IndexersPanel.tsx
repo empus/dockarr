@@ -1,19 +1,35 @@
 import { useState } from 'react'
-import { useIndexers, useTestIndexer } from '../../api/indexers'
+import { useIndexers, useRemoveIndexer, useTestIndexer, type Indexer } from '../../api/indexers'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
-import { AddIndexerDialog } from './AddIndexerDialog'
+import { IndexerDialog, type Protocol } from './IndexerDialog'
 import styles from './IndexersPanel.module.css'
 
-/** Prowlarr's indexers, with adding and testing. Calls onChange after an indexer is added. */
-export function IndexersPanel({ onChange }: { onChange: () => void }) {
+/**
+ * Prowlarr's indexers, with adding (torrent or Usenet), editing, testing and
+ * removing. usenet says SABnzbd is on, so Usenet indexers are offered first
+ * when there's no torrent client. Calls onChange after a change.
+ */
+export function IndexersPanel({
+  torrent,
+  usenet,
+  onChange,
+}: {
+  torrent: boolean
+  usenet: boolean
+  onChange: () => void
+}) {
   const { data: indexers = [], error, isLoading } = useIndexers()
   const test = useTestIndexer()
-  const [adding, setAdding] = useState(false)
+  const remove = useRemoveIndexer()
+  const [dialog, setDialog] = useState<{ editing: number | null } | null>(null)
+  const [removing, setRemoving] = useState<Indexer | null>(null)
   const [results, setResults] = useState<Record<number, string>>({})
+  const first: Protocol = !torrent && usenet ? 'usenet' : 'torrent'
 
-  useHotkeys([{ keys: 'a', label: 'Add indexer', group: 'Setup', run: () => setAdding(true) }])
+  useHotkeys([{ keys: 'a', label: 'Add indexer', group: 'Setup', run: () => setDialog({ editing: null }) }])
 
   const runTest = (id: number) => {
     setResults((r) => ({ ...r, [id]: 'Testing…' }))
@@ -22,6 +38,10 @@ export function IndexersPanel({ onChange }: { onChange: () => void }) {
       onError: (e) => setResults((r) => ({ ...r, [id]: e.message })),
     })
   }
+  const done = () => {
+    setDialog(null)
+    onChange()
+  }
 
   return (
     <section className={styles.panel} aria-labelledby="indexers-title">
@@ -29,7 +49,7 @@ export function IndexersPanel({ onChange }: { onChange: () => void }) {
         <h3 id="indexers-title" className={styles.title}>
           Indexers in Prowlarr
         </h3>
-        <Button variant="primary" shortcut="a" onClick={() => setAdding(true)}>
+        <Button variant="primary" shortcut="a" onClick={() => setDialog({ editing: null })}>
           Add indexer
         </Button>
       </div>
@@ -40,12 +60,17 @@ export function IndexersPanel({ onChange }: { onChange: () => void }) {
       ) : isLoading ? (
         <p className="muted">Loading…</p>
       ) : indexers.length === 0 ? (
-        <p className="muted">None yet. Add the private trackers you have accounts with.</p>
+        <p className="muted">
+          None yet. Add the{' '}
+          {usenet && torrent ? 'private trackers and Usenet indexers' : usenet ? 'Usenet indexers' : 'private trackers'}{' '}
+          you have accounts with.
+        </p>
       ) : (
         <ul className={styles.list}>
           {indexers.map((ix) => (
             <li key={ix.id} className={styles.item}>
               <span className={styles.name}>{ix.name}</span>
+              <Badge>{ix.protocol === 'usenet' ? 'Usenet' : 'Torrent'}</Badge>
               {!ix.enabled && <Badge tone="warn">off</Badge>}
               {ix.flaresolverr && <Badge tone="info">via FlareSolverr</Badge>}
               {ix.problem && <span className={styles.error}>{ix.problem}</span>}
@@ -54,21 +79,46 @@ export function IndexersPanel({ onChange }: { onChange: () => void }) {
                   {results[ix.id]}
                 </span>
               )}
-              <Button size="sm" onClick={() => runTest(ix.id)} disabled={test.isPending && test.variables === ix.id}>
-                Test
-              </Button>
+              <span className={styles.actions}>
+                <Button size="sm" onClick={() => runTest(ix.id)} disabled={test.isPending && test.variables === ix.id}>
+                  Test
+                </Button>
+                <Button size="sm" onClick={() => setDialog({ editing: ix.id })}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setRemoving(ix)}>
+                  Remove
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
       )}
-      <AddIndexerDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        onAdded={() => {
-          setAdding(false)
-          onChange()
-        }}
+      {remove.error && (
+        <p role="alert" className={styles.error}>
+          {remove.error.message}
+        </p>
+      )}
+      <IndexerDialog
+        open={dialog !== null}
+        editing={dialog?.editing ?? null}
+        protocol={first}
+        onClose={() => setDialog(null)}
+        onDone={done}
       />
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${removing?.name ?? ''}`}
+        confirmLabel="Remove"
+        tone="warn"
+        onConfirm={() => removing && remove.mutate(removing.id, { onSuccess: onChange })}
+        onClose={() => setRemoving(null)}
+      >
+        <p className="muted">
+          Prowlarr deletes this indexer and its login, then removes it from Sonarr and Radarr. You can add it again
+          later.
+        </p>
+      </ConfirmDialog>
     </section>
   )
 }
