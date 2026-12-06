@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
@@ -280,4 +281,36 @@ func (s *Service) gluetunLogs(ctx context.Context, w io.Writer, since time.Time)
 		}
 		fmt.Fprintln(w, "  gluetun │ "+rest)
 	}
+}
+
+// VPNStatus is gluetun's state right now, for the VPN step's live view.
+type VPNStatus struct {
+	Container string `json:"container" doc:"gluetun's container state and health, e.g. \"running healthy\", or \"not deployed\""`
+	Tunnel    string `json:"tunnel,omitempty" doc:"The tunnel's state from gluetun: running, stopped, …"`
+	ExitIP    string `json:"exitIp,omitempty"`
+	Location  string `json:"location,omitempty" doc:"The exit IP's city and country"`
+	Port      int    `json:"port,omitempty" doc:"The forwarded port, 0 if none"`
+}
+
+// VPN reads gluetun's state. It only asks gluetun (no outside lookups), so
+// it's cheap enough to poll.
+func (s *Service) VPN(ctx context.Context) VPNStatus {
+	status, health, err := s.containerState(ctx, gluetun)
+	if err != nil {
+		return VPNStatus{Container: "not deployed"}
+	}
+	v := VPNStatus{Container: strings.TrimSpace(status + " " + health)}
+	if status != "running" {
+		return v
+	}
+	var wg sync.WaitGroup
+	var st struct{ Status string }
+	var ip exitIP
+	wg.Go(func() { s.control(ctx, "/v1/vpn/status", &st) })
+	wg.Go(func() { s.control(ctx, "/v1/publicip/ip", &ip) })
+	wg.Go(func() { v.Port = s.forwardedPort(ctx) })
+	wg.Wait()
+	v.Tunnel, v.ExitIP = st.Status, ip.IP
+	v.Location = strings.Trim(ip.City+", "+ip.Country, ", ")
+	return v
 }

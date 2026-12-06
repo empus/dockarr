@@ -1457,6 +1457,44 @@
           "role"
         ],
         "type": "object"
+      },
+      "VPNStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/VPNStatus.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "container": {
+            "description": "gluetun's container state and health, e.g. \"running healthy\", or \"not deployed\"",
+            "type": "string"
+          },
+          "exitIp": {
+            "type": "string"
+          },
+          "location": {
+            "description": "The exit IP's city and country",
+            "type": "string"
+          },
+          "port": {
+            "description": "The forwarded port, 0 if none",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tunnel": {
+            "description": "The tunnel's state from gluetun: running, stopped, …",
+            "type": "string"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2878,6 +2916,42 @@
           }
         ],
         "summary": "Run a step's checks (action \"check\") or one of its actions, then its checks",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/vpn": {
+      "get": {
+        "operationId": "get-vpn-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VPNStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "gluetun's state right now: tunnel, exit IP and forwarded port",
         "tags": [
           "setup"
         ]

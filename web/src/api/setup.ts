@@ -48,3 +48,14 @@ export function useNfsExports() {
       unwrap(api.GET('/api/setup/nas/exports', { params: { query: { server } } })).then((r) => r.exports),
   })
 }
+
+export type VpnStatus = components['schemas']['VPNStatus']
+
+/** gluetun's state, refreshed every few seconds while shown. */
+export function useVpnStatus() {
+  return useQuery({
+    queryKey: [...key, 'vpn'],
+    queryFn: () => unwrap(api.GET('/api/setup/vpn')),
+    refetchInterval: 5000,
+  })
+}

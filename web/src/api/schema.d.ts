@@ -369,6 +369,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/vpn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** gluetun's state right now: tunnel, exit IP and forwarded port */
+        get: operations["get-vpn-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stack": {
         parameters: {
             query?: never;
@@ -1027,6 +1044,26 @@ export interface components {
             /** @enum {string} */
             role: "admin";
             username: string;
+        };
+        VPNStatus: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/VPNStatus.json
+             */
+            readonly $schema?: string;
+            /** @description gluetun's container state and health, e.g. "running healthy", or "not deployed" */
+            container: string;
+            exitIp?: string;
+            /** @description The exit IP's city and country */
+            location?: string;
+            /**
+             * Format: int64
+             * @description The forwarded port, 0 if none
+             */
+            port?: number;
+            /** @description The tunnel's state from gluetun: running, stopped, … */
+            tunnel?: string;
         };
     };
     responses: never;
@@ -2112,6 +2149,35 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-vpn-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VPNStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -77,6 +77,13 @@ func (s *Server) registerSetup() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID: "get-vpn-status", Method: http.MethodGet, Path: "/api/setup/vpn", Tags: tags,
+		Summary: "gluetun's state right now: tunnel, exit IP and forwarded port", Security: secured,
+	}, func(ctx context.Context, _ *struct{}) (*vpnOutput, error) {
+		return &vpnOutput{Body: s.Setup.VPN(ctx)}, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID: "list-nfs-exports", Method: http.MethodGet, Path: "/api/setup/nas/exports", Tags: tags,
 		Summary: "List a NAS's NFS exports and the clients each one allows", Security: secured, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
@@ -93,6 +100,10 @@ func (s *Server) registerSetup() {
 		}
 		return out, nil
 	})
+}
+
+type vpnOutput struct {
+	Body setup.VPNStatus
 }
 
 func setupErr(err error) error {

@@ -19,7 +19,7 @@ export type StepConfig = {
   /** Services whose web UIs this step links to, once running. */
   links?: string[]
   /** A step-specific panel shown under the settings. */
-  panel?: 'indexers'
+  panel?: 'indexers' | 'vpn'
 }
 
 export const stepConfig: Record<string, StepConfig> = {
@@ -91,6 +91,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Test kill switch', 'drops the tunnel for a moment to prove nothing gets out without it.'],
     ],
     service: { id: 'gluetun', keys: ['wireguard_private_key', 'server_countries'] },
+    panel: 'vpn',
     actions: [
       { action: 'deploy', label: 'Connect', keys: 'd' },
       {

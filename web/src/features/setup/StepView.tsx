@@ -11,6 +11,7 @@ import { CheckList } from './CheckList'
 import { IndexersPanel } from './IndexersPanel'
 import { NasMountForm } from './NasMountForm'
 import { stepConfig, type StepAction } from './steps'
+import { VpnStatus } from './VpnStatus'
 import styles from './SetupPage.module.css'
 
 /** One wizard step: what it does, its settings, its actions and its checks. */
@@ -50,10 +51,14 @@ export function StepView({
   const failing = step.checks.filter((c) => c.status === 'fail')
   const canContinue = !!step.checkedAt && failing.length === 0 && !checking
   const wanted = new Set(
-    step.checks.filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => c.fix).filter(Boolean),
+    step.checks
+      .filter((c) => c.status === 'fail' || c.status === 'warn')
+      .map((c) => c.fix)
+      .filter(Boolean),
   )
   const needsMount = failing.some((c) => c.fix === 'mount')
   const actions = cfg.actions.filter((a) => !a.onlyAsFix || wanted.has(a.action))
+  const recheck = () => onRun('check')
   const trigger = (a: StepAction) => (a.confirm ? setConfirm(a) : onRun(a.action))
 
   useHotkeys([
@@ -64,7 +69,10 @@ export function StepView({
 
   const svc = cfg.service && stack.services.find((s) => s.id === cfg.service?.id)
   const globals = cfg.global?.flatMap((k) => stack.global.filter((s) => s.key === k)) ?? []
-  const settings = [...globals, ...(cfg.service?.keys.flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []) ?? [])]
+  const settings = [
+    ...globals,
+    ...(cfg.service?.keys.flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []) ?? []),
+  ]
   const saveSettings = async (values: Record<string, string>) => {
     const isGlobal = (k: string) => globals.some((s) => s.key === k)
     const pick = (global: boolean) => Object.fromEntries(Object.entries(values).filter(([k]) => isGlobal(k) === global))
@@ -130,7 +138,8 @@ export function StepView({
         ))}
       </div>
 
-      {cfg.panel === 'indexers' && <IndexersPanel onChange={() => onRun('check')} />}
+      {cfg.panel === 'indexers' && <IndexersPanel onChange={recheck} />}
+      {cfg.panel === 'vpn' && <VpnStatus busy={busy} onChange={recheck} />}
 
       {links.length > 0 && (
         <nav className={styles.row} aria-label="Open the apps">
@@ -147,9 +156,7 @@ export function StepView({
       ) : (
         <p className="muted">{checking ? 'Checking…' : 'Not checked yet.'}</p>
       )}
-      {step.checkedAt && (
-        <p className={styles.when}>Checked {new Date(step.checkedAt).toLocaleTimeString()}</p>
-      )}
+      {step.checkedAt && <p className={styles.when}>Checked {new Date(step.checkedAt).toLocaleTimeString()}</p>}
 
       <div className={styles.footer}>
         {onBack && (
