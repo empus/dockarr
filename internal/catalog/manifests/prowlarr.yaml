@@ -11,3 +11,12 @@ ports:
   - {container: 9696, host: 9696, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
+needs_global: [app_password]
+env:
+  # Fixed here, so they can't drift: dockarr wires the apps with this key.
+  PROWLARR__AUTH__APIKEY: '{{ secret "api_key" }}'
+  PROWLARR__AUTH__METHOD: Forms
+  PROWLARR__AUTH__REQUIRED: Enabled
+settings:
+  - {key: api_key, label: API key, type: secret, generate: true, help: Generated for you. dockarr and the other apps use it to talk to this one.}
+notes: dockarr sets its login, connections and safe file handling after each deploy (Setup → Apps).

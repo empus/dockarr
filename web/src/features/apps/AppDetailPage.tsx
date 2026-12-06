@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useContainer } from '../../api/queries'
+import { useAppPorts } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { buttonClass } from '../../components/ui/Button'
@@ -27,7 +28,8 @@ export function AppDetailPage() {
   const navigate = useNavigate({ from: '/apps/$name' })
   const { data: c, error } = useContainer(name)
   const live = useStats()[c?.id ?? '']
-  const webPort = c?.ports[0]?.split(':')[0]
+  // The stack's port for its web UI (qBittorrent's is published by gluetun), else its first published port.
+  const webPort = useAppPorts()[name] ?? c?.ports[0]?.split(':')[0]
 
   useHotkeys([
     ...tabs.map((t) => ({

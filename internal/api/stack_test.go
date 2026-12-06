@@ -56,7 +56,7 @@ func TestStackAPI(t *testing.T) {
 	if key := gluetun().Settings[0]; !key.IsSet || key.Value != "" {
 		t.Fatalf("secret leaked or not saved: %+v", key)
 	}
-	tc.call("PUT", "/api/stack/services/qbittorrent", map[string]any{"values": map[string]string{"web_password": "qb-secret"}}, 204)
+	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"app_password": "app-secret"}}, 204)
 	tc.call("PUT", "/api/stack/services/gluetun", map[string]any{"values": map[string]string{"port_9999": "1"}}, 422)
 	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"data_dir": "not/absolute"}}, 422)
 

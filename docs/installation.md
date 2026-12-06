@@ -61,6 +61,7 @@ Then open <http://localhost:8484>. dockarr finds Docker Desktop's socket and CLI
 - **Share tests run on the Mac itself,** not in a container. Docker Desktop's file sharing keeps files open after they're deleted, so on NFS a removed test file would linger as `.nfs.*` until Docker Desktop restarts. The same can happen to files the stack deletes on the share. That's fine for trying dockarr out; it's one more reason to run the real stack on Linux.
 - **Scratch disk:** any folder under `/Users` or `/Volumes`. Docker Desktop shares these with containers by default.
 - **Ownership:** Docker Desktop maps file ownership itself, so dockarr doesn't `chown` the folders it creates.
+- **Reaching the apps:** dockarr isn't in a container, so it can't join the stack's network. It calls the apps through their published ports on `localhost`.
 
 A Linux VM remains the place for the real stack; the Mac is for trying dockarr out.
 
@@ -71,6 +72,7 @@ After signing in, open **Setup** and work through its steps ([details](managemen
 - **The scratch disk** mounted on the host (next section).
 - **NFS turned on for the share on your NAS**, with this VM's IP allowed. NFS has no username or password: the NAS lets each machine in by its IP. On a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then on the shared drive (e.g. `media`) turn NFS on, choose a squash mode (*Collaborative / All Squash* is recommended) and add the VM's IP. In the wizard, **Find exports** lists the paths the NAS exports and the IPs each one allows. On a UNAS with NFS v4 on, the path is `/var/nfs/shared/<drive name>`. dockarr mounts it and adds it to `/etc/fstab` for you.
 - **The folder names on that share**, if you already have some. By default dockarr uses `torrents/` for finished downloads, with `torrents/tv/` and `torrents/movies/` for qBittorrent's TV and movie categories, `tv/` and `movies/` for the library, and `usenet/` when SABnzbd is on, all at the top of the share. Change them on the setup page to match what you have, e.g. `media/TV Shows`. dockarr uses existing folders as they are, matching names case-insensitively, and leaves any other folders (`downloads/`, `music/`, `torrents/incomplete/`…) alone. Downloads in progress go to the scratch disk, not the share.
+- **An app login:** a username (default `admin`) and password you'll use for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each of them.
 - **A ProtonVPN WireGuard config with port forwarding.** In your Proton account → Downloads → WireGuard configuration: pick a platform, turn on **NAT-PMP (Port Forwarding)**, choose a P2P server, create it, and copy the `PrivateKey` value.
 
 ### Scratch disk

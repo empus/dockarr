@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
+import { useAppPorts } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Stat } from '../../components/ui/Card'
@@ -15,6 +16,7 @@ import styles from './OverviewPage.module.css'
 export function OverviewPage() {
   const { data: containers = [], error } = useContainers()
   const stats = useStats()
+  const ports = useAppPorts()
   const live = Object.values(stats)
   const running = containers.filter((c) => c.state === 'running').length
   const attention = containers.filter(needsAttention)
@@ -59,7 +61,7 @@ export function OverviewPage() {
         ) : (
           <div ref={listRef} className={styles.tiles}>
             {containers.map((c) => (
-              <ServiceTile key={c.id} container={c} stats={stats[c.id]} />
+              <ServiceTile key={c.id} container={c} stats={stats[c.id]} port={ports[c.name]} />
             ))}
           </div>
         )}

@@ -1,0 +1,254 @@
+package wiring
+
+import (
+	"bytes"
+	"context"
+	"crypto/md5"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/secrets"
+	"github.com/empus/dockarr/internal/stack"
+	"github.com/empus/dockarr/internal/store/sqlite"
+)
+
+// fakeArr is a tiny in-memory Sonarr, Radarr or Prowlarr API.
+type fakeArr struct {
+	mu        sync.Mutex
+	key       string
+	host      map[string]any
+	mm        map[string]any
+	roots     []map[string]any
+	providers map[string][]provider
+	tags      []map[string]any
+	nextID    float64
+}
+
+func newFakeArr(key string) *fakeArr {
+	return &fakeArr{key: key, nextID: 1, providers: map[string][]provider{},
+		host: map[string]any{"id": 1.0, "username": "", "password": "", "bindAddress": "*"},
+		mm:   map[string]any{"id": 1.0, "recycleBin": "", "copyUsingHardlinks": true, "setPermissionsLinux": false, "deleteEmptyFolders": false}}
+}
+
+var schemas = map[string]string{"downloadclient": "QBittorrent", "applications": "Sonarr Radarr", "indexerProxy": "FlareSolverr"}
+
+func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.URL.Path == "/login" {
+		r.ParseForm()
+		loc := "/login?loginFailed=true"
+		if r.PostForm.Get("username") == f.host["username"] && r.PostForm.Get("password") == f.host["password"] {
+			loc = "/"
+		}
+		http.Redirect(w, r, loc, http.StatusFound)
+		return
+	}
+	if r.Header.Get("X-Api-Key") != f.key {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	path := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/v3"), "/api/v1")
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	var body map[string]any
+	json.NewDecoder(r.Body).Decode(&body)
+	reply := func(v any) { json.NewEncoder(w).Encode(v) }
+	switch {
+	case path == "/system/status":
+		reply(map[string]string{"version": "1"})
+	case path == "/command":
+		w.WriteHeader(http.StatusCreated)
+	case path == "/health":
+		reply([]any{})
+	case parts[0] == "config" && parts[1] == "host":
+		if r.Method == http.MethodPut {
+			f.host = body
+		}
+		reply(f.host)
+	case parts[0] == "config" && parts[1] == "mediamanagement":
+		if r.Method == http.MethodPut {
+			f.mm = body
+		}
+		reply(f.mm)
+	case path == "/rootfolder":
+		if r.Method == http.MethodPost {
+			f.roots = append(f.roots, map[string]any{"path": body["path"], "accessible": true})
+		}
+		reply(f.roots)
+	case path == "/tag":
+		if r.Method == http.MethodPost {
+			body["id"] = f.nextID
+			f.nextID++
+			f.tags = append(f.tags, body)
+			reply(body)
+			return
+		}
+		reply(f.tags)
+	case schemas[parts[0]] != "":
+		kind := parts[0]
+		switch {
+		case len(parts) == 2 && parts[1] == "schema":
+			var out []provider
+			for _, impl := range strings.Fields(schemas[kind]) {
+				out = append(out, provider{"implementation": impl, "fields": []any{map[string]any{"name": "host", "value": "localhost"}}})
+			}
+			reply(out)
+		case len(parts) == 2 && parts[1] == "testall":
+			reply([]any{})
+		case r.Method == http.MethodPost:
+			body["id"] = f.nextID
+			f.nextID++
+			f.providers[kind] = append(f.providers[kind], body)
+		case r.Method == http.MethodPut:
+			for i, p := range f.providers[kind] {
+				if fmt.Sprint(p["id"]) == parts[1] {
+					f.providers[kind][i] = body
+				}
+			}
+		default:
+			reply(f.providers[kind])
+		}
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// fakeBazarr is a tiny Bazarr settings API.
+type fakeBazarr struct {
+	mu   sync.Mutex
+	form url.Values
+}
+
+func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.Header.Get("X-API-KEY") != "bazarrkey" {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	switch {
+	case r.URL.Path == "/api/system/status":
+		w.Write([]byte(`{}`))
+	case r.URL.Path == "/api/system/settings" && r.Method == http.MethodPost:
+		r.ParseForm()
+		f.form = r.PostForm
+		w.WriteHeader(http.StatusNoContent)
+	case r.URL.Path == "/api/system/settings":
+		v := f.form.Get
+		port := func(id string) int { n := 0; fmt.Sscan(v("settings-"+id+"-port"), &n); return n }
+		json.NewEncoder(w).Encode(map[string]any{
+			"general": map[string]any{"use_sonarr": v("settings-general-use_sonarr") == "true", "use_radarr": v("settings-general-use_radarr") == "true"},
+			"auth":    map[string]any{"type": v("settings-auth-type"), "username": v("settings-auth-username"), "password": md5hex(v("settings-auth-password"))},
+			"sonarr":  map[string]any{"ip": v("settings-sonarr-ip"), "port": port("sonarr"), "apikey": v("settings-sonarr-apikey")},
+			"radarr":  map[string]any{"ip": v("settings-radarr-ip"), "port": port("radarr"), "apikey": v("settings-radarr-apikey")},
+		})
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+type fakeDocker struct{}
+
+func (fakeDocker) Run(_ context.Context, _ io.Writer, args ...string) (string, error) {
+	if args[0] == "inspect" {
+		return "running\n", nil
+	}
+	return "", errors.New("no network") // dockarr isn't joined: host ports are used
+}
+
+type noRunner struct{}
+
+func (noRunner) Run(context.Context, io.Writer, ...string) error { return nil }
+
+func TestWireAndCheck(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := sqlite.Open(ctx, filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	box, _ := secrets.Open(filepath.Join(dir, "secret.key"))
+	stk := stack.NewManager(st, box, cat, stack.Paths{Dir: dir, AppData: filepath.Join(dir, "appdata")}, noRunner{})
+	stk.UpdateGlobal(ctx, map[string]string{"app_password": "pw"})
+
+	fakes := map[string]*fakeArr{}
+	for _, id := range []string{"sonarr", "radarr", "prowlarr"} {
+		cfg, _ := stk.Config(ctx)
+		fakes[id] = newFakeArr(cfg.Services[id].Values["api_key"])
+		srv := httptest.NewServer(fakes[id])
+		defer srv.Close()
+		mf, _ := cat.Get(id)
+		stk.UpdateService(ctx, id, nil, map[string]string{catalog.PortKey(mf.Ports[0]): srv.URL[strings.LastIndex(srv.URL, ":")+1:]})
+	}
+	bz := &fakeBazarr{}
+	bsrv := httptest.NewServer(bz)
+	defer bsrv.Close()
+	stk.UpdateService(ctx, "bazarr", nil, map[string]string{"port_6767": bsrv.URL[strings.LastIndex(bsrv.URL, ":")+1:]})
+	os.MkdirAll(filepath.Join(dir, "appdata", "bazarr", "config"), 0o755)
+	os.WriteFile(filepath.Join(dir, "appdata", "bazarr", "config", "config.yaml"), []byte("auth:\n  apikey: bazarrkey\n"), 0o600)
+
+	w := New(stk, fakeDocker{})
+	w.HostAddr, w.Wait = "127.0.0.1", time.Millisecond
+	folders := func(_ context.Context, rel string) string { return strings.ToUpper(rel[:1]) + rel[1:] } // the share has TV/, Movies/
+	var log bytes.Buffer
+	for range 2 { // the second pass must change nothing
+		if err := w.Wire(ctx, &log, folders); err != nil {
+			t.Fatalf("wire: %v\n%s", err, log.String())
+		}
+	}
+	son := fakes["sonarr"]
+	if len(son.roots) != 1 || son.roots[0]["path"] != "/data/Tv" {
+		t.Errorf("sonarr roots = %v", son.roots)
+	}
+	if dc := son.providers["downloadclient"]; len(dc) != 1 || dc[0].field("host") != "gluetun" || dc[0].field("tvCategory") != "tv" || dc[0].field("password") != "pw" {
+		t.Errorf("sonarr download clients = %v", dc)
+	}
+	if son.mm["recycleBin"] != "/data/Recycle" || son.host["username"] != "admin" {
+		t.Errorf("sonarr mm = %v, host = %v", son.mm, son.host)
+	}
+	pr := fakes["prowlarr"]
+	if apps := pr.providers["applications"]; len(apps) != 2 || apps[0].field("baseUrl") != "http://sonarr:8989" || apps[1].field("prowlarrUrl") != "http://prowlarr:9696" {
+		t.Errorf("prowlarr apps = %v", apps)
+	}
+	if px := pr.providers["indexerProxy"]; len(px) != 1 || len(px[0]["tags"].([]any)) != 1 || len(pr.tags) != 1 {
+		t.Errorf("prowlarr proxies = %v, tags = %v", px, pr.tags)
+	}
+	if bz.form.Get("settings-sonarr-ip") != "sonarr" || bz.form.Get("settings-radarr-port") != "7878" {
+		t.Errorf("bazarr form = %v", bz.form)
+	}
+
+	for _, f := range w.Check(ctx, folders) {
+		if f.Status != OK {
+			t.Errorf("%s: %s %s", f.Label, f.Status, f.Detail)
+		}
+	}
+	stk.UpdateGlobal(ctx, map[string]string{"app_password": "changed"})
+	for _, f := range w.Check(ctx, folders) {
+		if f.ID == "sonarr" && (f.Status != Fail || !strings.Contains(f.Detail, "login")) {
+			t.Errorf("changed password: %s %s", f.Status, f.Detail)
+		}
+	}
+}
+
+func md5hex(s string) string {
+	sum := md5.Sum([]byte(s))
+	return hex.EncodeToString(sum[:])
+}

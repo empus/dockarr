@@ -4,13 +4,14 @@
 
 A self-hosted web console that sets up, wires together, monitors, and manages an *arr media stack on Docker: Sonarr, Radarr, Prowlarr, qBittorrent behind a ProtonVPN gluetun tunnel, Seerr behind a Cloudflare Tunnel, and their supporting apps. Plex runs on a separate machine.
 
-> **Status: early development (Phase 3 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host (live status, stats and logs). It can also deploy and manage the media stack: choose apps, configure them, review the compose diff and apply. A setup wizard checks the host, mounts the NAS, and brings up the VPN and qBittorrent. App-to-app wiring lands in the next phase. See the [roadmap](docs/PLAN.md).
+> **Status: early development (Phase 4 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host (live status, stats and logs). It can also deploy and manage the media stack: choose apps, configure them, review the compose diff and apply. A setup wizard checks the host, mounts the NAS, brings up the VPN and qBittorrent, then deploys the other apps and connects them to each other. See the [roadmap](docs/PLAN.md).
 
 ## Features (so far)
 
 - **Overview dashboard:** running count, CPU, memory, network throughput, and a live tile for every container.
 - **Apps:** a filterable list, plus a detail page with live logs (filter, level chips, follow, wrap, download), container info, and start, stop, restart and update.
 - **Setup wizard:** host checks; scratch disk checks; NAS mount with `/etc/fstab` setup, configurable folder names (existing folders are used as they are), and write, read, hardlink and ownership tests; ProtonVPN via gluetun with exit IP, leak, port-forward and kill-switch tests; qBittorrent deployed inside the VPN and configured (folders, queue, login, forwarded port).
+- **App wiring:** one login for every app's web UI; Sonarr and Radarr get their library folder, qBittorrent with their category, a recycle bin and safe file handling; Prowlarr syncs indexers to both and uses FlareSolverr; Bazarr and Unpackerr connect to both. It runs again after every apply, and the only manual step left is adding indexers in Prowlarr. Every app has a link that opens its own web UI.
 - **Stack:** a catalog of 15 pinned services (gluetun, qBittorrent, SABnzbd, Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr, Recyclarr, Unpackerr, Seerr, cloudflared, Tautulli, Cleanuparr, qbit_manage). Turn them on or off, edit their settings, review a diff of the generated `compose.yaml`, and apply everything or one app at a time, with live output. Secrets are encrypted at rest and kept out of the compose file.
 - **Keyboard first, mouse friendly:** `⌘K`/`Ctrl K` command palette, `g`-key navigation, `j`/`k` lists, and `?` for every shortcut. Every action also works by click, and tooltips show its key.
 - **Comfortable or compact density,** and a collapsible sidebar.

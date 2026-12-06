@@ -16,6 +16,7 @@ import (
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // Check outcomes.
@@ -96,6 +97,7 @@ type Service struct {
 	stack   *stack.Manager
 	docker  host.Docker
 	machine host.Machine // where the stack's folders, mounts and ports are
+	wirer   *wiring.Wirer
 	http    *http.Client
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
 	// /cdn-cgi/trace format). Replaceable in tests.
@@ -114,7 +116,7 @@ type Service struct {
 // New wires the wizard.
 func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine) *Service {
 	s := &Service{
-		store: st, stack: stk, docker: d, machine: m,
+		store: st, stack: stk, docker: d, machine: m, wirer: wiring.New(stk, d),
 		http:     &http.Client{Timeout: 15 * time.Second},
 		TraceURL: "https://www.cloudflare.com/cdn-cgi/trace",
 		Wait:     2 * time.Second,
@@ -126,6 +128,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine) *Ser
 		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}},
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}},
+		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}},
 	}
 	return s
 }

@@ -14,4 +14,11 @@ volumes:
   - {source: data, target: /data}
 env:
   TZ: '{{ global "tz" }}'
-notes: Idle until the wiring step connects it to Sonarr and Radarr. Its web UI prints a temporary password in the logs.
+  # Watches what Sonarr and Radarr download, using their API keys.
+  UN_SONARR_0_URL: '{{ if enabled "sonarr" }}http://sonarr:8989{{ end }}'
+  UN_SONARR_0_API_KEY: '{{ if enabled "sonarr" }}{{ secretOf "sonarr" "api_key" }}{{ end }}'
+  UN_SONARR_0_PATHS_0: '{{ if enabled "sonarr" }}/data/{{ global "torrents_dir" }}{{ end }}'
+  UN_RADARR_0_URL: '{{ if enabled "radarr" }}http://radarr:7878{{ end }}'
+  UN_RADARR_0_API_KEY: '{{ if enabled "radarr" }}{{ secretOf "radarr" "api_key" }}{{ end }}'
+  UN_RADARR_0_PATHS_0: '{{ if enabled "radarr" }}/data/{{ global "torrents_dir" }}{{ end }}'
+notes: Connected to Sonarr and Radarr automatically. Its web UI prints a temporary password in its log.

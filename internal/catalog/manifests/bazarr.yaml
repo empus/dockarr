@@ -12,3 +12,4 @@ ports:
 volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
+needs_global: [app_password]

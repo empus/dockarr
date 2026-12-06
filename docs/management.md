@@ -19,7 +19,7 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 
 ## Setup
 
-**Setup** (`g w`) walks through preparing the host and the VPN download path. The Overview page shows a reminder until every step is done. Each step:
+**Setup** (`g w`) walks through preparing the host, the VPN download path and the apps. The Overview page shows a reminder until every step is done. Each step:
 
 1. explains what it does,
 2. shows the settings it needs (saving them re-runs the checks),
@@ -32,15 +32,33 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 |---|---|---|
 | **1 Host** | Nothing | Docker and Compose versions, CPU, memory, free space where Docker keeps images, whether another program already uses a port the stack needs, and the clock |
 | **2 Scratch disk** | Mount a fast disk on the host (see [installation](installation.md#scratch-disk)) and enter its path. Set when downloads pause and resume | That the folder exists and is a separate disk, its size, and a write test as the stack user. **Prepare folder** (`p`) creates `incomplete/` if it doesn't exist |
-| **3 Media share** | Enter the NAS address, then use **Find exports** to pick the export (it shows the IPs each one allows; NFS has no password). Set the folder names for torrents, TV, movies and usenet, and the TV and movie download categories, if yours differ from the defaults (`torrents`, `tv`, `movies`, `usenet`; categories `tv` and `movies`, inside the torrents folder) | **Mount and add to fstab** (on a Mac, **Mount**, into `/Volumes`) installs the NFS client if needed, test-mounts, backs up `/etc/fstab`, adds the share and mounts it. Then it lists which folders exist and whether the stack can write to them, and tests writing, reading, **hardlinks**, ownership and free space. **Create folders** (`p`) adds only the missing ones. On a Mac, **Mount** also makes macOS mount the share at startup; **Mount at startup** (`u`) does that for a share you mounted yourself |
+| **3 Media share** | Enter the NAS address, then use **Find exports** to pick the export (it shows the IPs each one allows; NFS has no password). Set the folder names for torrents, TV, movies and usenet, and the TV and movie download categories, if yours differ from the defaults (`torrents`, `tv`, `movies`, `usenet`; categories `tv` and `movies`, inside the torrents folder). Also the recycle bin folder (`recycle`) and how many days deleted media stays in it (30) | **Mount and add to fstab** (on a Mac, **Mount**, into `/Volumes`) installs the NFS client if needed, test-mounts, backs up `/etc/fstab`, adds the share and mounts it. Then it lists which folders exist and whether the stack can write to them, and tests writing, reading, **hardlinks**, ownership and free space. **Create folders** (`p`) adds only the missing ones. On a Mac, **Mount** also makes macOS mount the share at startup; **Mount at startup** (`u`) does that for a share you mounted yourself |
 | **4 VPN** | Paste your ProtonVPN WireGuard private key, and optionally countries | **Connect** (`d`) deploys gluetun and waits for the tunnel and a forwarded port. Checks: tunnel up, exit IP and country, no leak of your own IP, forwarded port. **Test kill switch** (`k`) briefly stops the tunnel and confirms nothing gets out |
-| **5 qBittorrent** | Choose the Web UI username and password and the download limit | **Deploy and configure** (`d`) starts qBittorrent inside the VPN and sets its folders, queue, login and listen port, and creates the TV and movie categories, each saving into its folder. **Sync port** (`y`) pushes the forwarded port again if they differ |
+| **5 qBittorrent** | Choose the **app login**, one username and password for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr, and the download limit | **Deploy and configure** (`d`) starts qBittorrent inside the VPN and sets its folders, queue, login and listen port, and creates the TV and movie categories, each saving into its folder. **Sync port** (`y`) pushes the forwarded port again if they differ |
+| **6 Apps** | Nothing, once the app login is set | **Deploy and connect** (`d`) deploys Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr and Unpackerr (applying pending changes, starting stopped ones), then connects them; see [App wiring](#app-wiring). Its checks try each app's login and its own connection tests, and pass on the app's health warnings |
 
 **One setup task at a time.** While one runs (checks, mounting, connecting, the kill switch test), a banner at the top of the setup page says what it's doing and for how long; **Show output** opens its live output. Other setup actions wait until it finishes. Connecting and the kill switch test show gluetun's own log as they wait.
 
 **Your existing files are safe.** If the share already has a library, dockarr uses its folders as they are, including different capitalisation (`Movies/` for `movies`). Folders it doesn't use, like `downloads/` or `music/`, are never touched. It only creates folders that are missing, and never changes the owner or permissions of, moves, or deletes anything it didn't create. If an existing folder isn't writable by the stack's user, the check says so: set PUID/PGID to match the folder's owner, or change permissions on the NAS.
 
-After step 5 you can sign in to qBittorrent at `http://<host>:8080` with the username and password you chose. The rest of the apps are deployed from the [Stack](#stack) page; wiring them together comes in the next phase.
+Steps 5 and 6 link to each app's own web UI. Sign in to any of them with the app login.
+
+### App wiring
+
+dockarr sets up the apps so they work together without configuring them by hand. It does this in step 6 and again after every **Apply** that touches an app, so a changed setting (a new password, a renamed folder) reaches every app.
+
+| App | What dockarr sets |
+|---|---|
+| **Sonarr, Radarr** | The app login. The library folder (`tv`, `movies`) as root folder. qBittorrent as download client, with the TV or movie category. A recycle bin (`/data/recycle`, emptied after 30 days), so deleted or replaced files can be recovered. Hardlinks instead of copies. Permission changes and empty-folder clean-up off, so existing files keep their owner and permissions |
+| **Prowlarr** | The app login. Sonarr and Radarr as apps, with full sync: indexers you add in Prowlarr appear in both. FlareSolverr as a proxy for indexers you tag `flaresolverr` |
+| **Bazarr** | The app login. Connections to Sonarr and Radarr |
+| **Unpackerr** | Sonarr's and Radarr's addresses, keys and download folder, through its environment |
+
+- **The one thing left to you is adding indexers in Prowlarr.** For an indexer behind Cloudflare, add the `flaresolverr` tag to it.
+- Each app gets an API key that dockarr generates (in its settings on the [Stack](#stack) page). It's fixed in the app's environment, so the apps and dockarr always agree on it.
+- dockarr adds or updates only the things in the table, and leaves the rest of each app's settings alone. It never deletes anything in an app. Changing one of these settings inside the app works until the next wiring pass sets it back; change it in dockarr instead.
+- Adding a root folder doesn't touch the files in it. Bringing an existing library into Sonarr or Radarr (*Library Import*) is up to you, and with renaming off (the default) it leaves file names as they are.
+- Wiring skips apps that aren't running. A failure (for example the media share not mounted) is shown in the task output and in step 6's checks, and the apply itself still counts as done.
 
 ## Overview
 
@@ -48,13 +66,13 @@ The landing page shows:
 
 - **Headline:** "All systems nominal", or how many apps need attention (unhealthy, restarting, or dead), or "Docker is unreachable".
 - **Headline numbers:** running containers, total CPU, memory, and network-in rate across all containers.
-- **Services:** a tile per container with a status light, CPU sparkline, CPU and memory. Click a tile, or select it with `j`/`k` and press `↵`, to open its detail page.
+- **Services:** a tile per container with a status light, CPU sparkline, CPU and memory. Click a tile, or select it with `j`/`k` and press `↵`, to open its detail page. The ↗ icon in a tile's corner opens the app's own web UI in a new tab.
 
 Stats refresh every 3 seconds over a live stream. The container list refreshes every 5 seconds.
 
 ## Apps
 
-- **Apps** lists every container with status, CPU, memory, image and published ports.
+- **Apps** lists every container with status, CPU, memory, image and published ports. The ↗ icon next to an app's name opens its own web UI in a new tab.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
 
 Selecting an app opens its detail page:
@@ -65,7 +83,7 @@ Selecting an app opens its detail page:
 | **Info** (`2`) | Networks, published ports, restart policy, and mounts |
 
 - The **Resources** panel shows live CPU (with a sparkline) and memory against its limit.
-- **Open ↗** (`o`) opens the app's own web UI on its first published port.
+- **Open ↗** (`o`) opens the app's own web UI in a new tab, on the host port set for it on the Stack page (qBittorrent's is published by gluetun). The link always uses `http://`, since the apps don't serve HTTPS.
 
 ### App actions
 
@@ -95,7 +113,7 @@ Changes are saved as you make them, but **nothing happens to running containers 
 
 - The header shows how many changes are pending. **Review & apply** (`a`) shows each change (add, update, remove, or secrets only), anything that needs fixing first, and the exact `compose.yaml` diff. Secret values are never shown in the diff.
 - **Apply all** applies every pending change. An app's own **Apply** button applies just that app, plus any app it depends on that isn't deployed yet (applying qBittorrent also deploys gluetun).
-- The output of `docker compose` streams into a dialog. You can close it; the apply carries on.
+- The output of `docker compose` streams into a dialog. You can close it; the apply carries on. When the apply touches Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent or FlareSolverr, dockarr then [wires the apps](#app-wiring) again, in the same output.
 - Compose only recreates containers whose definition changed, so applying one app doesn't restart the others.
 - Turning an app off and applying stops and removes its container. Its app data in `/opt/dockarr/appdata/<app>` is kept.
 - If an apply fails, the previous files are restored and the change stays pending, so you can fix it and try again.

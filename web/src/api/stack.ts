@@ -22,6 +22,17 @@ export function usePlan() {
   return useQuery({ queryKey: keys.plan, queryFn: () => unwrap(api.GET('/api/stack/plan')) })
 }
 
+/** Published host port of each running-capable service's web UI, by service ID (its container name). */
+export function useAppPorts(): Record<string, string> {
+  const { data } = useStack()
+  const ports: Record<string, string> = {}
+  for (const svc of data?.services ?? []) {
+    const port = svc.webPort && svc.settings.find((s) => s.key === `port_${svc.webPort}`)?.value
+    if (svc.enabled && port) ports[svc.id] = port
+  }
+  return ports
+}
+
 /** Refreshes everything a stack or container change can affect. */
 export function useRefreshStack() {
   const qc = useQueryClient()

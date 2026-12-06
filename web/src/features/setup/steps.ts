@@ -10,10 +10,12 @@ export type StepAction = {
 
 export type StepConfig = {
   intro: string
-  /** Settings edited on this step: shared settings by key, or a service's settings. */
+  /** Settings edited on this step: shared settings by key, and a service's settings. */
   global?: string[]
   service?: { id: string; keys: string[] }
   actions: StepAction[]
+  /** Services whose web UIs this step links to, once running. */
+  links?: string[]
 }
 
 export const stepConfig: Record<string, StepConfig> = {
@@ -31,7 +33,19 @@ export const stepConfig: Record<string, StepConfig> = {
   nas: {
     intro:
       'One NAS share holds downloads and the media library, so finished downloads are hardlinked into the library instead of copied. On Linux dockarr mounts it and adds it to /etc/fstab; on a Mac it mounts it into /Volumes. Name the folders you already have: dockarr uses them as they are and only creates ones that are missing.',
-    global: ['data_dir', 'torrents_dir', 'tv_category', 'movies_category', 'tv_dir', 'movies_dir', 'usenet_dir', 'puid', 'pgid'],
+    global: [
+      'data_dir',
+      'torrents_dir',
+      'tv_category',
+      'movies_category',
+      'tv_dir',
+      'movies_dir',
+      'usenet_dir',
+      'recycle_dir',
+      'recycle_days',
+      'puid',
+      'pgid',
+    ],
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
       { action: 'startup', label: 'Mount at startup', keys: 'u', onlyAsFix: true },
@@ -53,11 +67,19 @@ export const stepConfig: Record<string, StepConfig> = {
   },
   downloads: {
     intro:
-      'dockarr deploys qBittorrent inside the VPN, then configures it: downloads in progress go to the scratch disk, finished ones to the share\'s torrents folder, into a folder per category (TV and movies), at most a few download at once, and the listen port follows the VPN\'s forwarded port.',
-    service: { id: 'qbittorrent', keys: ['web_username', 'web_password', 'max_active_downloads'] },
+      'dockarr deploys qBittorrent inside the VPN, then configures it: downloads in progress go to the scratch disk, finished ones to the share\'s torrents folder, into a folder per category (TV and movies), at most a few download at once, and the listen port follows the VPN\'s forwarded port. Choose the one login you\'ll use for every app\'s web UI.',
+    global: ['app_username', 'app_password'],
+    service: { id: 'qbittorrent', keys: ['max_active_downloads'] },
     actions: [
       { action: 'deploy', label: 'Deploy and configure', keys: 'd', confirm: 'qBittorrent restarts once while dockarr writes its settings.' },
       { action: 'syncport', label: 'Sync port', keys: 'y' },
     ],
+    links: ['qbittorrent'],
+  },
+  apps: {
+    intro:
+      'dockarr deploys Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr and Unpackerr, then connects them for you: each gets the app login, Sonarr and Radarr get their library folder and qBittorrent with their category, Prowlarr syncs its indexers to both and sends indexers tagged "flaresolverr" through FlareSolverr, Bazarr and Unpackerr follow both. Deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions. It runs again after every Apply. All that\'s left for you is adding indexers in Prowlarr.',
+    actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
+    links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent'],
   },
 }

@@ -86,6 +86,9 @@ func (s *Service) deployQbit(ctx context.Context, w io.Writer, e *env, _ Input) 
 	if !s.vpnUp(ctx) {
 		return errors.New("connect the VPN first (previous step)")
 	}
+	if e.global("app_password") == "" {
+		return &InputError{"set the app login password first"}
+	}
 	if err := s.applyOrStart(ctx, w, qbit); err != nil {
 		return err
 	}
@@ -134,8 +137,8 @@ func (s *Service) writeQbitConf(e *env, savePath string) error {
 	// Otherwise logins fail when the host port differs from 8080 (it's a stack
 	// setting). CSRF protection stays on.
 	set("WebUI", "HostHeaderValidation", "false")
-	set("WebUI", "Username", e.service(qbit, "web_username"))
-	set("WebUI", "Password_PBKDF2", qbitPassword(e.service(qbit, "web_password")))
+	set("WebUI", "Username", e.global("app_username"))
+	set("WebUI", "Password_PBKDF2", qbitPassword(e.global("app_password")))
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
@@ -237,7 +240,7 @@ func (s *Service) checkDownloads(ctx context.Context, w io.Writer, e *env) []Che
 	status, _, err := s.containerState(ctx, qbit)
 	switch {
 	case err != nil:
-		run.Detail = "not deployed yet. Set a Web UI password, then Deploy."
+		run.Detail = "not deployed yet. Set the app login password, then Deploy."
 	case status != "running":
 		run.Detail = status
 	}
@@ -261,7 +264,7 @@ func (s *Service) checkDownloads(ctx context.Context, w io.Writer, e *env) []Che
 		api.Status, api.Detail = Fail, "its API doesn't accept requests from localhost yet. Deploy to configure it."
 		return skipRest(3)
 	}
-	api.Status, api.Detail, api.Fix = OK, "Web UI login is "+e.service(qbit, "web_username")+" with the password you saved", ""
+	api.Status, api.Detail, api.Fix = OK, "Web UI login is the app login ("+e.global("app_username")+")", ""
 
 	want, _ := strconv.Atoi(e.service(qbit, "max_active_downloads"))
 	if strings.TrimSuffix(p.SavePath, "/") == s.qbitSavePath(ctx, e) {

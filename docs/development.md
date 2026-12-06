@@ -34,6 +34,8 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 
 Steps live in `internal/setup/*_step.go`. Each step has a check function and named actions; `Service.Prepare` runs an action and then the step's checks as one task. Host access goes through `internal/host`: a `host.Machine` for the host's own shell (`DockerHost` on Linux, `Local` on a Mac, picked in `cmd/dockarr`), `host.As` (an unprivileged container as PUID:PGID with bind mounts) and `host.Exec`. Mac-specific parsing lives in `internal/setup/macos.go`. Tests use a fake `host.Docker` that scripts the answers to each kind of call, and a fake Mac machine, so no Docker is needed (`internal/setup/setup_test.go`). The UI text and controls per step are in `web/src/features/setup/steps.ts`.
 
+App wiring lives in `internal/wiring`: an API client (`conn.go`), Sonarr, Radarr and Prowlarr (`servarr.go`) and Bazarr (`bazarr.go`). Its test runs every reconciler twice against small in-memory fakes of their APIs, then checks the result and that the second pass changed nothing (`wiring_test.go`). Field and endpoint names come from the pinned app versions; when a pin moves, check them against the app's `/api/v3/<thing>/schema`.
+
 ## API changes
 
 1. Add or change a huma operation in `internal/api/`.
@@ -49,7 +51,7 @@ Services are data, not code. To add one:
 1. Create `internal/catalog/manifests/<id>.yaml`. The file name must match `id`. Copy a similar manifest as a starting point; the fields are documented on `Manifest` in `internal/catalog/catalog.go`.
 2. **Pin the tag** to an exact version, never `latest`. Updates then happen only when the manifest changes, and they show up as a pending change.
 3. Give host ports that don't clash with other services (a test checks). Use `network: gluetun` for apps that must go through the VPN; their ports are then published on gluetun.
-4. Put secrets in `type: secret` settings and reference them with `{{ secret "key" }}`. They are written to `secrets/<id>.env`, not `compose.yaml`.
+4. Put secrets in `type: secret` settings and reference them with `{{ secret "key" }}`, or another service's with `{{ secretOf "sonarr" "api_key" }}`. They are written to `secrets/<id>.env`, not `compose.yaml`. List shared settings an app can't start without, such as `app_password`, in `needs_global`.
 5. Run `go test ./internal/catalog ./internal/stack`. `go test ./internal/stack -run TestRealCatalogRenders -v` prints the full rendered compose file.
 
 ## Passkeys

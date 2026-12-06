@@ -68,6 +68,11 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 				issue(mf.ID, "%s is required", s.Label)
 			}
 		}
+		for _, k := range mf.NeedsGlobal {
+			if s, _ := cat.GlobalSetting(k); cfg.Global[k] == "" {
+				issue(mf.ID, "%s is required (shared settings)", s.Label)
+			}
+		}
 		for _, dep := range mf.Requires {
 			if !cfg.Services[dep].Enabled {
 				dm, _ := cat.Get(dep)
@@ -117,7 +122,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 
 		secrets := map[string]string{}
 		for key := range mf.Env {
-			val, secret, err := execEnv(mf, key, cfg)
+			val, secret, err := execEnv(cat, mf, key, cfg)
 			if err != nil {
 				issue(mf.ID, "env %s: %v", key, err)
 				continue
@@ -190,7 +195,7 @@ func filesHash(files []catalog.ConfigFile) string {
 
 // execEnv renders one env template. secret reports whether it used a secret,
 // in which case the whole variable goes to the service's private env file.
-func execEnv(mf *catalog.Manifest, key string, cfg *Config) (val string, secret bool, err error) {
+func execEnv(cat *catalog.Catalog, mf *catalog.Manifest, key string, cfg *Config) (val string, secret bool, err error) {
 	sc := cfg.Services[mf.ID]
 	t, err := mf.Template(key).Clone()
 	if err != nil {
@@ -210,7 +215,24 @@ func execEnv(mf *catalog.Manifest, key string, cfg *Config) (val string, secret 
 			}
 			return sc.Values[k], nil
 		},
-		"global":  func(k string) string { return cfg.Global[k] },
+		// Another service's secret, e.g. Sonarr's API key for Unpackerr.
+		"secretOf": func(id, k string) (string, error) {
+			secret = true
+			om, ok := cat.Get(id)
+			if !ok {
+				return "", fmt.Errorf("unknown service %q", id)
+			}
+			if s, ok := om.Setting(k); !ok || s.Type != catalog.TypeSecret {
+				return "", fmt.Errorf("%q is not a secret setting of %s", k, id)
+			}
+			return cfg.Services[id].Values[k], nil
+		},
+		"global": func(k string) string {
+			if s, ok := cat.GlobalSetting(k); ok && s.Type == catalog.TypeSecret {
+				secret = true // keep shared secrets out of compose.yaml too
+			}
+			return cfg.Global[k]
+		},
 		"enabled": func(id string) bool { s, ok := cfg.Services[id]; return ok && s.Enabled },
 	})
 	var b strings.Builder

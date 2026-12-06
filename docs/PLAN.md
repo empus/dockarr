@@ -149,7 +149,7 @@ Each step is a form plus live checks, and Continue unlocks when all checks pass.
 | 1 | **Skeleton** | Repo, Go server, auth, SPA shell, design tokens, keyboard layer + palette, read-only Docker views (containers, stats, live logs); storage layer (Store interface, sqlc, golang-migrate, master schema); passkeys and optional built-in TLS | ✅ Done |
 | 2 | **Catalog + apply** | Service manifests, compose rendering into the separate `dockarr-stack` project, diff, per-service apply, start/stop/restart/update | ✅ Done |
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
-| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | |
+| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Built: shared app login, wizard step 6, wiring after every apply, open-app links. Recyclarr moved to Day-2 *Quality profiles*, SABnzbd to open items. Needs a run on the VM |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | |
 | 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
@@ -185,6 +185,5 @@ dockarr/
 - Confirm Seerr's current release status and image before Phase 5.
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - License choice before any open-source release (MIT vs AGPL-3.0).
-- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); wiring the configured TV and movie folders in as Sonarr and Radarr root folders, and `tv_category`/`movies_category` as their qBittorrent categories (Phase 4); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard); dockarr re-syncing the qBittorrent port on drift is a Phase 6 job (gluetun's up-command handles it today); SABnzbd setup moves to Phase 4 with the other download client wiring.
-- Phase 4: dockarr needs to reach stack apps' APIs. Either publish their ports (today) or join dockarr to the stack network without making the stack depend on it.
-- Phase 4–6: qbit_manage and Recyclarr need generated config files in their app data; Cleanuparr and Unpackerr need API keys from the *arr apps once wiring exists.
+- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard); dockarr re-syncing the qBittorrent port on drift is a Phase 6 job (gluetun's up-command handles it today); SABnzbd setup is still to do.
+- Phase 4 left for later: SABnzbd wiring (server settings, then a usenet download client in Sonarr and Radarr); Recyclarr's config (with *Quality profiles*); qbit_manage's and Cleanuparr's config and keys (Phase 6, with seeding rules); Bazarr's subtitle providers and languages are left to the user. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.

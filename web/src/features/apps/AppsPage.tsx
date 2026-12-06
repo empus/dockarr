@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { useContainers } from '../../api/queries'
+import { useAppPorts } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
+import { OpenApp } from '../../components/ui/OpenApp'
 import { Panel } from '../../components/ui/Panel'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -15,6 +17,7 @@ import styles from './AppsPage.module.css'
 export function AppsPage() {
   const { data: containers = [], error, isLoading } = useContainers()
   const stats = useStats()
+  const ports = useAppPorts()
   const [filter, setFilter] = useState('')
   const filterRef = useRef<HTMLInputElement>(null)
   const listRef = useListNav<HTMLTableSectionElement>()
@@ -72,6 +75,7 @@ export function AppsPage() {
                           <Led tone={s.tone} label={s.label} />
                           {c.name}
                         </Link>
+                        {ports[c.name] && c.state === 'running' && <OpenApp name={c.name} port={ports[c.name]} className={styles.openApp} />}
                       </td>
                       <td className="muted">{c.status}</td>
                       <td>{st ? formatPercent(st.cpu) : '—'}</td>

@@ -83,6 +83,7 @@ type Manifest struct {
 	Tag         string    `yaml:"tag" json:"tag"`
 	Default     bool      `yaml:"default" json:"default" doc:"Enabled on a new install"`
 	Requires    []string  `yaml:"requires" json:"requires"`
+	NeedsGlobal []string  `yaml:"needs_global" json:"-"` // shared settings that must be set before it's applied, e.g. app_password
 	Network     string    `yaml:"network" json:"network,omitempty" doc:"Service whose network this one shares (e.g. gluetun)"`
 	WebPort     int       `yaml:"web_port" json:"webPort,omitempty" doc:"Container port of the web UI"`
 	Ports       []Port    `yaml:"ports" json:"ports"`
@@ -120,10 +121,11 @@ var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // TemplateFuncs are the names usable in env templates. stack.Render supplies
 // the implementations; these stubs let manifests be parsed and checked here.
 var TemplateFuncs = template.FuncMap{
-	"setting": func(string) string { return "" },
-	"secret":  func(string) string { return "" },
-	"global":  func(string) string { return "" },
-	"enabled": func(string) bool { return false },
+	"setting":  func(string) string { return "" },
+	"secret":   func(string) string { return "" },
+	"secretOf": func(string, string) string { return "" },
+	"global":   func(string) string { return "" },
+	"enabled":  func(string) bool { return false },
 }
 
 // Load parses and validates the embedded catalog.
@@ -204,6 +206,11 @@ func (c *Catalog) prepare(m *Manifest) error {
 	for _, dep := range append(slices.Clone(m.Requires), m.Network) {
 		if _, ok := c.byID[dep]; dep != "" && (!ok || dep == m.ID) {
 			return fmt.Errorf("unknown or self dependency %q", dep)
+		}
+	}
+	for _, k := range m.NeedsGlobal {
+		if _, ok := findSetting(c.Global, k); !ok {
+			return fmt.Errorf("needs unknown global setting %q", k)
 		}
 	}
 	if m.Network != "" && !slices.Contains(m.Requires, m.Network) {

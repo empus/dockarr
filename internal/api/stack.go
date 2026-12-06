@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/stack"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // SettingView is a setting with its current value. Secret values are never
@@ -134,7 +136,17 @@ func (s *Server) registerStack() {
 		if len(in.Body.Services) > 0 {
 			name = "Apply " + joinNames(in.Body.Services)
 		}
-		return s.startTask(name, run), nil
+		return s.startTask(name, func(ctx context.Context, w io.Writer) error {
+			if err := run(ctx, w); err != nil {
+				return err
+			}
+			if s.Setup != nil && wiring.Touches(in.Body.Services) {
+				if err := s.Setup.Wire(ctx, w); err != nil {
+					fmt.Fprintf(w, "Applied, but some apps aren't connected yet. Fix it in Setup → Apps.\n")
+				}
+			}
+			return nil
+		}), nil
 	})
 }
 

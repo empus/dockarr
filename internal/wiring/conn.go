@@ -1,0 +1,161 @@
+// Package wiring connects the stack's apps to each other through their own
+// APIs after they're deployed: logins, download clients, root folders,
+// indexer sync and safe file handling. Every step is idempotent: it adds or
+// updates only what dockarr manages and never deletes anything in the apps.
+package wiring
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/stack"
+)
+
+// Network is the stack's compose network. Its apps reach each other by
+// service name on it, e.g. http://sonarr:8989.
+const Network = stack.Project + "_default"
+
+// Join connects dockarr's own container to the stack's network, so dockarr
+// can reach apps by name without their host ports. It changes nothing in
+// the stack. It reports false when dockarr isn't in a container (natively on
+// a Mac) or the network doesn't exist yet (the stack was never applied).
+func Join(ctx context.Context, d host.Docker) bool {
+	if _, err := os.Stat("/.dockerenv"); err != nil {
+		return false
+	}
+	self, err := os.Hostname() // the container ID, unless a hostname was set
+	if err != nil {
+		return false
+	}
+	_, err = d.Run(ctx, nil, "network", "connect", Network, self)
+	return err == nil || strings.Contains(err.Error(), "already exists")
+}
+
+// locate returns the base URL dockarr uses for an app's web port, by name
+// on the stack network when dockarr joined it, else through its published
+// host port. qBittorrent's port lives in gluetun's network namespace, so on
+// the network it's reached at gluetun's name.
+func (r *run) locate(id string) (string, error) {
+	mf, ok := r.Stack.Catalog().Get(id)
+	if !ok || mf.WebPort == 0 {
+		return "", fmt.Errorf("%s has no web port", id)
+	}
+	if r.joined {
+		return internalURL(mf), nil
+	}
+	for _, p := range mf.Ports {
+		if p.Container == mf.WebPort {
+			return "http://" + r.HostAddr + ":" + r.cfg.Services[id].Values[catalog.PortKey(p)], nil
+		}
+	}
+	return "", fmt.Errorf("%s doesn't publish its web port, and dockarr isn't on the stack network", id)
+}
+
+// internalURL is how the apps reach each other on the stack network.
+func internalURL(mf *catalog.Manifest) string {
+	name := mf.ID
+	if mf.Network != "" {
+		name = mf.Network
+	}
+	return fmt.Sprintf("http://%s:%d", name, mf.WebPort)
+}
+
+// HostAddr is how dockarr reaches published ports when it isn't on the stack
+// network: the Docker host from inside dockarr's container (deploy/compose.yaml
+// maps host.docker.internal to it), or localhost when dockarr runs natively.
+func HostAddr() string {
+	if _, err := os.Stat("/.dockerenv"); err == nil {
+		return "host.docker.internal"
+	}
+	return "localhost"
+}
+
+// api calls one app's JSON API with its key.
+type api struct {
+	http   *http.Client
+	base   string // e.g. http://sonarr:8989/api/v3
+	header string // e.g. X-Api-Key
+	key    string
+}
+
+// statusError is a non-2xx answer.
+type statusError struct {
+	code int
+	body string
+}
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("HTTP %d: %s", e.code, strings.TrimSpace(e.body))
+}
+
+func (a api) do(ctx context.Context, method, path string, body io.Reader, contentType string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, a.base+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set(a.header, a.key)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	res, err := a.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	if err != nil {
+		return err
+	}
+	if res.StatusCode/100 != 2 {
+		return &statusError{res.StatusCode, firstMessage(raw)}
+	}
+	if out == nil || len(raw) == 0 {
+		return nil
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func (a api) get(ctx context.Context, path string, out any) error {
+	return a.do(ctx, http.MethodGet, path, nil, "", out)
+}
+
+// send PUTs or POSTs v as JSON.
+func (a api) send(ctx context.Context, method, path string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return a.do(ctx, method, path, bytes.NewReader(b), "application/json", nil)
+}
+
+// firstMessage pulls a readable message out of an *arr validation error
+// (a list of {propertyName, errorMessage}), or returns the body.
+func firstMessage(raw []byte) string {
+	var errs []struct{ PropertyName, ErrorMessage string }
+	if json.Unmarshal(raw, &errs) == nil && len(errs) > 0 {
+		return errs[0].PropertyName + ": " + errs[0].ErrorMessage
+	}
+	var one struct{ Message string }
+	if json.Unmarshal(raw, &one) == nil && one.Message != "" {
+		return one.Message
+	}
+	if len(raw) > 300 {
+		raw = raw[:300]
+	}
+	return string(raw)
+}
+
+// unauthorized reports whether an app refused dockarr's API key.
+func unauthorized(err error) bool {
+	var se *statusError
+	return errors.As(err, &se) && se.code == http.StatusUnauthorized
+}

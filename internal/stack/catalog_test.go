@@ -20,23 +20,34 @@ func TestRealCatalogRenders(t *testing.T) {
 	m.cat = cat
 	ctx := context.Background()
 	p := plan(t, m)
-	if len(p.Issues) != 2 || p.Issues[0].Service != "gluetun" || p.Issues[1].Service != "qbittorrent" {
-		t.Fatalf("default issues = %+v (want the missing WireGuard key and qBittorrent password)", p.Issues)
+	// The missing WireGuard key, and the app login for every app that uses it.
+	got := map[string]bool{}
+	for _, is := range p.Issues {
+		got[is.Service] = true
+	}
+	if len(p.Issues) != 6 || !got["gluetun"] || !got["qbittorrent"] || !got["sonarr"] || !got["bazarr"] {
+		t.Fatalf("default issues = %+v", p.Issues)
 	}
 	m.UpdateService(ctx, "gluetun", nil, map[string]string{"wireguard_private_key": "wgkey="})
-	m.UpdateService(ctx, "qbittorrent", nil, map[string]string{"web_password": "pw"})
+	m.UpdateGlobal(ctx, map[string]string{"app_password": "pw"})
 	cfg, _ := m.Config(ctx)
 	r := Render(cat, cfg, m.paths)
 	if len(r.Issues) != 0 {
 		t.Fatalf("issues = %+v", r.Issues)
 	}
 	out := string(r.File.Marshal())
+	cfg, _ = m.Config(ctx)
+	if key := cfg.Services["sonarr"].Values["api_key"]; key == "" || strings.Contains(out, key) || !strings.Contains(string(r.Secrets["unpackerr"]), key) {
+		t.Error("Sonarr's API key must reach Unpackerr's env file and stay out of compose.yaml")
+	}
 	for _, want := range []string{
 		`\"listen_port\":{{PORT}}`, // gluetun placeholder survives templating
 		"8080:8080/tcp",            // qBittorrent's UI published by gluetun
 		"RECYCLARR_API_KEY",        // generated secret lives in recyclarr's env file
+		"SONARR__AUTH__APIKEY",     // Sonarr's key, in its env file
+		"UN_SONARR_0_API_KEY",      // and Unpackerr's, taken from Sonarr's settings
 	} {
-		if !strings.Contains(out+string(r.Secrets["recyclarr"]), want) {
+		if !strings.Contains(out+string(r.Secrets["recyclarr"])+string(r.Secrets["sonarr"])+string(r.Secrets["unpackerr"]), want) {
 			t.Errorf("missing %q", want)
 		}
 	}

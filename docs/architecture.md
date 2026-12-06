@@ -43,7 +43,8 @@ dockarr (Go)
    ├── catalog  embedded service manifests (YAML) and shared settings
    ├── stack    settings → compose.yaml render, plan/diff, apply via docker compose
    ├── secrets  AES-256-GCM sealing for secret settings
-   ├── setup    first-run wizard: host, scratch, NAS, VPN and qBittorrent checks and fixes
+   ├── setup    first-run wizard: host, scratch, NAS, VPN, qBittorrent and apps checks and fixes
+   ├── wiring   connects the apps through their APIs: logins, root folders, download clients, indexer sync
    ├── host     helper containers that run commands on the Docker host
    ├── tasks    background jobs (apply, update, setup actions) with streamed output
    ├── docker   Docker Engine client: list, inspect, logs, stats, start/stop/restart
@@ -85,7 +86,8 @@ internal/
   docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step, apps_step
+  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), runner.go (compose CLI)
   tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
@@ -100,7 +102,7 @@ web/                   React app (Vite); embed.go embeds web/dist
     app/               router, nav config
     api/               generated OpenAPI types, client, queries, live stats
     components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
-                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon)
+                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon, OpenApp)
     components/layout/ AppShell, Sidebar, BottomNav, PageHeader
     features/<name>/   pages and feature components (auth, overview, apps, setup, stack, tasks, palette, settings, shortcuts)
     lib/               hotkeys, prefs, list navigation, SSE hook, passkey ceremonies, formatting
@@ -114,7 +116,7 @@ docs/                  this documentation
 dockarr is a **control plane**, not part of the data path. You can update, restart or stop it, and downloads, seeding, imports, Plex and Seerr keep running. While it is down you only lose the dashboard, alerts and scheduled jobs. Six rules make this hold:
 
 1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`). Compose only recreates containers in the project it is run against, so `up -d --build` on dockarr never touches the stack.
-2. **The stack never depends on dockarr at runtime.** Stack services have no `depends_on` on dockarr and don't share its network namespace. The Docker daemon handles restarts (`restart: unless-stopped`), not dockarr. Anything that must run continuously lives in a stack container, never in dockarr's process:
+2. **The stack never depends on dockarr at runtime.** Stack services have no `depends_on` on dockarr and don't share its network namespace. dockarr joins the stack's network to call the apps, never the other way round. The Docker daemon handles restarts (`restart: unless-stopped`), not dockarr. Anything that must run continuously lives in a stack container, never in dockarr's process:
    - VPN port forwarding: gluetun's up-command
    - seeding rules: qbit_manage
    - stalled-download cleanup: Cleanuparr
@@ -158,7 +160,7 @@ sequenceDiagram
 
 The stack is described by **desired state** in the database and **applied state** on disk. dockarr renders one from the other and lets you apply the difference.
 
-- **Catalog** (`internal/catalog`): one embedded YAML manifest per service (`manifests/<id>.yaml`) plus `global.yaml` for shared settings (PUID, PGID, time zone, data and scratch paths). A manifest gives the image and a **pinned tag**, category, default on/off, dependencies (`requires`), network (`network: gluetun` puts a service in gluetun's network namespace and publishes its ports on gluetun), ports, volumes, environment templates and the settings it exposes. Env values are Go templates with `setting`, `secret`, `global` and `enabled` functions. Every port gets an automatic `port_<container>` setting, so host ports can be changed. Adding a service is adding a manifest.
+- **Catalog** (`internal/catalog`): one embedded YAML manifest per service (`manifests/<id>.yaml`) plus `global.yaml` for shared settings (PUID, PGID, time zone, data and scratch paths). A manifest gives the image and a **pinned tag**, category, default on/off, dependencies (`requires`), network (`network: gluetun` puts a service in gluetun's network namespace and publishes its ports on gluetun), ports, volumes, environment templates and the settings it exposes. Env values are Go templates with `setting`, `secret`, `secretOf` (another service's secret, e.g. Sonarr's API key for Unpackerr), `global` and `enabled` functions. Any value that uses a secret goes to the env file, not `compose.yaml`. `needs_global` lists shared settings the service can't be applied without (the app login password); the plan reports them as issues. Every port gets an automatic `port_<container>` setting, so host ports can be changed. Adding a service is adding a manifest.
 - **Settings** (`settings` table): a key/value store with keys `global.<key>`, `service.<id>.enabled` and `service.<id>.<key>`. Unset keys fall back to the manifest default. Values are validated by type on the way in (int, port, path, bool, enum, string, secret), and quotes and line breaks are rejected so they can't break the generated files.
 - **Secrets** (`internal/secrets`): secret settings are sealed with AES-256-GCM before they reach the database, using a random key in `$DOCKARR_CONFIG_DIR/secret.key` (mode 0600) and the setting key as associated data. The API never returns a secret, only whether one is set. Secrets marked `generate` (for example Recyclarr's API key) are created automatically.
 - **Rendering** (`internal/stack/render.go`): builds `compose.yaml` for project `dockarr-stack`. Each service gets `restart: unless-stopped`, capped `json-file` logs (10 MB × 3), app data under `/opt/dockarr/appdata/<id>`, and `depends_on` with `service_healthy` for services with a healthcheck. Secret env vars go to `secrets/<id>.env` (mode 0600) referenced with `env_file`, so `compose.yaml` itself holds no secrets and stays readable. `$` in values is escaped for compose.
@@ -197,7 +199,7 @@ sequenceDiagram
 
 ## Setup wizard
 
-The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk**, **media share**, **VPN** and **qBittorrent**. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
+The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk**, **media share**, **VPN**, **qBittorrent** and **apps**. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
 
 **Reaching the host.** On Linux dockarr runs in a container, so anything that must happen on the host runs in a short-lived helper container (`internal/host`, image `alpine:3.23.2`):
 
@@ -213,10 +215,11 @@ The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk
 | Media share | Mounted (NFS/SMB), mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), existing folders writable by PUID:PGID, 64 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount**, **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way) |
 | VPN | gluetun running and healthy with its current settings applied, tunnel up, exit IP and country, leak test (exit IP ≠ your IP), forwarded port, kill switch (when tested) | **Connect** (apply gluetun), **Test kill switch** |
 | qBittorrent | Running inside gluetun's network, API reachable from localhost, folders and queue, categories saving to their folders, listen port = forwarded port | **Deploy and configure**, **Sync port** |
+| Apps | App login set; how dockarr reaches the apps; per app: running, API key accepted, the app login works on its login form, root folder accessible, download client and Prowlarr apps pass the app's own connection test, recycle bin and file handling, the app's health warnings | **Deploy and connect** ([wiring](#app-wiring)) |
 
 **Existing data is never changed.** Shares usually already hold a library, so:
 
-- **Folders are settings.** The shared settings `torrents_dir`, `tv_dir`, `movies_dir` and `usenet_dir` (type `relpath`: a clean path inside the share) default to `torrents`, `tv`, `movies` and `usenet`. The download categories `tv_category` and `movies_category` (default `tv` and `movies`) add `<torrents>/<category>` folders. dockarr looks only at these; other folders on the share are ignored.
+- **Folders are settings.** The shared settings `torrents_dir`, `tv_dir`, `movies_dir`, `usenet_dir` and `recycle_dir` (type `relpath`: a clean path inside the share) default to `torrents`, `tv`, `movies` and `usenet`. The download categories `tv_category` and `movies_category` (default `tv` and `movies`) add `<torrents>/<category>` folders. dockarr looks only at these; other folders on the share are ignored.
 - **Checks only read.** They report which of those folders exist (`usenet` only when SABnzbd is on) and whether the stack user can write to them.
 - **Names are matched case-insensitively,** one path part at a time. An existing `Movies/` is used as it is, never duplicated as `movies/`. qBittorrent's save path follows the existing torrents folder's name. Paths are shell-quoted and may contain spaces.
 - **Create folders** runs as PUID:PGID and makes only the missing folders, with a plain `mkdir`.
@@ -251,6 +254,8 @@ On macOS it instead mounts the share at `/Volumes/<share name>` with `mount -t n
 
 Once it's running again, dockarr creates the TV and movie categories through the API (or edits them if they exist), each saving to its existing folder on the share in whatever case it has. Other categories are left alone. Sonarr and Radarr add torrents with these categories.
 
+The Web UI login is the shared **app login** (`app_username`, `app_password`), the same one dockarr sets in the other apps.
+
 After that, gluetun's `VPN_PORT_FORWARDING_UP_COMMAND` keeps the listen port in sync whenever the forwarded port changes. The up and down commands try three times over about two seconds and always exit 0. gluetun waits for them (stopping the tunnel blocks on the down command), and it restarts port forwarding when they fail. So while qBittorrent isn't running they give up quickly, and dockarr syncs the port when it deploys qBittorrent. dockarr's own calls into gluetun use `wget -t 1`, because gluetun's GNU wget otherwise retries 20 times.
 
 ```mermaid
@@ -268,6 +273,42 @@ sequenceDiagram
   S->>G: wget :8000/v1/publicip/ip, /v1/portforward
   UI->>S: POST /api/setup/steps/vpn/killswitch
   S->>G: PUT /v1/vpn/status stopped → wget 1.1.1.1 must fail → running
+```
+
+## App wiring
+
+`internal/wiring` connects the apps to each other through their own APIs, so nothing needs configuring by hand except indexers. It runs from the setup wizard's **apps** step and after every stack apply that touches Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent or FlareSolverr.
+
+**Reaching the apps.** In a container, dockarr connects itself to the stack's network (`docker network connect dockarr-stack_default <its container>`, ignoring "already exists") and calls the apps by name, e.g. `http://sonarr:8989`. That changes nothing in the stack: dockarr joins the stack's network, the stack doesn't depend on dockarr. If it can't join (the network doesn't exist yet), or dockarr runs natively on a Mac, it falls back to each app's published host port (the `port_<web port>` setting), on `host.docker.internal` (mapped to the host gateway in `deploy/compose.yaml`) or `localhost`. The apps always reach each other by name on the stack network, e.g. Sonarr reaches qBittorrent at `gluetun:8080`, because qBittorrent shares gluetun's network namespace.
+
+**Keys and logins.**
+
+- Sonarr, Radarr and Prowlarr each have a generated `api_key` secret, passed in their env file as `<APP>__AUTH__APIKEY`. Their env also fixes forms login and `Enabled` authentication. The env always wins over the app's own config, so dockarr and the apps can't drift apart. Unpackerr gets Sonarr's and Radarr's keys through `secretOf`.
+- Bazarr's key can't be set from outside, so dockarr reads it from Bazarr's `config/config.yaml` in its app data.
+- The shared app login (`app_username`, `app_password`) is set through each app's own API: `PUT /config/host` on the Servarr apps (they hash it), Bazarr's settings form (it hashes it as MD5), and qBittorrent's config file.
+
+**What each pass does.** Every step is idempotent: it reads the current resource, changes only dockarr's fields, and writes it back, keeping everything else. Providers (download clients, Prowlarr applications, indexer proxies) are matched by implementation, created from the app's `/schema` when missing, and saved with `forceSave=true`. The app still tests the connection when it saves, so dockarr connects only targets that are running. Nothing is ever deleted.
+
+| App | API | Sets |
+|---|---|---|
+| Sonarr, Radarr | `/api/v3` | `config/host` (login), `rootfolder` (`/data/<tv or movies folder>`, the existing folder in any case), `downloadclient` (qBittorrent at `gluetun:8080`, app login, `tvCategory`/`movieCategory`), `config/mediamanagement` (recycle bin `/data/<recycle_dir>` with `recycle_days`, hardlinks on, `setPermissionsLinux` and `deleteEmptyFolders` off), then a `CheckHealth` command |
+| Prowlarr | `/api/v1` | `config/host`, `applications` Sonarr and Radarr (full sync, `http://prowlarr:9696` → `http://sonarr:8989`), tag `flaresolverr`, `indexerProxy` FlareSolverr at `http://flaresolverr:8191/` with that tag |
+| Bazarr | `/api/system/settings` (form) | form login, `use_sonarr`/`use_radarr`, their host, port and key |
+
+**Checks** read the same resources back and also try the app login on each Servarr app's `/login` form, run the app's own `testall` on its providers, and pass on its `/health` warnings (except *Allowed Hosts*: the apps stay reachable by IP on the LAN).
+
+```mermaid
+sequenceDiagram
+  participant D as dockarr
+  participant S as sonarr / radarr
+  participant P as prowlarr
+  participant B as bazarr
+  D->>D: docker network connect dockarr-stack_default (or use host ports)
+  D->>S: PUT config/host · POST rootfolder · POST/PUT downloadclient · PUT mediamanagement
+  S->>S: test qBittorrent at gluetun:8080
+  D->>P: PUT config/host · POST/PUT applications · tag + indexerProxy
+  P->>S: test http://sonarr:8989 with Sonarr's key
+  D->>B: POST system/settings (login, sonarr, radarr)
 ```
 
 ## Backend

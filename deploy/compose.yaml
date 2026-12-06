@@ -15,6 +15,10 @@ services:
     restart: unless-stopped
     ports:
       - "8484:8484"
+    # dockarr joins the stack's network to reach the apps by name. If it
+    # can't, it falls back to their published ports on the Docker host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       # The host folder behind /config, so the stack's bind mounts point at real host paths.
       DOCKARR_HOST_DIR: ${DOCKARR_HOME:-/opt/dockarr}

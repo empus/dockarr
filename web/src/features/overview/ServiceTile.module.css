@@ -1,24 +1,30 @@
 .tile {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   min-width: 0;
-  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
-  color: var(--text);
-  text-decoration: none;
   transition:
     border-color var(--ease),
     background var(--ease);
 }
 
 .tile:hover,
-.tile:focus-visible {
+.tile:focus-within {
   border-color: var(--focus);
   background: var(--panel-hover);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.link:focus-visible {
   outline: none;
 }
 
@@ -45,17 +51,23 @@
   font: 12px var(--font-mono);
 }
 
-.open {
+.hint {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
+  right: 42px;
+  bottom: 12px;
   color: var(--focus);
   font: 11px var(--font-mono);
   opacity: 0;
   transition: opacity var(--ease);
 }
 
-.tile:hover .open,
-.tile:focus-visible .open {
+.link:hover .hint,
+.link:focus-visible .hint {
   opacity: 1;
+}
+
+.app {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
 }

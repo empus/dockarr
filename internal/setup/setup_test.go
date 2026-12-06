@@ -265,7 +265,7 @@ func TestNASMountAndChecks(t *testing.T) {
 	if err := run(t, s, "nas", "prepare", Input{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`if a=$(resolve "$p"); then echo "exists`, `mkdir "$new"`, "grep -ixF", "for p in 'torrents' 'torrents/tv' 'torrents/movies' 'tv' 'movies'; do"} {
+	for _, want := range []string{`if a=$(resolve "$p"); then echo "exists`, `mkdir "$new"`, "grep -ixF", "for p in 'torrents' 'torrents/tv' 'torrents/movies' 'tv' 'movies' 'recycle'; do"} {
 		if !strings.Contains(prepareScript, want) {
 			t.Errorf("prepare script missing %q", want)
 		}
@@ -374,7 +374,7 @@ func TestConfiguredFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := quoted(layout(e)); got != "'torrents' 'torrents/series' 'torrents/movies' 'media/TV Shows' 'media/movies'" {
+	if got := quoted(layout(e)); got != "'torrents' 'torrents/series' 'torrents/movies' 'media/TV Shows' 'media/movies' 'recycle'" {
 		t.Fatalf("layout = %s", got)
 	}
 	if err := s.stack.UpdateGlobal(ctx, map[string]string{"tv_dir": "../etc"}); err == nil {

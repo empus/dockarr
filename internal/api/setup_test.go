@@ -42,7 +42,7 @@ func TestSetupAPI(t *testing.T) {
 		Complete bool
 	}
 	json.Unmarshal(tc.call("GET", "/api/setup", nil, 200), &out)
-	if len(out.Steps) != 5 || out.Complete || out.Steps[0].ID != "host" {
+	if len(out.Steps) != 6 || out.Complete || out.Steps[0].ID != "host" {
 		t.Fatalf("setup = %+v", out)
 	}
 	tc.call("PUT", "/api/setup/steps/host", map[string]bool{"done": true}, 422) // not checked yet

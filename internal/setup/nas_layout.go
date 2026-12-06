@@ -17,11 +17,11 @@ import (
 // tests use a fresh, uniquely named folder and remove only their own files.
 
 // layout is the folders dockarr needs on the share, from the shared
-// settings (defaults: torrents, torrents/tv, torrents/movies, tv, movies;
-// usenet only with SABnzbd). Parents come before their children.
+// settings (defaults: torrents, torrents/tv, torrents/movies, tv, movies,
+// recycle; usenet only with SABnzbd). Parents come before their children.
 func layout(e *env) []string {
 	l := append([]string{e.global("torrents_dir")}, categoryDirs(e)...)
-	l = append(l, e.global("tv_dir"), e.global("movies_dir"))
+	l = append(l, e.global("tv_dir"), e.global("movies_dir"), e.global("recycle_dir"))
 	if sab, ok := e.cfg.Services["sabnzbd"]; ok && sab.Enabled {
 		l = append(l, e.global("usenet_dir"))
 	}

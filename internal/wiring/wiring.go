@@ -1,0 +1,307 @@
+package wiring
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/stack"
+)
+
+// Apps are the apps dockarr configures, in the order it does so: Prowlarr
+// and Bazarr connect to Sonarr and Radarr.
+var Apps = []string{"sonarr", "radarr", "prowlarr", "bazarr"}
+
+// Touches reports whether applying these services (none means all) can
+// change how the apps are connected.
+func Touches(ids []string) bool {
+	return len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool {
+		return slices.Contains(Apps, id) || id == "qbittorrent" || id == "flaresolverr"
+	})
+}
+
+// Check outcomes, as in the setup wizard.
+const (
+	OK   = "ok"
+	Warn = "warn"
+	Fail = "fail"
+)
+
+// Finding is the result of checking one app's wiring.
+type Finding struct{ ID, Label, Status, Detail string }
+
+// Folders returns the share's existing folder for a configured relative
+// path (matched in any case), so the apps use e.g. an existing TV/.
+type Folders func(ctx context.Context, rel string) string
+
+// Wirer configures and checks the apps.
+type Wirer struct {
+	Stack  *stack.Manager
+	Docker host.Docker
+	HTTP   *http.Client
+	// HostAddr is where published ports are reached when dockarr isn't on
+	// the stack network.
+	HostAddr string
+	// Ready is how long to wait for an app's API after it starts; Wait is
+	// the pause between tries. Shortened in tests.
+	Ready, Wait time.Duration
+}
+
+// New returns a Wirer for the stack.
+func New(stk *stack.Manager, d host.Docker) *Wirer {
+	return &Wirer{Stack: stk, Docker: d, HTTP: &http.Client{Timeout: 30 * time.Second},
+		HostAddr: HostAddr(), Ready: 2 * time.Minute, Wait: 2 * time.Second}
+}
+
+// run is one wiring or checking pass.
+type run struct {
+	*Wirer
+	cfg     *stack.Config
+	joined  bool
+	folders Folders
+}
+
+func (w *Wirer) start(ctx context.Context, folders Folders) (*run, error) {
+	cfg, err := w.Stack.Config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &run{w, cfg, Join(ctx, w.Docker), folders}, nil
+}
+
+func (r *run) via() string {
+	if r.joined {
+		return "over the stack network"
+	}
+	return "through their published ports on " + r.HostAddr
+}
+
+func (r *run) enabled(id string) bool {
+	sc := r.cfg.Services[id]
+	return sc != nil && sc.Enabled
+}
+
+func (r *run) name(id string) string {
+	if mf, ok := r.Stack.Catalog().Get(id); ok {
+		return mf.Name
+	}
+	return id
+}
+
+func (r *run) running(ctx context.Context, id string) bool {
+	out, err := r.Docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}", id)
+	return err == nil && strings.TrimSpace(out) == "running"
+}
+
+// share is a configured folder's path as the apps see it.
+func (r *run) share(ctx context.Context, key string) string {
+	return "/data/" + r.folders(ctx, r.cfg.Global[key])
+}
+
+// Wire configures every enabled, running app and connects it to the others.
+// It reports each app's progress to out and returns what failed.
+func (w *Wirer) Wire(ctx context.Context, out io.Writer, folders Folders) error {
+	r, err := w.start(ctx, folders)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "› Connecting the apps (dockarr reaches them %s)\n", r.via())
+	var errs []error
+	for _, id := range Apps {
+		if !r.enabled(id) {
+			continue
+		}
+		if !r.running(ctx, id) {
+			fmt.Fprintf(out, "%s isn't running; skipped\n", r.name(id))
+			continue
+		}
+		fmt.Fprintf(out, "› %s\n", r.name(id))
+		var err error
+		switch id {
+		case "prowlarr":
+			err = r.wireProwlarr(ctx, out)
+		case "bazarr":
+			err = r.wireBazarr(ctx, out)
+		default:
+			err = r.wireArr(ctx, out, id)
+		}
+		if err != nil {
+			fmt.Fprintf(out, "  ✗ %v\n", err)
+			errs = append(errs, fmt.Errorf("%s: %w", r.name(id), err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Check reports, for each enabled app, whether it's configured and
+// connected the way Wire leaves it.
+func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
+	r, err := w.start(ctx, folders)
+	if err != nil {
+		return []Finding{{ID: "config", Label: "Stack settings", Status: Fail, Detail: err.Error()}}
+	}
+	out := []Finding{{ID: "reach", Label: "dockarr reaches the apps", Status: OK, Detail: r.via()}}
+	for _, id := range Apps {
+		if !r.enabled(id) {
+			continue
+		}
+		f := Finding{ID: id, Label: r.name(id), Status: Fail}
+		if !r.running(ctx, id) {
+			f.Detail = "not running. Deploy and connect starts it."
+			out = append(out, f)
+			continue
+		}
+		var c checker
+		switch id {
+		case "prowlarr":
+			r.checkProwlarr(ctx, &c)
+		case "bazarr":
+			r.checkBazarr(ctx, &c)
+		default:
+			r.checkArr(ctx, &c, id)
+		}
+		f.Status, f.Detail = c.result()
+		out = append(out, f)
+	}
+	return out
+}
+
+// checker collects what's right and wrong with one app.
+type checker struct{ ok, warn, bad []string }
+
+func (c *checker) good(s string)                { c.ok = append(c.ok, s) }
+func (c *checker) fail(format string, a ...any) { c.bad = append(c.bad, fmt.Sprintf(format, a...)) }
+func (c *checker) caution(format string, a ...any) {
+	c.warn = append(c.warn, fmt.Sprintf(format, a...))
+}
+
+func (c *checker) result() (status, detail string) {
+	switch {
+	case len(c.bad) > 0:
+		return Fail, strings.Join(append(c.bad, c.warn...), "; ")
+	case len(c.warn) > 0:
+		return Warn, strings.Join(append(c.ok, c.warn...), "; ")
+	}
+	return OK, strings.Join(c.ok, " · ")
+}
+
+// ready waits for an app's API to answer, while it starts.
+func (r *run) ready(ctx context.Context, out io.Writer, name string, call func() error) error {
+	deadline := time.Now().Add(r.Ready)
+	said := false
+	for {
+		err := call()
+		switch {
+		case err == nil:
+			return nil
+		case unauthorized(err):
+			return fmt.Errorf("%s refused dockarr's API key; apply it again so it picks up its key", name)
+		case time.Now().After(deadline):
+			return fmt.Errorf("%s's API didn't answer within %s: %w", name, r.Ready, err)
+		}
+		if !said {
+			fmt.Fprintf(out, "  waiting for %s to start\n", name)
+			said = true
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(r.Wait):
+		}
+	}
+}
+
+// provider is a Servarr provider (download client, application, indexer
+// proxy) kept as raw JSON, so fields dockarr doesn't manage are sent back
+// unchanged.
+type provider map[string]any
+
+func (p provider) fields() []any { f, _ := p["fields"].([]any); return f }
+
+func (p provider) field(name string) any {
+	for _, f := range p.fields() {
+		if m, ok := f.(map[string]any); ok && m["name"] == name {
+			return m["value"]
+		}
+	}
+	return nil
+}
+
+func (p provider) set(name string, v any) {
+	for _, f := range p.fields() {
+		if m, ok := f.(map[string]any); ok && m["name"] == name {
+			m["value"] = v
+			return
+		}
+	}
+	p["fields"] = append(p.fields(), map[string]any{"name": name, "value": v})
+}
+
+// find returns the first provider of an implementation.
+func find(list []provider, impl string) provider {
+	i := slices.IndexFunc(list, func(p provider) bool { return p["implementation"] == impl })
+	if i < 0 {
+		return nil
+	}
+	return list[i]
+}
+
+// upsert updates the app's provider of an implementation, or creates it from
+// the schema, named name. dockarr's values are set by edit; anything else
+// keeps its current value.
+func upsert(ctx context.Context, out io.Writer, a api, path, impl, name string, edit func(provider)) error {
+	var list []provider
+	if err := a.get(ctx, path, &list); err != nil {
+		return err
+	}
+	p, method, url := find(list, impl), http.MethodPut, ""
+	if p != nil {
+		url = fmt.Sprintf("%s/%v", path, p["id"])
+		fmt.Fprintf(out, "  updating %s\n", p["name"])
+	} else {
+		var schema []provider
+		if err := a.get(ctx, path+"/schema", &schema); err != nil {
+			return err
+		}
+		if p = find(schema, impl); p == nil {
+			return fmt.Errorf("this version has no %s %s", impl, path)
+		}
+		p["name"], method, url = name, http.MethodPost, path
+		fmt.Fprintf(out, "  adding %s\n", name)
+	}
+	edit(p)
+	// forceSave: save even if the other app isn't reachable yet.
+	return a.send(ctx, method, url+"?forceSave=true", p)
+}
+
+// testAll runs an app's own connection test of its providers and returns
+// the failures, keyed by provider ID.
+func testAll(ctx context.Context, a api, path string) (map[float64]string, error) {
+	var res []struct {
+		ID       float64 `json:"id"`
+		IsValid  bool    `json:"isValid"`
+		Failures []struct {
+			ErrorMessage string `json:"errorMessage"`
+		} `json:"validationFailures"`
+	}
+	if err := a.do(ctx, http.MethodPost, path+"/testall", nil, "", &res); err != nil {
+		return nil, err
+	}
+	bad := map[float64]string{}
+	for _, t := range res {
+		if !t.IsValid {
+			msg := "test failed"
+			if len(t.Failures) > 0 {
+				msg = t.Failures[0].ErrorMessage
+			}
+			bad[t.ID] = msg
+		}
+	}
+	return bad, nil
+}

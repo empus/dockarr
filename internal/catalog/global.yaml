@@ -16,6 +16,16 @@
   default: Etc/UTC
   required: true
   help: An IANA time zone such as Australia/Brisbane.
+- key: app_username
+  label: App login username
+  type: string
+  default: admin
+  required: true
+  help: One login for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each app.
+- key: app_password
+  label: App login password
+  type: secret
+  help: Required before deploying those apps. dockarr talks to them with API keys, not this password.
 - key: data_dir
   label: Data share (host path)
   type: path
@@ -58,6 +68,18 @@
   default: movies
   required: true
   help: Inside the data share. Radarr's library.
+- key: recycle_dir
+  label: Recycle bin folder
+  type: relpath
+  default: recycle
+  required: true
+  help: Inside the data share. Sonarr and Radarr move replaced or deleted media here instead of deleting it.
+- key: recycle_days
+  label: Keep recycled files for (days)
+  type: int
+  default: "30"
+  required: true
+  help: Sonarr and Radarr empty the recycle bin of files older than this. 0 keeps them until you delete them.
 - key: scratch_dir
   label: Scratch disk (host path)
   type: path

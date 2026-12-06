@@ -7,8 +7,8 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Led } from '../../components/ui/Led'
+import { OpenApp } from '../../components/ui/OpenApp'
 import { Switch } from '../../components/ui/Switch'
-import { appUrl } from '../../lib/appUrl'
 import { containerStatus } from '../apps/status'
 import { SettingsForm } from './SettingsForm'
 import styles from './ServiceRow.module.css'
@@ -73,9 +73,7 @@ export function ServiceRow({
             </Button>
           )}
           {container?.state === 'running' && webPort && (
-            <a className={styles.open} href={appUrl(webPort)} target="_blank" rel="noreferrer" aria-label={`Open ${svc.name}`}>
-              <Icon name="external" size={14} />
-            </a>
+            <OpenApp name={svc.name} port={webPort} />
           )}
           {hasSettings && (
             <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>

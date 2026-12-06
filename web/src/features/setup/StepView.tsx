@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
-import { useSaveGlobal, useSaveService, type StackView } from '../../api/stack'
-import { Button } from '../../components/ui/Button'
+import { useAppPorts, useSaveGlobal, useSaveService, type StackView } from '../../api/stack'
+import { Button, buttonClass } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
+import { appUrl } from '../../lib/appUrl'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
@@ -35,6 +37,11 @@ export function StepView({
   const saveGlobal = useSaveGlobal()
   const saveService = useSaveService()
   const [confirm, setConfirm] = useState<StepAction | null>(null)
+  const ports = useAppPorts()
+  const links = (cfg.links ?? []).flatMap((id) => {
+    const svc = stack.services.find((s) => s.id === id)
+    return svc && ports[id] ? [{ name: svc.name, url: appUrl(ports[id]) }] : []
+  })
 
   const failing = step.checks.filter((c) => c.status === 'fail')
   const canContinue = !!step.checkedAt && failing.length === 0 && !checking
@@ -52,13 +59,20 @@ export function StepView({
   ])
 
   const svc = cfg.service && stack.services.find((s) => s.id === cfg.service?.id)
-  const settings = cfg.global
-    ? cfg.global.flatMap((k) => stack.global.filter((s) => s.key === k))
-    : (cfg.service?.keys.flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []) ?? [])
-  const saveSettings = (values: Record<string, string>) => {
-    const recheck = { onSuccess: () => onRun('check') }
-    if (cfg.global) saveGlobal.mutate(values, recheck)
-    else if (svc) saveService.mutate({ id: svc.id, values }, recheck)
+  const globals = cfg.global?.flatMap((k) => stack.global.filter((s) => s.key === k)) ?? []
+  const settings = [...globals, ...(cfg.service?.keys.flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []) ?? [])]
+  const saveSettings = async (values: Record<string, string>) => {
+    const isGlobal = (k: string) => globals.some((s) => s.key === k)
+    const pick = (global: boolean) => Object.fromEntries(Object.entries(values).filter(([k]) => isGlobal(k) === global))
+    const shared = pick(true)
+    const own = pick(false)
+    try {
+      if (Object.keys(shared).length) await saveGlobal.mutateAsync(shared)
+      if (svc && Object.keys(own).length) await saveService.mutateAsync({ id: svc.id, values: own })
+    } catch {
+      return // the form shows the mutation's error
+    }
+    onRun('check')
   }
 
   return (
@@ -102,6 +116,16 @@ export function StepView({
           </Button>
         ))}
       </div>
+
+      {links.length > 0 && (
+        <nav className={styles.row} aria-label="Open the apps">
+          {links.map((l) => (
+            <a key={l.name} className={buttonClass('ghost')} href={l.url} target="_blank" rel="noreferrer">
+              Open {l.name} <Icon name="external" size={14} />
+            </a>
+          ))}
+        </nav>
+      )}
 
       {step.checks.length > 0 ? (
         <CheckList checks={step.checks} />

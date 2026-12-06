@@ -1,0 +1,391 @@
+package wiring
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// arr is how dockarr configures Sonarr or Radarr.
+type arr struct {
+	root     string // global setting of its library folder
+	category string // global setting of its qBittorrent category
+	field    string // download client field of the category
+}
+
+var arrs = map[string]arr{
+	"sonarr": {"tv_dir", "tv_category", "tvCategory"},
+	"radarr": {"movies_dir", "movies_category", "movieCategory"},
+}
+
+// client returns an API client for a Servarr app, with the key dockarr gave it.
+func (r *run) client(id string) (api, error) {
+	base, err := r.locate(id)
+	if err != nil {
+		return api{}, err
+	}
+	ver := "/api/v3"
+	if id == "prowlarr" {
+		ver = "/api/v1"
+	}
+	return api{r.HTTP, base + ver, "X-Api-Key", r.cfg.Services[id].Values["api_key"]}, nil
+}
+
+func (r *run) wireArr(ctx context.Context, out io.Writer, id string) error {
+	a, err := r.client(id)
+	if err != nil {
+		return err
+	}
+	if err := r.ready(ctx, out, r.name(id), func() error { return a.get(ctx, "/system/status", nil) }); err != nil {
+		return err
+	}
+	cfg := arrs[id]
+	return errors.Join(
+		r.login(ctx, out, a),
+		r.rootFolder(ctx, out, a, r.share(ctx, cfg.root)),
+		r.ifRunning(ctx, out, "qbittorrent", func() error {
+			err := upsert(ctx, out, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) {
+				r.qbitClient(p, cfg.field, r.cfg.Global[cfg.category])
+			})
+			if err != nil {
+				return fmt.Errorf("download client: %w", err)
+			}
+			return nil
+		}),
+		r.mediaManagement(ctx, out, a),
+		refreshHealth(ctx, a),
+	)
+}
+
+// refreshHealth asks the app to re-run its health checks now, so they
+// reflect the new settings. It's only a refresh: failing to ask isn't an error.
+func refreshHealth(ctx context.Context, a api) error {
+	a.send(ctx, http.MethodPost, "/command", map[string]string{"name": "CheckHealth"})
+	return nil
+}
+
+// ifRunning runs fn when the app it connects to is enabled and running;
+// the app tests the connection when it saves it.
+func (r *run) ifRunning(ctx context.Context, out io.Writer, id string, fn func() error) error {
+	switch {
+	case !r.enabled(id):
+		return nil
+	case !r.running(ctx, id):
+		return fmt.Errorf("%s isn't running yet, so it can't be connected", r.name(id))
+	}
+	return fn()
+}
+
+func (r *run) rootFolder(ctx context.Context, out io.Writer, a api, root string) error {
+	var roots []struct{ Path string }
+	if err := a.get(ctx, "/rootfolder", &roots); err != nil {
+		return err
+	}
+	if hasRoot(roots, root) {
+		return nil
+	}
+	fmt.Fprintf(out, "  adding root folder %s\n", root)
+	if err := a.send(ctx, http.MethodPost, "/rootfolder", map[string]string{"path": root}); err != nil {
+		return fmt.Errorf("add root folder %s (is the media share mounted?): %w", root, err)
+	}
+	return nil
+}
+
+func hasRoot(roots []struct{ Path string }, path string) bool {
+	for _, x := range roots {
+		if strings.TrimSuffix(x.Path, "/") == path {
+			return true
+		}
+	}
+	return false
+}
+
+// qbitClient points a download client at qBittorrent on the stack network.
+func (r *run) qbitClient(p provider, field, category string) {
+	mf, _ := r.Stack.Catalog().Get("qbittorrent")
+	u, _ := url.Parse(internalURL(mf))
+	port, _ := strconv.Atoi(u.Port())
+	p["enable"] = true
+	p.set("host", u.Hostname())
+	p.set("port", port)
+	p.set("useSsl", false)
+	p.set("urlBase", "")
+	p.set("username", r.cfg.Global["app_username"])
+	p.set("password", r.cfg.Global["app_password"])
+	p.set(field, category)
+}
+
+// login sets the app's web UI login to the shared app login. Forms login
+// and "required" are pinned by its environment.
+func (r *run) login(ctx context.Context, out io.Writer, a api) error {
+	var h map[string]any
+	if err := a.get(ctx, "/config/host", &h); err != nil {
+		return err
+	}
+	pw := r.cfg.Global["app_password"]
+	h["authenticationMethod"], h["authenticationRequired"] = "forms", "enabled"
+	h["username"], h["password"], h["passwordConfirmation"] = r.cfg.Global["app_username"], pw, pw
+	fmt.Fprintf(out, "  login: %s\n", r.cfg.Global["app_username"])
+	if err := a.send(ctx, http.MethodPut, fmt.Sprintf("/config/host/%v", h["id"]), h); err != nil {
+		return fmt.Errorf("set login: %w", err)
+	}
+	return nil
+}
+
+// mediaManagement makes file handling safe for an existing library: a
+// recycle bin instead of deleting, hardlinks instead of copies, and no
+// permission changes or folder clean-ups.
+func (r *run) mediaManagement(ctx context.Context, out io.Writer, a api) error {
+	var mm map[string]any
+	if err := a.get(ctx, "/config/mediamanagement", &mm); err != nil {
+		return err
+	}
+	days, _ := strconv.Atoi(r.cfg.Global["recycle_days"])
+	mm["recycleBin"], mm["recycleBinCleanupDays"] = r.share(ctx, "recycle_dir"), days
+	mm["copyUsingHardlinks"], mm["setPermissionsLinux"], mm["deleteEmptyFolders"] = true, false, false
+	fmt.Fprintf(out, "  recycle bin %s (emptied after %d days), hardlinks on, permissions left alone\n", mm["recycleBin"], days)
+	if err := a.send(ctx, http.MethodPut, fmt.Sprintf("/config/mediamanagement/%v", mm["id"]), mm); err != nil {
+		return fmt.Errorf("media management (is %s on the share?): %w", mm["recycleBin"], err)
+	}
+	return nil
+}
+
+func (r *run) checkArr(ctx context.Context, c *checker, id string) {
+	a, err := r.client(id)
+	if err == nil {
+		err = a.get(ctx, "/system/status", nil)
+	}
+	if err != nil {
+		c.fail("its API doesn't answer: %v", apiErr(err))
+		return
+	}
+	r.checkLogin(ctx, c, a)
+	cfg := arrs[id]
+	root := r.share(ctx, cfg.root)
+	var roots []struct {
+		Path       string
+		Accessible bool
+	}
+	switch err := a.get(ctx, "/rootfolder", &roots); {
+	case err != nil:
+		c.fail("root folders: %v", err)
+	default:
+		found := false
+		for _, x := range roots {
+			if strings.TrimSuffix(x.Path, "/") == root {
+				found = true
+				if x.Accessible {
+					c.good("library " + root)
+				} else {
+					c.fail("it can't access its library %s", root)
+				}
+			}
+		}
+		if !found {
+			c.fail("library %s isn't a root folder yet", root)
+		}
+	}
+	if r.enabled("qbittorrent") {
+		r.checkProvider(ctx, c, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) string {
+			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
+				return fmt.Sprintf("uses category %v, not %s", p.field(cfg.field), want)
+			}
+			return ""
+		})
+	}
+	var mm map[string]any
+	if err := a.get(ctx, "/config/mediamanagement", &mm); err != nil {
+		c.fail("media management: %v", err)
+	} else if bin := r.share(ctx, "recycle_dir"); mm["recycleBin"] != bin {
+		c.fail("deleted files aren't kept in the recycle bin %s", bin)
+	} else if mm["copyUsingHardlinks"] != true || mm["setPermissionsLinux"] != false || mm["deleteEmptyFolders"] != false {
+		c.fail("file handling changed (hardlinks, permissions or empty folder clean-up)")
+	} else {
+		c.good("recycle bin " + bin)
+	}
+	r.checkHealth(ctx, c, a)
+}
+
+// checkProvider checks the app's provider of an implementation: present,
+// set up the way dockarr wants (bad returns what's off), and passing the
+// app's own connection test.
+func (r *run) checkProvider(ctx context.Context, c *checker, a api, path, impl, name string, bad func(provider) string) {
+	var list []provider
+	if err := a.get(ctx, path, &list); err != nil {
+		c.fail("%s: %v", name, err)
+		return
+	}
+	p := find(list, impl)
+	if p == nil {
+		c.fail("%s isn't connected", name)
+		return
+	}
+	if msg := bad(p); msg != "" {
+		c.fail("%s %s", name, msg)
+		return
+	}
+	failed, err := testAll(ctx, a, path)
+	switch id, _ := p["id"].(float64); {
+	case err != nil:
+		c.caution("%s: couldn't test the connection: %v", name, err)
+	case failed[id] != "":
+		c.fail("%s doesn't connect: %s", name, failed[id])
+	default:
+		c.good(name + " connected")
+	}
+}
+
+// checkLogin tries the shared app login on the app's login form.
+func (r *run) checkLogin(ctx context.Context, c *checker, a api) {
+	base := a.base[:strings.LastIndex(a.base, "/api/")]
+	form := url.Values{"username": {r.cfg.Global["app_username"]}, "password": {r.cfg.Global["app_password"]}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/login", strings.NewReader(form.Encode()))
+	if err != nil {
+		c.fail("login: %v", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	hc := *r.HTTP
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := hc.Do(req)
+	if err != nil {
+		c.fail("login: %v", err)
+		return
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusFound || strings.Contains(res.Header.Get("Location"), "loginFailed") {
+		c.fail("the app login (%s) doesn't work", r.cfg.Global["app_username"])
+		return
+	}
+	c.good("login " + r.cfg.Global["app_username"])
+}
+
+// checkHealth passes on the app's own health warnings, except Allowed Hosts:
+// the apps are reached by IP and name on the LAN, so it stays unset.
+func (r *run) checkHealth(ctx context.Context, c *checker, a api) {
+	var issues []struct{ Source, Type, Message string }
+	if a.get(ctx, "/health", &issues) != nil {
+		return
+	}
+	for _, is := range issues {
+		if is.Source != "AllowedHostsCheck" {
+			c.caution("%s", strings.TrimSuffix(is.Message, "."))
+		}
+	}
+}
+
+// apiErr explains a failed API call.
+func apiErr(err error) error {
+	if unauthorized(err) {
+		return errors.New("it refused dockarr's API key; apply it again so it picks up its key")
+	}
+	return err
+}
+
+// wireProwlarr sets Prowlarr's login, syncs its indexers to Sonarr and
+// Radarr, and routes tagged indexers through FlareSolverr.
+func (r *run) wireProwlarr(ctx context.Context, out io.Writer) error {
+	a, err := r.client("prowlarr")
+	if err != nil {
+		return err
+	}
+	if err := r.ready(ctx, out, "Prowlarr", func() error { return a.get(ctx, "/system/status", nil) }); err != nil {
+		return err
+	}
+	prowlarr, _ := r.Stack.Catalog().Get("prowlarr")
+	errs := []error{r.login(ctx, out, a)}
+	for _, id := range []string{"sonarr", "radarr"} {
+		if !r.enabled(id) {
+			continue
+		}
+		mf, _ := r.Stack.Catalog().Get(id)
+		err := upsert(ctx, out, a, "/applications", mf.Name, mf.Name, func(p provider) {
+			p["syncLevel"] = "fullSync"
+			p.set("prowlarrUrl", internalURL(prowlarr))
+			p.set("baseUrl", internalURL(mf))
+			p.set("apiKey", r.cfg.Services[id].Values["api_key"])
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("connect %s: %w", mf.Name, err))
+		}
+	}
+	errs = append(errs, refreshHealth(ctx, a))
+	return errors.Join(append(errs, r.ifRunning(ctx, out, "flaresolverr", func() error {
+		tag, err := r.tag(ctx, a, "flaresolverr")
+		if err != nil {
+			return err
+		}
+		return upsert(ctx, out, a, "/indexerProxy", "FlareSolverr", "FlareSolverr", func(p provider) {
+			p.set("host", "http://flaresolverr:8191/")
+			tags, _ := p["tags"].([]any)
+			for _, t := range tags {
+				if t == float64(tag) {
+					return
+				}
+			}
+			p["tags"] = append(tags, tag)
+		})
+	}))...)
+}
+
+// tag returns the ID of a tag, creating it if missing.
+func (r *run) tag(ctx context.Context, a api, label string) (int, error) {
+	var tags []struct {
+		ID    int    `json:"id"`
+		Label string `json:"label"`
+	}
+	if err := a.get(ctx, "/tag", &tags); err != nil {
+		return 0, err
+	}
+	for _, t := range tags {
+		if t.Label == label {
+			return t.ID, nil
+		}
+	}
+	var made struct {
+		ID int `json:"id"`
+	}
+	b := strings.NewReader(`{"label":"` + label + `"}`)
+	if err := a.do(ctx, http.MethodPost, "/tag", b, "application/json", &made); err != nil {
+		return 0, fmt.Errorf("add tag %s: %w", label, err)
+	}
+	return made.ID, nil
+}
+
+func (r *run) checkProwlarr(ctx context.Context, c *checker) {
+	a, err := r.client("prowlarr")
+	if err == nil {
+		err = a.get(ctx, "/system/status", nil)
+	}
+	if err != nil {
+		c.fail("its API doesn't answer: %v", apiErr(err))
+		return
+	}
+	r.checkLogin(ctx, c, a)
+	for _, id := range []string{"sonarr", "radarr"} {
+		if !r.enabled(id) {
+			continue
+		}
+		mf, _ := r.Stack.Catalog().Get(id)
+		r.checkProvider(ctx, c, a, "/applications", mf.Name, mf.Name, func(p provider) string {
+			if p.field("baseUrl") != internalURL(mf) {
+				return fmt.Sprintf("points at %v", p.field("baseUrl"))
+			}
+			return ""
+		})
+	}
+	if r.enabled("flaresolverr") {
+		var list []provider
+		if err := a.get(ctx, "/indexerProxy", &list); err != nil || find(list, "FlareSolverr") == nil {
+			c.fail("FlareSolverr isn't set up as a proxy")
+		} else {
+			c.good("FlareSolverr for indexers tagged flaresolverr")
+		}
+	}
+	r.checkHealth(ctx, c, a)
+}
