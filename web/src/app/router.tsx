@@ -22,7 +22,13 @@ function Root() {
 const root = createRootRoute({ component: Root })
 
 const routes = [
-  createRoute({ getParentRoute: () => root, path: '/', component: OverviewPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    component: OverviewPage,
+    // ?setup=done shows the "setup complete" message after the wizard's last step.
+    validateSearch: (s: Record<string, unknown>): { setup?: 'done' } => (s.setup === 'done' ? { setup: 'done' } : {}),
+  }),
   createRoute({ getParentRoute: () => root, path: '/apps', component: AppsPage }),
   createRoute({
     getParentRoute: () => root,

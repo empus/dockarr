@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
@@ -47,7 +48,9 @@ type Wirer struct {
 	HTTP   *http.Client
 	// HostAddr is where published ports are reached when dockarr isn't on
 	// the stack network.
-	HostAddr string
+	HostAddr  string
+	schema    schemaCache
+	onNetwork atomic.Bool // joined the stack network once; it stays joined
 	// Ready is how long to wait for an app's API after it starts; Wait is
 	// the pause between tries. Shortened in tests.
 	Ready, Wait time.Duration
@@ -72,7 +75,10 @@ func (w *Wirer) start(ctx context.Context, folders Folders) (*run, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &run{w, cfg, Join(ctx, w.Docker), folders}, nil
+	if !w.onNetwork.Load() && Join(ctx, w.Docker) {
+		w.onNetwork.Store(true)
+	}
+	return &run{w, cfg, w.onNetwork.Load(), folders}, nil
 }
 
 func (r *run) via() string {
@@ -181,14 +187,22 @@ func (c *checker) caution(format string, a ...any) {
 	c.warn = append(c.warn, fmt.Sprintf(format, a...))
 }
 
+// result is the overall status, and a detail with what works on its first
+// line and each problem on a line of its own.
 func (c *checker) result() (status, detail string) {
+	lines := append(append([]string{strings.Join(c.ok, " · ")}, c.bad...), c.warn...)
+	if lines[0] == "" {
+		lines = lines[1:]
+	}
 	switch {
 	case len(c.bad) > 0:
-		return Fail, strings.Join(append(c.bad, c.warn...), "; ")
+		status = Fail
 	case len(c.warn) > 0:
-		return Warn, strings.Join(append(c.ok, c.warn...), "; ")
+		status = Warn
+	default:
+		status = OK
 	}
-	return OK, strings.Join(c.ok, " · ")
+	return status, strings.Join(lines, "\n")
 }
 
 // ready waits for an app's API to answer, while it starts.

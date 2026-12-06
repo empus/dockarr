@@ -17,6 +17,7 @@ import (
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/tasks"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // Deps are the services the API needs. Any may be nil when only the OpenAPI
@@ -30,6 +31,7 @@ type Deps struct {
 	Passkeys *auth.Passkeys
 	Stack    *stack.Manager
 	Setup    *setup.Service
+	Wirer    *wiring.Wirer
 	Tasks    *tasks.Registry
 	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
@@ -74,6 +76,7 @@ func New(d Deps) *Server {
 	s.registerStack()
 	s.registerTasks()
 	s.registerSetup()
+	s.registerIndexers()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))

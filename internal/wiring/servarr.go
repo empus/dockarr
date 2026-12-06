@@ -265,15 +265,16 @@ func (r *run) checkLogin(ctx context.Context, c *checker, a api) {
 	c.good("login " + r.cfg.Global["app_username"])
 }
 
-// checkHealth passes on the app's own health warnings, except Allowed Hosts:
-// the apps are reached by IP and name on the LAN, so it stays unset.
+// checkHealth passes on the app's own health warnings, except Allowed Hosts
+// (the apps are reached by IP and name on the LAN, so it stays unset) and
+// indexer warnings, which the Indexers step covers.
 func (r *run) checkHealth(ctx context.Context, c *checker, a api) {
 	var issues []struct{ Source, Type, Message string }
 	if a.get(ctx, "/health", &issues) != nil {
 		return
 	}
 	for _, is := range issues {
-		if is.Source != "AllowedHostsCheck" {
+		if is.Source != "AllowedHostsCheck" && !strings.HasPrefix(is.Source, "Indexer") {
 			c.caution("%s", strings.TrimSuffix(is.Message, "."))
 		}
 	}
@@ -335,23 +336,13 @@ func (r *run) wireProwlarr(ctx context.Context, out io.Writer) error {
 
 // tag returns the ID of a tag, creating it if missing.
 func (r *run) tag(ctx context.Context, a api, label string) (int, error) {
-	var tags []struct {
-		ID    int    `json:"id"`
-		Label string `json:"label"`
-	}
-	if err := a.get(ctx, "/tag", &tags); err != nil {
-		return 0, err
-	}
-	for _, t := range tags {
-		if t.Label == label {
-			return t.ID, nil
-		}
+	if id, err := r.tagID(ctx, a, label); err != nil || id > 0 {
+		return id, err
 	}
 	var made struct {
 		ID int `json:"id"`
 	}
-	b := strings.NewReader(`{"label":"` + label + `"}`)
-	if err := a.do(ctx, http.MethodPost, "/tag", b, "application/json", &made); err != nil {
+	if err := a.do(ctx, http.MethodPost, "/tag", jsonBody(map[string]string{"label": label}), "application/json", &made); err != nil {
 		return 0, fmt.Errorf("add tag %s: %w", label, err)
 	}
 	return made.ID, nil

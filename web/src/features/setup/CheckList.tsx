@@ -13,10 +13,27 @@ export function CheckList({ checks }: { checks: SetupCheck[] }) {
           <Led tone={tones[c.status]} label={c.status} />
           <div>
             <div className={styles.label}>{c.label}</div>
-            {c.detail && <div className={styles.detail}>{c.detail}</div>}
+            {c.detail && <Detail text={c.detail} />}
           </div>
         </li>
       ))}
     </ul>
+  )
+}
+
+/** A check's detail: what works on the first line, then one line per problem. */
+function Detail({ text }: { text: string }) {
+  const [first, ...rest] = text.split('\n')
+  return (
+    <>
+      <div className={styles.detail}>{first}</div>
+      {rest.length > 0 && (
+        <ul className={styles.notes}>
+          {rest.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

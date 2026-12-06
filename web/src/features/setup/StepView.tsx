@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
 import { CheckList } from './CheckList'
+import { IndexersPanel } from './IndexersPanel'
 import { NasMountForm } from './NasMountForm'
 import { stepConfig, type StepAction } from './steps'
 import styles from './SetupPage.module.css'
@@ -22,6 +23,7 @@ export function StepView({
   onRun,
   onContinue,
   onBack,
+  last,
 }: {
   step: SetupStep
   stack: StackView
@@ -32,6 +34,8 @@ export function StepView({
   onRun: (action: string, input?: SetupInput) => void
   onContinue?: () => void
   onBack?: () => void
+  /** The wizard's last step: continuing finishes setup. */
+  last?: boolean
 }) {
   const cfg = stepConfig[step.id] ?? { intro: '', actions: [] }
   const saveGlobal = useSaveGlobal()
@@ -126,6 +130,8 @@ export function StepView({
         ))}
       </div>
 
+      {cfg.panel === 'indexers' && <IndexersPanel onChange={() => onRun('check')} />}
+
       {links.length > 0 && (
         <nav className={styles.row} aria-label="Open the apps">
           {links.map((l) => (
@@ -153,7 +159,7 @@ export function StepView({
         )}
         {onContinue && (
           <Button variant="primary" shortcut="n" onClick={onContinue} disabled={!canContinue}>
-            {step.done ? 'Next step' : 'Continue'}
+            {last ? 'Finish setup' : step.done ? 'Next step' : 'Continue'}
           </Button>
         )}
         {!canContinue && step.checkedAt && failing.length > 0 && (

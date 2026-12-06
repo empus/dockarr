@@ -114,9 +114,9 @@ type Service struct {
 }
 
 // New wires the wizard.
-func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine) *Service {
+func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *wiring.Wirer) *Service {
 	s := &Service{
-		store: st, stack: stk, docker: d, machine: m, wirer: wiring.New(stk, d),
+		store: st, stack: stk, docker: d, machine: m, wirer: wr,
 		http:     &http.Client{Timeout: 15 * time.Second},
 		TraceURL: "https://www.cloudflare.com/cdn-cgi/trace",
 		Wait:     2 * time.Second,
@@ -129,6 +129,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine) *Ser
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}},
 		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}},
+		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}},
 	}
 	return s
 }

@@ -1,9 +1,10 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
 import { useAppPorts } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { Button } from '../../components/ui/Button'
 import { Stat } from '../../components/ui/Card'
 import { Led } from '../../components/ui/Led'
 import { Panel } from '../../components/ui/Panel'
@@ -23,6 +24,8 @@ export function OverviewPage() {
   const listRef = useListNav<HTMLDivElement>()
   const setup = useSetup().data
   const stepsLeft = setup ? setup.steps.filter((s) => !s.done).length : 0
+  const justFinished = useSearch({ from: '/' }).setup === 'done'
+  const navigate = useNavigate({ from: '/' })
 
   const headline = error
     ? { tone: 'err' as const, text: 'Docker is unreachable' }
@@ -41,6 +44,28 @@ export function OverviewPage() {
           </>
         }
       />
+
+      {justFinished && (
+        <section className={styles.done} role="status" aria-labelledby="setup-done">
+          <h2 id="setup-done" className={styles.doneTitle}>
+            <Led tone="ok" label="done" /> Setup complete
+          </h2>
+          <p>
+            Your stack is running and connected: downloads go through the VPN, Sonarr and Radarr search your indexers,
+            and Bazarr fetches subtitles. Add a show in Sonarr or a movie in Radarr to start. Open either from its tile
+            below.
+          </p>
+          <p className="muted">
+            Re-run any step's checks in <Link to="/setup">Setup</Link> at any time, and add more apps on the{' '}
+            <Link to="/stack">Stack</Link> page.
+          </p>
+          <div>
+            <Button size="sm" onClick={() => navigate({ search: {} })}>
+              Dismiss
+            </Button>
+          </div>
+        </section>
+      )}
 
       {stepsLeft > 0 && (
         <p className={styles.setup}>

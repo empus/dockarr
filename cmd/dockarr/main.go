@@ -35,6 +35,7 @@ import (
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/store/sqlite"
 	"github.com/empus/dockarr/internal/tasks"
+	"github.com/empus/dockarr/internal/wiring"
 	"github.com/empus/dockarr/web"
 )
 
@@ -103,6 +104,7 @@ func run() error {
 		HostAppData: filepath.Join(cfg.HostDir, "appdata"),
 	}, stack.CLI{Dir: stackDir})
 
+	wirer := wiring.New(stk, host.CLI{})
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
 	go purgeSessions(ctx, st)
@@ -114,7 +116,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: setup.New(st, stk, host.CLI{}, machine()), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: setup.New(st, stk, host.CLI{}, machine(), wirer), Wirer: wirer, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}

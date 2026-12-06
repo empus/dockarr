@@ -142,6 +142,9 @@ func (a api) send(ctx context.Context, method, path string, v any) error {
 func firstMessage(raw []byte) string {
 	var errs []struct{ PropertyName, ErrorMessage string }
 	if json.Unmarshal(raw, &errs) == nil && len(errs) > 0 {
+		if errs[0].PropertyName == "" {
+			return errs[0].ErrorMessage
+		}
 		return errs[0].PropertyName + ": " + errs[0].ErrorMessage
 	}
 	var one struct{ Message string }

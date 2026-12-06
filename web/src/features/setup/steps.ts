@@ -18,23 +18,49 @@ export type StepConfig = {
   actions: StepAction[]
   /** Services whose web UIs this step links to, once running. */
   links?: string[]
+  /** A step-specific panel shown under the settings. */
+  panel?: 'indexers'
 }
 
 export const stepConfig: Record<string, StepConfig> = {
   host: {
-    intro:
-      'Checks the machine dockarr runs on: Docker and Compose versions, CPU, memory, free disk space, the clock, and that no other program already uses the ports the stack needs.',
+    intro: 'Checks that the machine dockarr runs on is ready for the stack. Nothing here changes anything.',
+    points: [
+      ['Docker and Compose', 'are recent enough.'],
+      ['CPU, memory and disk', 'are enough for the stack, including free space where Docker keeps images.'],
+      ['Ports', "the stack needs aren't used by another program."],
+      ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
+    ],
     actions: [],
   },
   scratch: {
-    intro:
-      'A fast local disk holds downloads while they are in progress, so the NAS only sees finished files. Mount it on the host first (100–150 GB is plenty), then point dockarr at it. Downloads pause when it gets too full.',
+    intro: "A fast local disk holds downloads while they're in progress, so the NAS only sees finished files.",
+    points: [
+      ['Mount it on the host first:', '100–150 GB is plenty. Then enter its folder below.'],
+      ['Prepare folder', 'creates incomplete/ in it for qBittorrent.'],
+      ['Downloads pause', "when it gets too full, and resume when there's room again."],
+    ],
     global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'],
     actions: [{ action: 'prepare', label: 'Prepare folder', keys: 'p' }],
   },
   nas: {
     intro:
-      'One NAS share holds downloads and the media library, so finished downloads are hardlinked into the library instead of copied. On Linux dockarr mounts it and adds it to /etc/fstab; on a Mac it mounts it into /Volumes. Name the folders you already have: dockarr uses them as they are and only creates ones that are missing.',
+      'One NAS share holds downloads and the media library, so finished downloads are hardlinked into the library instead of copied.',
+    points: [
+      [
+        'Mounting:',
+        'on Linux, dockarr mounts the share and adds it to /etc/fstab; on a Mac, it mounts it into /Volumes.',
+      ],
+      [
+        'Your folders:',
+        'name the ones you already have below. dockarr uses them as they are, in any upper or lower case.',
+      ],
+      [
+        'Nothing existing is changed:',
+        'dockarr only creates folders that are missing, and never moves, deletes or changes the owner of your files.',
+      ],
+      ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
+    ],
     global: [
       'data_dir',
       'torrents_dir',
@@ -54,8 +80,16 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
   },
   vpn: {
-    intro:
-      'qBittorrent only ever talks to the internet through gluetun, a ProtonVPN WireGuard tunnel with a kill switch and a forwarded port. Paste the private key from a ProtonVPN WireGuard config created with "NAT-PMP (Port Forwarding)" on.',
+    intro: 'qBittorrent only ever reaches the internet through gluetun, a ProtonVPN WireGuard tunnel.',
+    points: [
+      [
+        'Your key:',
+        'paste the private key from a ProtonVPN WireGuard config created with "NAT-PMP (Port Forwarding)" on, for a P2P server.',
+      ],
+      ['Connect', 'starts the tunnel and waits for a forwarded port, so peers can reach you.'],
+      ['The checks', "confirm your traffic leaves with the VPN's IP, not your own."],
+      ['Test kill switch', 'drops the tunnel for a moment to prove nothing gets out without it.'],
+    ],
     service: { id: 'gluetun', keys: ['wireguard_private_key', 'server_countries'] },
     actions: [
       { action: 'deploy', label: 'Connect', keys: 'd' },
@@ -63,17 +97,31 @@ export const stepConfig: Record<string, StepConfig> = {
         action: 'killswitch',
         label: 'Test kill switch',
         keys: 'k',
-        confirm: 'This stops the tunnel for a few seconds to prove nothing leaks, then reconnects. Torrents pause meanwhile.',
+        confirm:
+          'This stops the tunnel for a few seconds to prove nothing leaks, then reconnects. Torrents pause meanwhile.',
       },
     ],
   },
   downloads: {
-    intro:
-      'dockarr deploys qBittorrent inside the VPN, then configures it: downloads in progress go to the scratch disk, finished ones to the share\'s torrents folder, into a folder per category (TV and movies), at most a few download at once, and the listen port follows the VPN\'s forwarded port. Choose the one login you\'ll use for every app\'s web UI.',
+    intro: 'dockarr deploys qBittorrent inside the VPN and configures it.',
+    points: [
+      [
+        'Downloads in progress',
+        "go to the scratch disk; finished ones to the share's torrents folder, in a folder per category (TV and movies).",
+      ],
+      ['A few at a time:', 'at most the number of downloads below are active at once; the rest wait in the queue.'],
+      ['The listen port', "follows the VPN's forwarded port."],
+      ['The app login', "below is the one username and password for every app's web UI, qBittorrent's included."],
+    ],
     global: ['app_username', 'app_password'],
     service: { id: 'qbittorrent', keys: ['max_active_downloads'] },
     actions: [
-      { action: 'deploy', label: 'Deploy and configure', keys: 'd', confirm: 'qBittorrent restarts once while dockarr writes its settings.' },
+      {
+        action: 'deploy',
+        label: 'Deploy and configure',
+        keys: 'd',
+        confirm: 'qBittorrent restarts once while dockarr writes its settings.',
+      },
       { action: 'syncport', label: 'Sync port', keys: 'y' },
     ],
     links: ['qbittorrent'],
@@ -83,13 +131,39 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Every app', 'uses the app login below for its web UI.'],
       ['Sonarr and Radarr', 'get their library folder, and qBittorrent with their download category.'],
-      ['Prowlarr', 'sends its indexers to Sonarr and Radarr, and sends indexers tagged "flaresolverr" through FlareSolverr.'],
-      ['Bazarr and Unpackerr', 'follow Sonarr and Radarr.'],
-      ['Your files stay safe:', 'deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions.'],
-      ['Your part', 'is adding indexers in Prowlarr.'],
+      [
+        'Prowlarr',
+        'sends its indexers to Sonarr and Radarr, and sends indexers tagged "flaresolverr" through FlareSolverr.',
+      ],
+      [
+        'Bazarr',
+        'follows Sonarr and Radarr and fetches English subtitles from sources that need no account. Add an OpenSubtitles.com login below for more.',
+      ],
+      ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
+      [
+        'Your files stay safe:',
+        'deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions.',
+      ],
     ],
     global: ['app_username', 'app_password'],
+    service: { id: 'bazarr', keys: ['opensubtitles_username', 'opensubtitles_password'] },
     actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
     links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent'],
+  },
+  indexers: {
+    intro: "Add the private trackers you have accounts with. You don't need to open Prowlarr.",
+    points: [
+      [
+        'Pick a tracker',
+        "from Prowlarr's list and fill in what it asks for: usually a username and password, an API key, or a cookie.",
+      ],
+      ['Prowlarr syncs it', "to Sonarr and Radarr as soon as it's added."],
+      ['Prowlarr signs in to test it', "before it's added. A wrong login shows the site's own message."],
+      ['Behind Cloudflare?', 'dockarr sends that tracker through FlareSolverr and tries again.'],
+      ['Your logins', 'go straight to Prowlarr. dockarr never stores or shows them.'],
+    ],
+    actions: [{ action: 'sync', label: 'Sync now', keys: 's', onlyAsFix: true }],
+    links: ['prowlarr'],
+    panel: 'indexers',
   },
 }

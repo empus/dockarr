@@ -15,6 +15,7 @@ import (
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/tasks"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // noDocker fails every docker call, like a host without Docker.
@@ -30,7 +31,7 @@ func TestSetupAPI(t *testing.T) {
 	dir := t.TempDir()
 	box, _ := secrets.Open(filepath.Join(dir, "secret.key"))
 	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata")}, echoRunner{})
-	wiz := setup.New(st, mgr, noDocker{}, host.DockerHost{Docker: noDocker{}})
+	wiz := setup.New(st, mgr, noDocker{}, host.DockerHost{Docker: noDocker{}}, wiring.New(mgr, noDocker{}))
 	wiz.TraceURL = "http://127.0.0.1:1/unreachable"
 	tc := newTestClient(t, New(Deps{Store: st, Stack: mgr, Setup: wiz, Tasks: tasks.New()}).Handler())
 
@@ -42,7 +43,7 @@ func TestSetupAPI(t *testing.T) {
 		Complete bool
 	}
 	json.Unmarshal(tc.call("GET", "/api/setup", nil, 200), &out)
-	if len(out.Steps) != 6 || out.Complete || out.Steps[0].ID != "host" {
+	if len(out.Steps) != 7 || out.Complete || out.Steps[0].ID != "host" {
 		t.Fatalf("setup = %+v", out)
 	}
 	tc.call("PUT", "/api/setup/steps/host", map[string]bool{"done": true}, 422) // not checked yet

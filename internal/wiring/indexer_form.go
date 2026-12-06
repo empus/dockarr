@@ -1,0 +1,121 @@
+package wiring
+
+import (
+	"html"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// IndexerField is one setting a tracker asks for.
+type IndexerField struct {
+	Name     string         `json:"name"`
+	Label    string         `json:"label"`
+	Type     string         `json:"type" enum:"text,secret,checkbox,number,select,multiselect,info"`
+	Help     string         `json:"help,omitempty"`
+	Value    any            `json:"value" doc:"Default value"`
+	Options  []IndexerOpt   `json:"options,omitempty"`
+	original map[string]any // the schema field
+}
+
+// IndexerOpt is a choice of a select field.
+type IndexerOpt struct {
+	Value any    `json:"value"`
+	Name  string `json:"name"`
+}
+
+// IndexerForm is what adding one tracker needs.
+type IndexerForm struct {
+	IndexerDef
+	Fields      []IndexerField `json:"fields"`
+	Unsupported string         `json:"unsupported,omitempty" doc:"Why it can't be added from dockarr (add it in Prowlarr)"`
+}
+
+var tags = regexp.MustCompile(`<[^>]*>`)
+
+func form(p provider) IndexerForm {
+	f := IndexerForm{IndexerDef: def(p), Fields: []IndexerField{}}
+	for _, raw := range p.fields() {
+		m, _ := raw.(map[string]any)
+		if m == nil || m["advanced"] == true || m["hidden"] == "hidden" {
+			continue
+		}
+		fd := IndexerField{Name: str(m["name"]), Label: str(m["label"]), Help: str(m["helpText"]), Value: m["value"], original: m}
+		switch t := str(m["type"]); {
+		case t == "cardigannCaptcha":
+			f.Unsupported = "It asks for a captcha when it signs in. Add it in Prowlarr instead."
+			continue
+		case t == "info":
+			fd.Type, fd.Value = "info", strings.TrimSpace(html.UnescapeString(tags.ReplaceAllString(str(m["value"]), "")))
+		case t == "checkbox", t == "number":
+			fd.Type = t
+		case fd.Name == "baseUrl":
+			fd.Type = "select"
+			urls, _ := p["indexerUrls"].([]any)
+			for _, u := range urls {
+				fd.Options = append(fd.Options, IndexerOpt{u, str(u)})
+			}
+			if len(fd.Options) > 0 && fd.Value == nil {
+				fd.Value = fd.Options[0].Value
+				m["value"] = fd.Value // the site's main address unless another is picked
+			}
+		case t == "select":
+			fd.Type = "select"
+			if _, multi := m["value"].([]any); multi {
+				fd.Type = "multiselect"
+			}
+			opts, _ := m["selectOptions"].([]any)
+			for _, o := range opts {
+				om, _ := o.(map[string]any)
+				fd.Options = append(fd.Options, IndexerOpt{om["value"], str(om["name"])})
+			}
+		case t == "password", m["privacy"] == "password", m["privacy"] == "apiKey":
+			fd.Type = "secret"
+		default:
+			fd.Type = "text"
+		}
+		f.Fields = append(f.Fields, fd)
+	}
+	return f
+}
+
+// set validates one submitted value against its field and stores it.
+func (fd IndexerField) set(v any) error {
+	bad := &Rejected{fd.Label + ": invalid value"}
+	if v == nil {
+		return nil // keeps the definition's default
+	}
+	switch fd.Type {
+	case "checkbox":
+		if _, ok := v.(bool); !ok {
+			return bad
+		}
+	case "number":
+		if _, ok := v.(float64); !ok {
+			return bad
+		}
+	case "select":
+		if !slices.ContainsFunc(fd.Options, func(o IndexerOpt) bool { return o.Value == v }) {
+			return bad
+		}
+	case "multiselect":
+		list, ok := v.([]any)
+		if !ok {
+			return bad
+		}
+		for _, x := range list {
+			if !slices.ContainsFunc(fd.Options, func(o IndexerOpt) bool { return o.Value == x }) {
+				return bad
+			}
+		}
+	case "text", "secret":
+		s, ok := v.(string)
+		if !ok || len(s) > 8192 {
+			return bad
+		}
+	default:
+		return bad
+	}
+	fd.original["value"] = v
+	return nil
+}

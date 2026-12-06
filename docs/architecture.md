@@ -79,15 +79,15 @@ flowchart LR
 ```
 cmd/dockarr/           entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, tasks, stream, spa
+  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, indexers, tasks, stream, spa
   auth/                password hashing, passkey ceremonies, tokens, rate limiter
   catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml
   config/              env-based configuration
   docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step, apps_step
-  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step, apps_step (apps and indexers)
+  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, indexers.go + indexer_form.go (Prowlarr indexers)
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), runner.go (compose CLI)
   tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
@@ -199,7 +199,7 @@ sequenceDiagram
 
 ## Setup wizard
 
-The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk**, **media share**, **VPN**, **qBittorrent** and **apps**. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
+The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk**, **media share**, **VPN**, **qBittorrent**, **apps** and **indexers**. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
 
 **Reaching the host.** On Linux dockarr runs in a container, so anything that must happen on the host runs in a short-lived helper container (`internal/host`, image `alpine:3.23.2`):
 
@@ -215,6 +215,7 @@ The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk
 | Media share | Mounted (NFS/SMB), mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), existing folders writable by PUID:PGID, 64 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount**, **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way) |
 | VPN | gluetun running and healthy with its current settings applied, tunnel up, exit IP and country, leak test (exit IP ≠ your IP), forwarded port, kill switch (when tested) | **Connect** (apply gluetun), **Test kill switch** |
 | qBittorrent | Running inside gluetun's network, API reachable from localhost, Web UI login = the app login (checked against the PBKDF2 hash in its config), folders and queue, categories saving to their folders, listen port = forwarded port | **Deploy and configure**, **Sync port** |
+| Indexers | Prowlarr's indexers, any it has seen failing (from `/indexerstatus`, not a fresh test: testing signs in to every tracker), and whether Sonarr and Radarr have received them | **Sync now** (Prowlarr's `ApplicationIndexerSync` command), offered only as a fix |
 | Apps | App login set; how dockarr reaches the apps; per app: running, API key accepted, the app login works on its login form, root folder accessible, download client and Prowlarr apps pass the app's own connection test, recycle bin and file handling, the app's health warnings | **Deploy and connect** ([wiring](#app-wiring)) |
 
 **Existing data is never changed.** Shares usually already hold a library, so:
@@ -293,9 +294,11 @@ sequenceDiagram
 |---|---|---|
 | Sonarr, Radarr | `/api/v3` | `config/host` (login), `rootfolder` (`/data/<tv or movies folder>`, the existing folder in any case), `downloadclient` (qBittorrent at `gluetun:8080`, app login, `tvCategory`/`movieCategory`), `config/mediamanagement` (recycle bin `/data/<recycle_dir>` with `recycle_days`, hardlinks on, `setPermissionsLinux` and `deleteEmptyFolders` off), then a `CheckHealth` command |
 | Prowlarr | `/api/v1` | `config/host`, `applications` Sonarr and Radarr (full sync, `http://prowlarr:9696` → `http://sonarr:8989`), tag `flaresolverr`, `indexerProxy` FlareSolverr at `http://flaresolverr:8191/` with that tag |
-| Bazarr | `/api/system/settings` (form) | form login, `use_sonarr`/`use_radarr`, their host, port and key, and `general.hostname` = `bazarr` (its default is the container's random hex ID, and one like `367e56892588` reads back from its YAML config as infinity, which breaks every later save) |
+| Bazarr | `/api/system/settings` (form), `/api/system/languages`, `/api/system/languages/profiles` | form login, `use_sonarr`/`use_radarr`, their host, port and key, and `general.hostname` = `bazarr` (its default is the container's random hex ID, and one like `367e56892588` reads back from its YAML config as infinity, which breaks every later save). Then English subtitles: Bazarr replaces its whole enabled-language list and deletes any profile missing from a save, so dockarr reads both and sends them back with English and an *English* profile added. It sets that profile as the default for new series and movies only if no default is on, and adds the providers `embeddedsubtitles`, `gestdown`, `tvsubtitles`, `yifysubtitles` (and `opensubtitlescom` with a login) to the enabled ones |
 
-**Checks** read the same resources back and also try the app login on each Servarr app's `/login` form, run the app's own `testall` on its providers, and pass on its `/health` warnings (except *Allowed Hosts*: the apps stay reachable by IP on the LAN).
+**Checks** read the same resources back and also try the app login on each Servarr app's `/login` form, run the app's own `testall` on its providers, pass on its `/health` warnings (except *Allowed Hosts*: the apps stay reachable by IP on the LAN), and read Bazarr's provider status (`/api/providers`). A check's detail puts what works on its first line and each problem on a line of its own.
+
+**Indexers** (`internal/wiring/indexers.go`, `/api/indexers`). dockarr reads Prowlarr's indexer definitions (`/api/v1/indexer/schema`, about 6 MB, cached for an hour) and offers its private trackers, leaving out the generic Newznab, Torznab and RSS feeds. A tracker's form is built from its definition: the fields that aren't advanced or hidden, typed as text, secret (Prowlarr's password, API key and cookie fields), checkbox, number, select or multi-select, plus its notes as plain text (HTML stripped). Trackers that sign in with a captcha are marked as unsupported. Submitted values are checked against the definition (only its fields; a select's value must be one of its options) and set on a copy of it, which is posted to Prowlarr with its first sync profile. Prowlarr tests the tracker before saving (up to two minutes); a 400 comes back to the user as Prowlarr's message, trimmed to the site's own words. Prowlarr's message often has only the HTTP status ("Forbidden"), while its log has the site's reply, so dockarr reads the newest `HTTP Error` warning from Prowlarr's log (`/api/v1/log`) written since the attempt, waiting up to 3 seconds because Prowlarr writes it just after answering, and adds the reply's text (a JSON error's message, or an HTML page's text, cut to 200 characters). If the message mentions Cloudflare and FlareSolverr is on, dockarr tags the tracker `flaresolverr` and tries once more. After a tracker is added, dockarr runs `ApplicationIndexerSync` and waits for the command to finish (polling `/command/{id}`, up to a minute), then runs `CheckHealth` in Sonarr and Radarr so their indexer warnings clear at once. Indexer health warnings from Sonarr and Radarr are left out of the apps step's checks; the indexers step covers them. Credentials pass through to Prowlarr; dockarr doesn't store, log or return them.
 
 ```mermaid
 sequenceDiagram

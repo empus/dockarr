@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -71,8 +72,8 @@ func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]string{"version": "1"})
 	case path == "/command":
 		w.WriteHeader(http.StatusCreated)
-	case path == "/health":
-		reply([]any{})
+	case path == "/health": // indexer warnings belong to the Indexers step
+		reply([]map[string]string{{"source": "IndexerRssCheck", "type": "warning", "message": "No indexers available"}})
 	case parts[0] == "config" && parts[1] == "host":
 		if r.Method == http.MethodPut {
 			f.host = body
@@ -126,10 +127,13 @@ func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// fakeBazarr is a tiny Bazarr settings API.
+// fakeBazarr is a tiny Bazarr settings API. Each save merges into the
+// settings so far, as Bazarr does; languages and profiles are replaced.
 type fakeBazarr struct {
-	mu   sync.Mutex
-	form url.Values
+	mu       sync.Mutex
+	form     url.Values
+	saves    int
+	profiles []map[string]any
 }
 
 func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -139,22 +143,51 @@ func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	if f.form == nil {
+		f.form = url.Values{"languages-enabled": {"fr"}} // the user's own language stays
+		f.profiles = []map[string]any{{"profileId": 3, "name": "French"}}
+	}
+	v := f.form.Get
+	reply := func(x any) { json.NewEncoder(w).Encode(x) }
 	switch {
 	case r.URL.Path == "/api/system/status":
-		w.Write([]byte(`{}`))
+		reply(map[string]any{})
 	case r.URL.Path == "/api/system/settings" && r.Method == http.MethodPost:
 		r.ParseForm()
-		f.form = r.PostForm
+		f.saves++
+		for k, vs := range r.PostForm {
+			if k == "languages-profiles" {
+				f.profiles = nil
+				json.Unmarshal([]byte(vs[0]), &f.profiles)
+				continue
+			}
+			f.form[k] = vs
+		}
 		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/api/system/settings":
-		v := f.form.Get
 		port := func(id string) int { n := 0; fmt.Sscan(v("settings-"+id+"-port"), &n); return n }
-		json.NewEncoder(w).Encode(map[string]any{
-			"general": map[string]any{"use_sonarr": v("settings-general-use_sonarr") == "true", "use_radarr": v("settings-general-use_radarr") == "true"},
-			"auth":    map[string]any{"type": v("settings-auth-type"), "username": v("settings-auth-username"), "password": md5hex(v("settings-auth-password"))},
-			"sonarr":  map[string]any{"ip": v("settings-sonarr-ip"), "port": port("sonarr"), "apikey": v("settings-sonarr-apikey")},
-			"radarr":  map[string]any{"ip": v("settings-radarr-ip"), "port": port("radarr"), "apikey": v("settings-radarr-apikey")},
+		reply(map[string]any{
+			"general": map[string]any{"use_sonarr": v("settings-general-use_sonarr") == "true", "use_radarr": v("settings-general-use_radarr") == "true",
+				"serie_default_enabled": v("settings-general-serie_default_enabled") == "true", "movie_default_enabled": v("settings-general-movie_default_enabled") == "true",
+				"enabled_providers": f.form["settings-general-enabled_providers"]},
+			"auth":   map[string]any{"type": v("settings-auth-type"), "username": v("settings-auth-username"), "password": md5hex(v("settings-auth-password"))},
+			"sonarr": map[string]any{"ip": v("settings-sonarr-ip"), "port": port("sonarr"), "apikey": v("settings-sonarr-apikey")},
+			"radarr": map[string]any{"ip": v("settings-radarr-ip"), "port": port("radarr"), "apikey": v("settings-radarr-apikey")},
 		})
+	case r.URL.Path == "/api/system/languages":
+		var out []map[string]any
+		for _, c := range []string{"en", "fr", "de"} {
+			out = append(out, map[string]any{"code2": c, "enabled": slices.Contains(f.form["languages-enabled"], c)})
+		}
+		reply(out)
+	case r.URL.Path == "/api/system/languages/profiles":
+		reply(f.profiles)
+	case r.URL.Path == "/api/providers":
+		var out []map[string]string
+		for _, p := range f.form["settings-general-enabled_providers"] {
+			out = append(out, map[string]string{"name": p, "status": "Good"})
+		}
+		reply(map[string]any{"data": out})
 	default:
 		http.NotFound(w, r)
 	}
@@ -233,6 +266,15 @@ func TestWireAndCheck(t *testing.T) {
 	}
 	if bz.form.Get("settings-sonarr-ip") != "sonarr" || bz.form.Get("settings-radarr-port") != "7878" || bz.form.Get("settings-general-hostname") != "bazarr" {
 		t.Errorf("bazarr form = %v", bz.form)
+	}
+	if langs := bz.form["languages-enabled"]; !slices.Equal(langs, []string{"fr", "en"}) {
+		t.Errorf("bazarr languages = %v; the user's must stay", langs)
+	}
+	if len(bz.profiles) != 2 || bz.profiles[1]["name"] != "English" || bz.form.Get("settings-general-serie_default_profile") != "4" {
+		t.Errorf("bazarr profiles = %v, default %s", bz.profiles, bz.form.Get("settings-general-serie_default_profile"))
+	}
+	if bz.saves != 3 { // login and connections twice, subtitles once
+		t.Errorf("bazarr saved %d times", bz.saves)
 	}
 
 	for _, f := range w.Check(ctx, folders) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/empus/dockarr/internal/stack"
@@ -76,6 +77,23 @@ func (s *Service) deployApps(ctx context.Context, w io.Writer, e *env, _ Input) 
 		}
 	}
 	return s.wirer.Wire(ctx, w, s.folders(e))
+}
+
+func (s *Service) syncIndexers(ctx context.Context, w io.Writer, _ *env, _ Input) error {
+	fmt.Fprintln(w, "Asking Prowlarr to sync its indexers to Sonarr and Radarr")
+	return s.wirer.SyncIndexers(ctx)
+}
+
+func (s *Service) checkIndexers(ctx context.Context, _ io.Writer, _ *env) []Check {
+	var out []Check
+	for _, f := range s.wirer.CheckIndexers(ctx) {
+		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail}
+		if c.Status == Warn && strings.HasPrefix(f.ID, "sync-") {
+			c.Fix = "sync"
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func (s *Service) checkApps(ctx context.Context, _ io.Writer, e *env) []Check {

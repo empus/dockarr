@@ -24,6 +24,7 @@ import (
 	"github.com/empus/dockarr/internal/secrets"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store/sqlite"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // fakeDocker answers docker CLI calls. Host scripts (privileged nsenter
@@ -73,7 +74,7 @@ func newService(t *testing.T, d *fakeDocker) *Service {
 		t.Fatal(err)
 	}
 	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata"), HostAppData: "/opt/dockarr/appdata"}, nil)
-	s := New(st, mgr, d, host.DockerHost{Docker: d})
+	s := New(st, mgr, d, host.DockerHost{Docker: d}, wiring.New(mgr, d))
 	s.Wait = 0
 	return s
 }

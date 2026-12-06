@@ -159,8 +159,12 @@ export function SetupPage() {
           checking={!!checking}
           onRun={(act, input) => run(current, act, input)}
           onBack={index > 0 ? () => go(steps[index - 1].id) : undefined}
+          last={!next}
           onContinue={() =>
-            setDone.mutate({ step: current.id, done: true }, { onSuccess: () => next && go(next.id) })
+            setDone.mutate(
+              { step: current.id, done: true },
+              { onSuccess: () => (next ? go(next.id) : navigate({ to: '/', search: { setup: 'done' } })) },
+            )
           }
         />
       </div>
