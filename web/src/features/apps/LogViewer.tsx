@@ -13,7 +13,7 @@ type Line = { t: string; l: string; level: Level }
 const MAX_LINES = 5000
 
 /** Live, filterable log tail for one container over SSE. */
-export function LogViewer({ name }: { name: string }) {
+export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean; onWide: (on: boolean) => void }) {
   const [lines, setLines] = useState<Line[]>([])
   const [ended, setEnded] = useState(false)
   const [filter, setFilter] = useState('')
@@ -57,6 +57,7 @@ export function LogViewer({ name }: { name: string }) {
     { keys: '/', label: 'Filter logs', group: 'Logs', run: () => filterRef.current?.focus() },
     { keys: 'f', label: 'Toggle follow', group: 'Logs', run: () => setFollow((f) => !f) },
     { keys: 'w', label: 'Toggle line wrap', group: 'Logs', run: () => setWrap((w) => !w) },
+    { keys: 'x', label: 'Toggle wide logs', group: 'Logs', run: () => onWide(!wide) },
   ])
 
   const q = filter.trim().toLowerCase()
@@ -113,6 +114,15 @@ export function LogViewer({ name }: { name: string }) {
         <Button size="sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} tip="Wrap long lines" shortcut="w">
           Wrap
         </Button>
+        <Button
+          size="sm"
+          aria-pressed={wide}
+          onClick={() => onWide(!wide)}
+          tip="Use the full window width"
+          shortcut="x"
+        >
+          {wide ? 'Narrow' : 'Wide'}
+        </Button>
         <Button size="sm" onClick={download} tip="Download logs" aria-label="Download logs">
           <Icon name="download" size={14} />
         </Button>
@@ -146,6 +156,9 @@ export function LogViewer({ name }: { name: string }) {
         </span>
         <span>
           <Kbd keys="w" /> wrap
+        </span>
+        <span>
+          <Kbd keys="x" /> wide
         </span>
       </div>
     </section>

@@ -18,8 +18,9 @@
 .link {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: 10px;
+  min-height: 100%;
+  padding: 14px 16px 30px;
   color: var(--text);
   text-decoration: none;
 }
@@ -44,6 +45,12 @@
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
 }
 
 .meta {

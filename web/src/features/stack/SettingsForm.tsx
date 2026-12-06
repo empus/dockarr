@@ -60,7 +60,7 @@ export function SettingsForm({
             Discard
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={!dirty || saving}>
+        <Button type="submit" variant={dirty ? 'primary' : 'default'} disabled={!dirty || saving}>
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </div>

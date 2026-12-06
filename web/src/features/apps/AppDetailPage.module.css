@@ -70,6 +70,25 @@
   min-width: 0;
 }
 
+/* Wide logs: the logs take the full width and the side panels move below. */
+.wide {
+  flex-direction: column;
+}
+
+.wide .primary {
+  flex-basis: auto;
+}
+
+.wide .side {
+  flex-direction: row;
+  flex-wrap: wrap;
+  flex-basis: auto;
+}
+
+.wide .side > * {
+  flex: 1 1 320px;
+}
+
 .side {
   display: flex;
   flex: 1 1 300px;
@@ -83,12 +102,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.metric {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
 }
 
 .info {

@@ -43,7 +43,12 @@ export function AppActions({ c }: { c: Container }) {
         Restart
       </Button>
       {updatable && (
-        <Button shortcut="u" tip="Pull the pinned image and recreate the container" onClick={() => setConfirm('update')} disabled={busy}>
+        <Button
+          shortcut="u"
+          tip="Pull the pinned image and recreate the container"
+          onClick={() => setConfirm('update')}
+          disabled={busy}
+        >
           Update
         </Button>
       )}

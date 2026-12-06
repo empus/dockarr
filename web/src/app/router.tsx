@@ -13,7 +13,12 @@ import { StackPage } from '../features/stack/StackPage'
 function Root() {
   const { data, error, isLoading } = useAuthStatus()
   if (isLoading) return null
-  if (error) return <p className="muted" style={{ padding: 24 }}>Cannot reach dockarr: {error.message}</p>
+  if (error)
+    return (
+      <p className="muted" style={{ padding: 24 }}>
+        Cannot reach dockarr: {error.message}
+      </p>
+    )
   if (data?.setupRequired) return <AuthPage setup />
   if (!data?.user) return <AuthPage setup={false} />
   return <AppShell />
@@ -43,7 +48,12 @@ const routes = [
     validateSearch: (s: Record<string, unknown>): { step?: string } =>
       typeof s.step === 'string' ? { step: s.step } : {},
   }),
-  createRoute({ getParentRoute: () => root, path: '/stack', component: StackPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/stack',
+    component: StackPage,
+    validateSearch: (s: Record<string, unknown>): { cat?: string } => (typeof s.cat === 'string' ? { cat: s.cat } : {}),
+  }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
 ] as const
 

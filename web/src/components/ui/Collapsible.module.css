@@ -1,0 +1,57 @@
+.box {
+  border: 1px solid var(--line-panel);
+  border-radius: var(--radius);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 10px var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.head:hover {
+  background: var(--panel-hover);
+}
+
+.head:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform var(--ease);
+}
+
+.open {
+  transform: rotate(90deg);
+}
+
+.title {
+  color: var(--text-2);
+  font: 600 11px / 18px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.summary {
+  overflow: hidden;
+  color: var(--muted);
+  font: 12px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  padding: 0 var(--pad) var(--pad);
+}

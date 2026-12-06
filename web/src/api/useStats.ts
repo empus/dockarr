@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Stats } from './client'
 
-/** A container's latest sample plus recent CPU history and network rate. */
-export type LiveStats = Stats & { cpuHistory: number[]; rxRate: number; txRate: number }
+/** A container's latest sample plus recent CPU and memory history and network rate. */
+export type LiveStats = Stats & { cpuHistory: number[]; memHistory: number[]; rxRate: number; txRate: number }
 
 const HISTORY = 40
 const INTERVAL_S = 3 // matches the server's collector interval
@@ -18,6 +18,7 @@ function ingest(samples: Stats[]) {
     next[s.id] = {
       ...s,
       cpuHistory: [...(prev?.cpuHistory ?? []), s.cpu].slice(-HISTORY),
+      memHistory: [...(prev?.memHistory ?? []), s.memUsed].slice(-HISTORY),
       rxRate: prev ? Math.max(0, s.netRx - prev.netRx) / INTERVAL_S : 0,
       txRate: prev ? Math.max(0, s.netTx - prev.netTx) / INTERVAL_S : 0,
     }

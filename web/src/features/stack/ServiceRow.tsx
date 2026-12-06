@@ -72,9 +72,7 @@ export function ServiceRow({
               Apply
             </Button>
           )}
-          {container?.state === 'running' && webPort && (
-            <OpenApp name={svc.name} port={webPort} />
-          )}
+          {container?.state === 'running' && webPort && <OpenApp name={svc.name} port={webPort} />}
           {hasSettings && (
             <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
               Settings <Icon name="chevron" size={12} />

@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { useContainer } from '../../api/queries'
 import { useAppPorts } from '../../api/stack'
 import { useStats } from '../../api/useStats'
@@ -8,7 +9,7 @@ import { Icon } from '../../components/ui/Icon'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { Panel } from '../../components/ui/Panel'
-import { Sparkline } from '../../components/ui/Sparkline'
+import { Meter } from '../../components/ui/Meter'
 import { appUrl } from '../../lib/appUrl'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -30,6 +31,7 @@ export function AppDetailPage() {
   const live = useStats()[c?.id ?? '']
   // The stack's port for its web UI (qBittorrent's is published by gluetun), else its first published port.
   const webPort = useAppPorts()[name] ?? c?.ports[0]?.split(':')[0]
+  const [wide, setWide] = useWide()
 
   useHotkeys([
     ...tabs.map((t) => ({
@@ -90,25 +92,29 @@ export function AppDetailPage() {
         ))}
       </div>
 
-      <div className={styles.body}>
-        <div className={styles.primary}>{tab === 'logs' ? <LogViewer name={c.name} /> : <InfoPanel c={c} />}</div>
+      <div className={wide && tab === 'logs' ? `${styles.body} ${styles.wide}` : styles.body}>
+        <div className={styles.primary}>
+          {tab === 'logs' ? <LogViewer name={c.name} wide={wide} onWide={setWide} /> : <InfoPanel c={c} />}
+        </div>
         <aside className={styles.side}>
           <Panel index={3} title="Resources">
             {live ? (
               <div className={styles.metrics}>
-                <div>
-                  <div className={styles.metric}>
-                    <span className="muted">CPU</span>
-                    <span className="mono">{formatPercent(live.cpu)}</span>
-                  </div>
-                  <Sparkline values={live.cpuHistory} color="var(--focus)" height={28} />
-                </div>
-                <div className={styles.metric}>
-                  <span className="muted">Memory</span>
-                  <span className="mono">
-                    {formatBytes(live.memUsed)} / {formatBytes(live.memLimit)}
-                  </span>
-                </div>
+                <Meter
+                  label="CPU"
+                  value={formatPercent(live.cpu)}
+                  history={live.cpuHistory}
+                  color="var(--accent)"
+                  height={32}
+                />
+                <Meter
+                  label="Memory"
+                  value={`${formatBytes(live.memUsed)} of ${formatBytes(live.memLimit)}`}
+                  history={live.memHistory}
+                  color="var(--mem)"
+                  height={32}
+                  min={64 << 20}
+                />
               </div>
             ) : (
               <p className="muted">Not running.</p>
@@ -119,6 +125,36 @@ export function AppDetailPage() {
       </div>
     </>
   )
+}
+
+const wideKey = 'dockarr.logs.wide'
+
+/** Whether the logs use the full window width, remembered per browser. */
+function useWide(): [boolean, (on: boolean) => void] {
+  const [wide, setWide] = useState(() => {
+    try {
+      return localStorage.getItem(wideKey) === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    const root = document.documentElement
+    if (wide) root.dataset.wide = ''
+    else delete root.dataset.wide
+    return () => {
+      delete root.dataset.wide
+    }
+  }, [wide])
+  const set = (on: boolean) => {
+    setWide(on)
+    try {
+      localStorage.setItem(wideKey, on ? '1' : '0')
+    } catch {
+      // private mode: remembered for this page only
+    }
+  }
+  return [wide, set]
 }
 
 function InfoPanel({ c }: { c: NonNullable<ReturnType<typeof useContainer>['data']> }) {

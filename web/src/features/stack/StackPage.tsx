@@ -1,3 +1,4 @@
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { Container } from '../../api/client'
 import { useContainers } from '../../api/queries'
@@ -5,25 +6,15 @@ import { usePlan, useApply, useRefreshStack, useSaveGlobal, useStack } from '../
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { Panel } from '../../components/ui/Panel'
+import { Kbd } from '../../components/ui/Kbd'
+import { Collapsible } from '../../components/ui/Collapsible'
 import { useHotkeys } from '../../lib/hotkeys'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
 import { SettingsForm } from './SettingsForm'
+import { categoryLabels } from './categories'
 import styles from './StackPage.module.css'
-
-const categoryLabels: Record<string, string> = {
-  vpn: 'VPN',
-  download: 'Download clients',
-  indexer: 'Indexers',
-  media: 'Library',
-  subtitles: 'Subtitles',
-  requests: 'Requests',
-  edge: 'Remote access',
-  monitoring: 'Monitoring',
-  maintenance: 'Automation',
-}
 
 /** The media stack: turn services on and off, configure them, review and apply. */
 export function StackPage() {
@@ -35,8 +26,21 @@ export function StackPage() {
   const refresh = useRefreshStack()
   const [reviewing, setReviewing] = useState(false)
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
+  const wanted = useSearch({ from: '/stack' }).cat
+  const navigate = useNavigate({ from: '/stack' })
+  const categories = stack ? stack.categories.filter((c) => stack.services.some((s) => s.category === c)) : []
+  const current = categories.includes(wanted ?? '') ? wanted! : categories[0]
+  const step = (by: number) => {
+    const i = categories.indexOf(current)
+    const next = categories[(i + by + categories.length) % categories.length]
+    if (next) navigate({ search: { cat: next } })
+  }
 
-  useHotkeys([{ keys: 'a', label: 'Review and apply changes', group: 'Stack', run: () => setReviewing(true) }])
+  useHotkeys([
+    { keys: 'a', label: 'Review and apply changes', group: 'Stack', run: () => setReviewing(true) },
+    { keys: '.', label: 'Next category', group: 'Stack', run: () => step(1) },
+    { keys: ',', label: 'Previous category', group: 'Stack', run: () => step(-1) },
+  ])
 
   if (error) return <p className="muted">{error.message}</p>
   if (!stack) return <p className="muted">Loading…</p>
@@ -58,7 +62,11 @@ export function StackPage() {
     apply.mutate(services, { onSuccess: (id) => setTask({ id, title }) })
   }
 
-  const categories = stack.categories.filter((c) => stack.services.some((s) => s.category === c))
+  const sharedSummary = stack.global
+    .filter((g) => g.type !== 'secret' && g.value)
+    .slice(0, 5)
+    .map((g) => `${g.label} ${g.value}`)
+    .join(' · ')
   return (
     <>
       <PageHeader
@@ -72,11 +80,7 @@ export function StackPage() {
       />
 
       <div className={styles.summary}>
-        {changes.size > 0 ? (
-          <Badge tone="accent">{changes.size} pending</Badge>
-        ) : (
-          <Badge tone="ok">in sync</Badge>
-        )}
+        {changes.size > 0 ? <Badge tone="accent">{changes.size} pending</Badge> : <Badge tone="ok">in sync</Badge>}
         {issues.length > 0 && <Badge tone="err">{issues.length} to fix</Badge>}
         <span className="muted">
           Changes are saved as you make them, but nothing happens to running containers until you apply.
@@ -101,35 +105,69 @@ export function StackPage() {
         </p>
       )}
 
-      <div className={styles.panels}>
-        <Panel index={1} title="Shared settings">
-          <SettingsForm
-            settings={stack.global}
-            saving={saveGlobal.isPending}
-            error={saveGlobal.error?.message}
-            onSave={(values) => saveGlobal.mutate(values)}
-          />
-        </Panel>
+      <Collapsible title="Shared settings" summary={sharedSummary} storeKey="dockarr.stack.shared">
+        <SettingsForm
+          settings={stack.global}
+          saving={saveGlobal.isPending}
+          error={saveGlobal.error?.message}
+          onSave={(values) => saveGlobal.mutate(values)}
+        />
+      </Collapsible>
 
-        {categories.map((cat, i) => (
-          <Panel key={cat} index={i + 2 <= 9 ? i + 2 : undefined} title={categoryLabels[cat] ?? cat}>
-            <ul className={styles.list}>
-              {stack.services
-                .filter((s) => s.category === cat)
-                .map((s) => (
-                  <ServiceRow
-                    key={s.id}
-                    svc={s}
-                    container={deployed.get(s.id)}
-                    change={changes.get(s.id)}
-                    issues={issues.filter((x) => x.service === s.id)}
-                    canApply={stack.compose.available && !apply.isPending}
-                    onApply={() => run([s.id])}
-                  />
-                ))}
-            </ul>
-          </Panel>
-        ))}
+      <div className={styles.layout}>
+        <nav aria-label="Service categories" className={styles.nav}>
+          <ul>
+            {categories.map((cat) => {
+              const list = stack.services.filter((s) => s.category === cat)
+              const on = list.filter((s) => s.enabled).length
+              const pending = list.filter((s) => changes.has(s.id)).length
+              const broken = list.some((s) => s.enabled && issues.some((x) => x.service === s.id))
+              return (
+                <li key={cat}>
+                  <Link
+                    to="/stack"
+                    search={{ cat }}
+                    className={cat === current ? `${styles.cat} ${styles.active}` : styles.cat}
+                    aria-current={cat === current ? 'page' : undefined}
+                  >
+                    <span className={styles.catName}>{categoryLabels[cat] ?? cat}</span>
+                    <span className={styles.catMeta}>
+                      {broken && <Badge tone="err">fix</Badge>}
+                      {pending > 0 && <Badge tone="accent">{pending}</Badge>}
+                      <span className="muted">
+                        {on}/{list.length}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          <p className={styles.navHint}>
+            <Kbd keys="," /> <Kbd keys="." /> previous, next
+          </p>
+        </nav>
+
+        <section className={styles.services} aria-labelledby="cat-title">
+          <h2 id="cat-title" className={styles.catTitle}>
+            {categoryLabels[current] ?? current}
+          </h2>
+          <ul className={styles.list}>
+            {stack.services
+              .filter((s) => s.category === current)
+              .map((s) => (
+                <ServiceRow
+                  key={s.id}
+                  svc={s}
+                  container={deployed.get(s.id)}
+                  change={changes.get(s.id)}
+                  issues={issues.filter((x) => x.service === s.id)}
+                  canApply={stack.compose.available && !apply.isPending}
+                  onApply={() => run([s.id])}
+                />
+              ))}
+          </ul>
+        </section>
       </div>
 
       <ReviewDialog

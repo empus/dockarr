@@ -34,7 +34,9 @@ export function ReviewDialog({
             <ul className={styles.list}>
               {changes.map((c) => (
                 <li key={c.service}>
-                  <Badge tone={c.action === 'remove' ? 'warn' : c.action === 'add' ? 'accent' : 'info'}>{c.action}</Badge>
+                  <Badge tone={c.action === 'remove' ? 'warn' : c.action === 'add' ? 'accent' : 'info'}>
+                    {c.action}
+                  </Badge>
                   <span>{names[c.service] ?? c.service}</span>
                   {c.secrets && <span className="muted">· secret values changed</span>}
                 </li>

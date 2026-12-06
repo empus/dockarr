@@ -3,12 +3,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: -6px 0 18px;
+  margin: -6px 0 0;
   font-size: 13px;
 }
 
 .warning {
-  margin: 0 0 16px;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--warn-line);
   border-radius: var(--radius-sm);
@@ -16,10 +16,111 @@
   font-size: 13px;
 }
 
-.panels {
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space);
+  align-items: start;
+}
+
+.nav {
+  position: sticky;
+  top: 16px;
+}
+
+.nav ul {
   display: flex;
   flex-direction: column;
-  gap: var(--space);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 6px 10px;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.cat:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.cat:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.active {
+  border-left-color: var(--accent);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.catName {
+  font-weight: 500;
+}
+
+.catMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 12px var(--font-mono);
+}
+
+.navHint {
+  margin: 10px 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.services {
+  min-width: 0;
+  padding: var(--pad);
+  border: 1px solid var(--line-panel);
+  border-radius: var(--radius);
+}
+
+.catTitle {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nav {
+    position: static;
+  }
+
+  .nav ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .cat {
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+
+  .active {
+    border-bottom-color: var(--accent);
+  }
+
+  .navHint {
+    display: none;
+  }
 }
 
 .list {

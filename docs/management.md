@@ -101,7 +101,8 @@ Selecting an app opens its detail page:
 | **Logs** (`1`) | The last 500 lines, then new lines as they arrive. Filter text with highlighted matches, level chips (info, warn, error, debug), follow (`f`), wrap (`w`), and download. Scrolling up pauses follow. |
 | **Info** (`2`) | Networks, published ports, restart policy, and mounts |
 
-- The **Resources** panel shows live CPU (with a sparkline) and memory against its limit.
+- The **Resources** panel shows live CPU and memory graphs, with memory against its limit.
+- **Wide** (`x`) on the logs gives them the full window width and moves the side panels below them. Press it again, or **Narrow**, to go back. The choice is remembered in this browser.
 - **Open ↗** (`o`) opens the app's own web UI in a new tab, on the host port set for it on the Stack page (qBittorrent's is published by gluetun). The link always uses `http://`, since the apps don't serve HTTPS.
 
 ### App actions
@@ -120,7 +121,8 @@ Start, stop and restart work on any container. qBittorrent runs inside gluetun's
 
 ### Choosing and configuring apps
 
-- Apps are grouped by role (VPN, download clients, indexers, library, subtitles, requests, remote access, monitoring, automation). Each row shows whether it is deployed, its image and version, and any pending change.
+- A menu on the left groups the apps by role (VPN, download clients, indexers, library, subtitles, requests, remote access, monitoring, automation), with how many of each are on, and a mark where changes are pending or something needs fixing. `.` and `,` move to the next and previous group. On a phone the menu is a row of tabs.
+- Each row shows whether the app is deployed, its image and version, and any pending change.
 - The switch on each row turns an app on or off. SABnzbd and the Cloudflare tunnel are off by default; everything else is on.
 - **Settings** on a row opens that app's settings, including its published ports. Fields marked *required* must be filled before the app can be applied (for example gluetun's WireGuard private key).
 - Secret fields (keys, tokens, passwords) are never shown again after saving. They show *saved*; type a new value to replace one, or **Clear** to remove it. Some secrets, such as Recyclarr's API key, are generated for you.
@@ -156,6 +158,8 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `/` | Focus the page's filter box |
 | `s` / `r` / `u` | On an app page: start or stop, restart, update |
 | `a` | On the Stack page: review and apply changes |
+| `.` / `,` | On the Stack page: next / previous group of apps |
+| `x` | On an app's logs: full width or back |
 | `c` / `n` | On a setup step: run checks / continue |
 | `[` | Collapse or expand the sidebar |
 | `?` | Show all shortcuts |

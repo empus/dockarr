@@ -3,7 +3,7 @@ import type { Container } from '../../api/client'
 import type { LiveStats } from '../../api/useStats'
 import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
-import { Sparkline } from '../../components/ui/Sparkline'
+import { Meter } from '../../components/ui/Meter'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { containerStatus } from '../apps/status'
 import styles from './ServiceTile.module.css'
@@ -20,12 +20,16 @@ export function ServiceTile({ container: c, stats, port }: { container: Containe
           <Led tone={status.tone} label={status.label} />
         </span>
         {stats ? (
-          <>
-            <Sparkline values={stats.cpuHistory} />
-            <span className={styles.meta}>
-              {formatPercent(stats.cpu)} · {formatBytes(stats.memUsed)}
-            </span>
-          </>
+          <span className={styles.meters}>
+            <Meter label="CPU" value={formatPercent(stats.cpu)} history={stats.cpuHistory} color="var(--accent)" />
+            <Meter
+              label="Mem"
+              value={formatBytes(stats.memUsed)}
+              history={stats.memHistory}
+              color="var(--mem)"
+              min={64 << 20}
+            />
+          </span>
         ) : (
           <span className={styles.meta}>{status.label}</span>
         )}
