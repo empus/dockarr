@@ -90,6 +90,7 @@ internal/
   setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), qbit_step, apps_step (apps and indexers), heal (VPN and qBittorrent repairs)
   wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, indexers.go + indexer_form.go (Prowlarr indexers), heal.go (clearing backoff)
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
+  sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
   tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
@@ -337,7 +338,8 @@ Moving uses the control server's `PUT /v1/vpn/settings` (`{"provider":{"server_s
 - **HTTP:** the standard library `net/http` mux. [huma v2](https://huma.rocks) registers typed operations on it and generates the OpenAPI 3.1 spec at `/api/openapi` (interactive docs at `/api/docs`). With `DOCKARR_TLS_CERT` and `DOCKARR_TLS_KEY` set, it serves HTTPS itself.
 - **API types for the web:** `dockarr openapi` prints the spec. `npm run gen:api` turns it into `web/src/api/schema.d.ts`, and `openapi-fetch` uses those types, so frontend and backend types can't drift apart.
 - **Streams:** `GET /api/stream/stats`, `GET /api/stream/logs/{id}?tail=N` and `GET /api/stream/tasks/{id}` use SSE. The data only flows server → browser, so SSE is simpler than WebSockets and reconnects automatically. WebSockets will be added only for interactive container shells.
-- **Stats collector:** every 3 seconds it takes a one-shot sample of each running container in parallel and computes CPU % from the previous sample. Memory is usage minus inactive page cache, matching `docker stats`. Each sample set is fanned out to subscribers.
+- **Stats collector:** every 3 seconds it takes a one-shot sample of each running container in parallel and computes CPU % from the previous sample, as a share of all of the Docker host's cores (0-100, unlike `docker stats`, which counts each core as 100%). Memory is usage minus inactive page cache, matching `docker stats`. Each sample set is fanned out to subscribers.
+- **Machine:** `GET /api/system` reports the whole machine's CPU and memory (`internal/sysstat`: on Linux from `/proc/stat` and `/proc/meminfo`; on a Mac from `ps`, `sysctl hw.memsize` and `vm_stat`, counting active, wired and compressed pages) and the Docker host's cores and memory from Docker's info, which on a Mac is Docker Desktop's VM.
 - **Logs:** the Docker log stream (demultiplexed unless the container uses a TTY), split into timestamp and line.
 
 ### Storage

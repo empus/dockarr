@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
 import { useAppPorts } from '../../api/stack'
+import { useSystem } from '../../api/system'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -19,7 +20,11 @@ export function OverviewPage() {
   const { data: containers = [], error } = useContainers()
   const stats = useStats()
   const ports = useAppPorts()
+  const system = useSystem().data
   const live = Object.values(stats)
+  const docker = system?.docker
+  // On a Mac the containers run in Docker Desktop's VM, a part of the machine.
+  const where = system?.os === 'darwin' ? " in Docker Desktop's VM" : ''
   const running = containers.filter((c) => c.state === 'running').length
   const attention = containers.filter(needsAttention)
   const listRef = useListNav<HTMLDivElement>()
@@ -77,8 +82,27 @@ export function OverviewPage() {
 
       <div className={styles.stats}>
         <Stat label="Running" value={running} unit={`/${containers.length}`} />
-        <Stat label="CPU" value={formatPercent(live.reduce((n, s) => n + s.cpu, 0))} />
-        <Stat label="Memory" value={formatBytes(live.reduce((n, s) => n + s.memUsed, 0))} />
+        <Stat label="Apps CPU" value={formatPercent(live.reduce((n, s) => n + s.cpu, 0))}>
+          {docker && (
+            <p className={styles.of}>
+              of {docker.cores} cores{where}
+            </p>
+          )}
+        </Stat>
+        <Stat label="Apps memory" value={formatBytes(live.reduce((n, s) => n + s.memUsed, 0))}>
+          {docker && (
+            <p className={styles.of}>
+              of {formatBytes(docker.memTotal)}
+              {where}
+            </p>
+          )}
+        </Stat>
+        <Stat label="Machine CPU" value={system ? formatPercent(system.machine.cpu) : '—'}>
+          {system && <p className={styles.of}>{system.machine.cores} cores, everything running on it</p>}
+        </Stat>
+        <Stat label="Machine memory" value={system ? formatBytes(system.machine.memUsed) : '—'}>
+          {system && <p className={styles.of}>of {formatBytes(system.machine.memTotal)}, without caches</p>}
+        </Stat>
         <Stat label="Network in" value={formatRate(live.reduce((n, s) => n + s.rxRate, 0))} />
       </div>
 

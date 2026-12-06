@@ -14,7 +14,7 @@ import (
 // Stats is one resource sample for a running container.
 type Stats struct {
 	ID       string  `json:"id"`
-	CPU      float64 `json:"cpu" doc:"Percent of one host, 0-100 x cores"`
+	CPU      float64 `json:"cpu" doc:"Percent of all of the Docker host's cores, 0-100"`
 	MemUsed  uint64  `json:"memUsed" doc:"Bytes, excluding page cache"`
 	MemLimit uint64  `json:"memLimit"`
 	NetRx    uint64  `json:"netRx" doc:"Total bytes received"`
@@ -108,7 +108,9 @@ func (c *Collector) sample(ctx context.Context) {
 		cur := cpuSample{r.CPUStats.CPUUsage.TotalUsage, r.CPUStats.SystemUsage}
 		s := Stats{ID: r.ID, MemUsed: memUsed(r.MemoryStats), MemLimit: r.MemoryStats.Limit}
 		if p, ok := c.prev[r.ID]; ok && cur.system > p.system && cur.total >= p.total {
-			s.CPU = float64(cur.total-p.total) / float64(cur.system-p.system) * float64(r.CPUStats.OnlineCPUs) * 100
+			// A share of the whole host (system usage counts every core),
+			// so the containers' sum stays within 100%.
+			s.CPU = float64(cur.total-p.total) / float64(cur.system-p.system) * 100
 		}
 		for _, n := range r.Networks {
 			s.NetRx += n.RxBytes

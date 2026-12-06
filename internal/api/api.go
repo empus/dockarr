@@ -78,6 +78,7 @@ func New(d Deps) *Server {
 	s.registerStack()
 	s.registerTasks()
 	s.registerSetup()
+	s.registerSystem()
 	s.registerIndexers()
 	s.registerHeal()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))

@@ -160,3 +160,20 @@ func (c *Client) Logs(ctx context.Context, id string, tail int, follow bool) (io
 	}()
 	return pr, nil
 }
+
+// Host is the machine the containers run on, as Docker sees it: on Linux
+// the server itself, on a Mac Docker Desktop's VM.
+type Host struct {
+	Name     string `json:"name" doc:"Its operating system, e.g. Docker Desktop or Ubuntu 24.04"`
+	Cores    int    `json:"cores"`
+	MemTotal uint64 `json:"memTotal"`
+}
+
+// Host reports the Docker host's cores and memory.
+func (c *Client) Host(ctx context.Context) (Host, error) {
+	res, err := c.api.Info(ctx, client.InfoOptions{})
+	if err != nil {
+		return Host{}, fmt.Errorf("docker info: %w", err)
+	}
+	return Host{Name: res.Info.OperatingSystem, Cores: res.Info.NCPU, MemTotal: uint64(max(0, res.Info.MemTotal))}, nil
+}

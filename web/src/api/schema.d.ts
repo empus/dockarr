@@ -527,6 +527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The machine's CPU and memory use, and the Docker host's size */
+        get: operations["get-system"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}": {
         parameters: {
             query?: never;
@@ -773,6 +790,14 @@ export interface components {
              */
             lastRun?: string;
         };
+        Host: {
+            /** Format: int64 */
+            cores: number;
+            /** Format: int64 */
+            memTotal: number;
+            /** @description Its operating system, e.g. Docker Desktop or Ubuntu 24.04 */
+            name: string;
+        };
         Indexer: {
             /**
              * Format: uri
@@ -953,6 +978,22 @@ export interface components {
             /** @description Follow its output at /api/stream/tasks/{taskId} */
             taskId?: string;
         };
+        Sample: {
+            /** Format: int64 */
+            cores: number;
+            /**
+             * Format: double
+             * @description Percent of all cores, 0-100
+             */
+            cpu: number;
+            /** Format: int64 */
+            memTotal: number;
+            /**
+             * Format: int64
+             * @description Bytes in use, excluding caches
+             */
+            memUsed: number;
+        };
         ServiceView: {
             category: string;
             default: boolean;
@@ -1017,7 +1058,7 @@ export interface components {
         Stats: {
             /**
              * Format: double
-             * @description Percent of one host, 0-100 x cores
+             * @description Percent of all of the Docker host's cores, 0-100
              */
             cpu: number;
             id: string;
@@ -1068,6 +1109,23 @@ export interface components {
             done: boolean;
             id: string;
             title: string;
+        };
+        SystemOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SystemOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Where the containers run; their CPU is a share of its cores */
+            docker: components["schemas"]["Host"];
+            /** @description The whole machine dockarr runs on */
+            machine: components["schemas"]["Sample"];
+            /**
+             * @description The platform dockarr runs on
+             * @enum {string}
+             */
+            os: "linux" | "darwin";
         };
         TaskOutputBody: {
             /**
@@ -2668,6 +2726,44 @@ export interface operations {
             };
             /** @description Error */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOutputBody"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

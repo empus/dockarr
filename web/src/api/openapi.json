@@ -593,6 +593,30 @@
         ],
         "type": "object"
       },
+      "Host": {
+        "additionalProperties": false,
+        "properties": {
+          "cores": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memTotal": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Its operating system, e.g. Docker Desktop or Ubuntu 24.04",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cores",
+          "memTotal"
+        ],
+        "type": "object"
+      },
       "Indexer": {
         "additionalProperties": false,
         "properties": {
@@ -1094,6 +1118,38 @@
         ],
         "type": "object"
       },
+      "Sample": {
+        "additionalProperties": false,
+        "properties": {
+          "cores": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cpu": {
+            "description": "Percent of all cores, 0-100",
+            "format": "double",
+            "type": "number"
+          },
+          "memTotal": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memUsed": {
+            "description": "Bytes in use, excluding caches",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu",
+          "cores",
+          "memUsed",
+          "memTotal"
+        ],
+        "type": "object"
+      },
       "ServiceView": {
         "additionalProperties": false,
         "properties": {
@@ -1303,7 +1359,7 @@
         "additionalProperties": false,
         "properties": {
           "cpu": {
-            "description": "Percent of one host, 0-100 x cores",
+            "description": "Percent of all of the Docker host's cores, 0-100",
             "format": "double",
             "type": "number"
           },
@@ -1426,6 +1482,42 @@
           "title",
           "done",
           "checks"
+        ],
+        "type": "object"
+      },
+      "SystemOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/SystemOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "docker": {
+            "$ref": "#/components/schemas/Host",
+            "description": "Where the containers run; their CPU is a share of its cores"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/Sample",
+            "description": "The whole machine dockarr runs on"
+          },
+          "os": {
+            "description": "The platform dockarr runs on",
+            "enum": [
+              "linux",
+              "darwin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "os",
+          "machine",
+          "docker"
         ],
         "type": "object"
       },
@@ -3589,6 +3681,52 @@
           }
         ],
         "summary": "Latest resource sample for running containers",
+        "tags": [
+          "containers"
+        ]
+      }
+    },
+    "/api/system": {
+      "get": {
+        "operationId": "get-system",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The machine's CPU and memory use, and the Docker host's size",
         "tags": [
           "containers"
         ]

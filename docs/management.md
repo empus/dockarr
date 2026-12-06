@@ -66,7 +66,7 @@ dockarr sets up the apps so they work together without configuring them by hand.
 The landing page shows:
 
 - **Headline:** "All systems nominal", or how many apps need attention (unhealthy, restarting, or dead), or "Docker is unreachable".
-- **Headline numbers:** running containers, total CPU, memory, and network-in rate across all containers.
+- **Headline numbers:** running containers; the apps' CPU and memory, as a share of what Docker has (on a Mac, Docker Desktop's VM, which has only part of the machine); the whole machine's CPU and memory, everything running on it included; and the apps' network-in rate. CPU is always a percentage of all cores, so it never goes above 100%. `docker stats` counts each core as 100%, so its numbers are higher by the number of cores.
 - **Self-heal:** what dockarr repaired by itself in the last while, and anything it couldn't fix (red), with how often each happened. See [Self-heal](#self-heal).
 - **Services:** a tile per container with a status light, CPU sparkline, CPU and memory. Click a tile, or select it with `j`/`k` and press `↵`, to open its detail page. The ↗ icon in a tile's corner opens the app's own web UI in a new tab.
 
