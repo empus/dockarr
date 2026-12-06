@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -106,7 +107,9 @@ func (s *Service) deployQbit(ctx context.Context, w io.Writer, e *env, _ Input) 
 		return err
 	}
 	fmt.Fprintln(w, "Starting qBittorrent")
-	if _, err := s.docker.Run(ctx, w, "start", qbit); err != nil {
+	// Recreated so it joins gluetun's current network, even if gluetun was
+	// replaced since qBittorrent was created.
+	if err := s.stack.Recreate(ctx, w, qbit); err != nil {
 		return err
 	}
 	if !s.waitFor(ctx, 60*time.Second, func() bool { return s.qbitReady(ctx) }) {
@@ -226,15 +229,42 @@ func setINI(conf, section, key, value string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// syncPort sets qBittorrent's listen port to gluetun's forwarded port.
+// vpnInterface is gluetun's tunnel interface (its VPN_INTERFACE default).
+const vpnInterface = "tun0"
+
+// syncPort does what gluetun's port forwarding up command does: sets
+// qBittorrent's listen port to the forwarded port, on the tunnel's interface.
 func (s *Service) syncPort(ctx context.Context, w io.Writer, _ *env, _ Input) error {
 	port := s.forwardedPort(ctx)
 	if port == 0 {
 		return errors.New("gluetun has no forwarded port yet")
 	}
-	fmt.Fprintf(w, "Setting qBittorrent's listen port to %d\n", port)
-	_, err := s.qbitAPI(ctx, "app/setPreferences", "--post-data=json="+`{"listen_port":`+strconv.Itoa(port)+`}`)
+	fmt.Fprintf(w, "Setting qBittorrent's listen port to %d, on the VPN's interface %s\n", port, vpnInterface)
+	prefs := fmt.Sprintf(`{"listen_port":%d,"current_network_interface":%q,"random_port":false,"upnp":false}`, port, vpnInterface)
+	_, err := s.qbitAPI(ctx, "app/setPreferences", "--post-data=json="+prefs)
 	return err
+}
+
+// TouchesQbit reports whether applying these services (none means all) can
+// restart gluetun or qBittorrent, so qBittorrent must be synced afterwards.
+func TouchesQbit(ids []string) bool {
+	return len(ids) == 0 || slices.Contains(ids, gluetun) || slices.Contains(ids, qbit)
+}
+
+// SyncQbit points a running qBittorrent at the VPN once both are up.
+// gluetun does this when its port forwarding starts, but misses it if
+// qBittorrent isn't answering yet; and when gluetun's tunnel stops (gluetun
+// restarting or being replaced), it binds qBittorrent to lo with no port.
+// So dockarr runs it after anything it does that restarts either.
+func (s *Service) SyncQbit(ctx context.Context, w io.Writer) error {
+	if st, _, err := s.containerState(ctx, qbit); err != nil || st != "running" {
+		return nil
+	}
+	fmt.Fprintln(w, "Waiting for the VPN's forwarded port and qBittorrent's API")
+	if !s.waitFor(ctx, 2*time.Minute, func() bool { return s.forwardedPort(ctx) > 0 && s.qbitReady(ctx) }) {
+		return errors.New("the VPN's forwarded port or qBittorrent didn't come up within 2 minutes; use Sync port in Setup → qBittorrent")
+	}
+	return s.syncPort(ctx, w, nil, Input{})
 }
 
 type qbitPrefs struct {
@@ -244,6 +274,7 @@ type qbitPrefs struct {
 	Queueing        bool   `json:"queueing_enabled"`
 	MaxDownloads    int    `json:"max_active_downloads"`
 	ListenPort      int    `json:"listen_port"`
+	Interface       string `json:"current_network_interface"`
 	AutoTMM         bool   `json:"auto_tmm_enabled"`
 }
 
@@ -253,7 +284,7 @@ func (s *Service) checkDownloads(ctx context.Context, w io.Writer, e *env) []Che
 	api := Check{ID: "api", Label: "Configured by dockarr", Fix: "deploy"}
 	paths := Check{ID: "paths", Label: "Download folders and queue", Fix: "deploy"}
 	cats := Check{ID: "categories", Label: "Categories (" + strings.Join(categories(e), ", ") + ")", Fix: "deploy"}
-	port := Check{ID: "port", Label: "Listen port matches the forwarded port", Fix: "syncport"}
+	port := Check{ID: "port", Label: "Listens on the VPN's forwarded port", Fix: "syncport"}
 	all := []*Check{&run, &vpn, &api, &paths, &cats, &port}
 	skipRest := func(from int) []Check {
 		out := make([]Check, len(all))
@@ -339,6 +370,8 @@ func (s *Service) checkDownloads(ctx context.Context, w io.Writer, e *env) []Che
 	switch fwd := s.forwardedPort(ctx); {
 	case fwd == 0:
 		port.Status, port.Detail, port.Fix = Warn, "gluetun has no forwarded port yet", ""
+	case p.Interface != vpnInterface:
+		port.Status, port.Detail = Fail, fmt.Sprintf("qBittorrent is bound to the %q interface, not the VPN's (%s), so it can't reach peers or trackers. gluetun does this while its tunnel is down.", p.Interface, vpnInterface)
 	case p.ListenPort == fwd:
 		port.Status, port.Detail, port.Fix = OK, fmt.Sprintf("port %d; gluetun updates it whenever the port changes", fwd), ""
 	default:

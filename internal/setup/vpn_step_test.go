@@ -3,6 +3,7 @@ package setup
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 )
@@ -37,5 +38,43 @@ func TestVPNStatus(t *testing.T) {
 	deployed = false
 	if got := s.VPN(context.Background()); got != (VPNStatus{Container: "not deployed"}) {
 		t.Fatalf("not deployed: VPN() = %+v", got)
+	}
+}
+
+// SyncQbit waits for the forwarded port, then binds qBittorrent to the
+// tunnel with that port, undoing gluetun's "tunnel down" settings (lo, 0).
+func TestSyncQbit(t *testing.T) {
+	var posted string
+	s := newService(t, &fakeDocker{other: func(args []string) (string, error) {
+		switch args[0] {
+		case "inspect":
+			return "running", nil
+		case "exec":
+			url := args[len(args)-1]
+			switch {
+			case strings.HasSuffix(url, "/v1/portforward"):
+				return `{"port":61467}`, nil
+			case strings.HasSuffix(url, "/app/version"):
+				return "v5.1.0", nil
+			case strings.HasSuffix(url, "/app/setPreferences"):
+				for _, a := range args {
+					if v, ok := strings.CutPrefix(a, "--post-data=json="); ok {
+						posted = v
+					}
+				}
+				return "", nil
+			}
+		}
+		return "", errors.New("unexpected docker call")
+	}})
+	if err := s.SyncQbit(context.Background(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"listen_port":61467,"current_network_interface":"tun0","random_port":false,"upnp":false}`
+	if posted != want {
+		t.Fatalf("posted %s, want %s", posted, want)
+	}
+	if !TouchesQbit([]string{"gluetun"}) || !TouchesQbit(nil) || TouchesQbit([]string{"sonarr"}) {
+		t.Fatal("TouchesQbit: gluetun, qbittorrent and a full apply restart qBittorrent; sonarr doesn't")
 	}
 }

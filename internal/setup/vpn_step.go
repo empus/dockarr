@@ -92,8 +92,9 @@ func (s *Service) deployVPN(ctx context.Context, w io.Writer, e *env, _ Input) e
 	fmt.Fprintln(w, "› Connected. Waiting for a forwarded port")
 	if !s.waitVPN(ctx, w, "a forwarded port", 60*time.Second, func() bool { return s.forwardedPort(ctx) > 0 }) {
 		fmt.Fprintln(w, "No forwarded port yet. The WireGuard config must have NAT-PMP (port forwarding) on.")
+		return nil
 	}
-	return nil
+	return s.SyncQbit(ctx, w)
 }
 
 // pending reports whether a service has stack changes not applied yet.
@@ -106,7 +107,7 @@ func (s *Service) pending(ctx context.Context, id string) (bool, error) {
 }
 
 // applyOrStart turns a service on, then applies its pending changes, or
-// starts it if it has none.
+// starts it if it has none and isn't running.
 func (s *Service) applyOrStart(ctx context.Context, w io.Writer, id string) error {
 	on := true
 	if err := s.stack.UpdateService(ctx, id, &on, nil); err != nil {
@@ -121,9 +122,13 @@ func (s *Service) applyOrStart(ctx context.Context, w io.Writer, id string) erro
 		}
 		return run(ctx, w)
 	}
-	fmt.Fprintf(w, "Starting %s\n", id)
-	_, err := s.docker.Run(ctx, w, "start", id)
-	return err
+	if st, _, _ := s.containerState(ctx, id); st == "running" {
+		return nil
+	}
+	// Recreated rather than started: a plain start fails for qBittorrent if
+	// gluetun was replaced, and starting gluetun alone would leave qBittorrent
+	// with no network.
+	return s.stack.Recreate(ctx, w, id)
 }
 
 func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {

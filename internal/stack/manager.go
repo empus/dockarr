@@ -199,6 +199,9 @@ func (m *Manager) apply(ctx context.Context, w io.Writer, cfg *Config, r Rendere
 			delete(merged.Services, id)
 		}
 	}
+	if !all {
+		up = withSharers(merged, up)
+	}
 	for _, id := range up {
 		if err := m.ensureAppData(w, cfg, id); err != nil {
 			return err
@@ -306,7 +309,7 @@ func (m *Manager) PrepareUpdate(id string) (func(context.Context, io.Writer) err
 		if err := m.runner.Run(ctx, w, "pull", id); err != nil {
 			return err
 		}
-		return m.runner.Run(ctx, w, "up", "--detach", id)
+		return m.runner.Run(ctx, w, append([]string{"up", "--detach"}, withSharers(d.file, []string{id})...)...)
 	}, nil
 }
 

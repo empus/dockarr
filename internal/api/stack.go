@@ -10,6 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/wiring"
 )
@@ -143,6 +144,11 @@ func (s *Server) registerStack() {
 			if s.Setup != nil && wiring.Touches(in.Body.Services) {
 				if err := s.Setup.Wire(ctx, w); err != nil {
 					fmt.Fprintf(w, "Applied, but some apps aren't connected yet. Fix it in Setup → Apps.\n")
+				}
+			}
+			if s.Setup != nil && setup.TouchesQbit(in.Body.Services) {
+				if err := s.Setup.SyncQbit(ctx, w); err != nil {
+					fmt.Fprintf(w, "Applied, but %v\n", err)
 				}
 			}
 			return nil

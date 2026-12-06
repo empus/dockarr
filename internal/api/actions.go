@@ -1,12 +1,17 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 )
 
@@ -34,8 +39,24 @@ func (s *Server) registerActions() {
 		act := map[string]func(context.Context, string) error{
 			"start": s.Docker.Start, "stop": s.Docker.Stop, "restart": s.Docker.Restart,
 		}[in.Action]
-		if err := act(ctx, c.ID); err != nil {
+		starting := in.Action != "stop" && managed(c.Container)
+		if starting && s.Stack.HasSharers(c.Service) {
+			// A restart would leave the services sharing its network (qBittorrent
+			// in gluetun's) with none, so they're recreated together.
+			err = s.recreate(ctx, c.Service)
+		} else if err = act(ctx, c.ID); err != nil && starting {
+			// Docker can't start a container whose network's owner was replaced;
+			// recreating it joins the current one.
+			err = s.recreate(ctx, c.Service)
+		}
+		if errors.Is(err, stack.ErrBusy) {
+			return nil, huma.Error409Conflict(err.Error())
+		} else if err != nil {
 			return nil, huma.Error502BadGateway(in.Action+" failed", err)
+		}
+		if starting && s.Setup != nil && setup.TouchesQbit([]string{c.Service}) {
+			// Runs as a task, so its output and any failure show up there.
+			s.startTask("Sync qBittorrent's port", s.Setup.SyncQbit)
 		}
 		return &struct{}{}, nil
 	})
@@ -60,6 +81,16 @@ func (s *Server) registerActions() {
 		}
 		return s.startTask("Update "+c.Service, run), nil
 	})
+}
+
+// recreate recreates a stack service, with compose's last line on failure.
+func (s *Server) recreate(ctx context.Context, service string) error {
+	var out bytes.Buffer
+	if err := s.Stack.Recreate(ctx, &out, service); err != nil {
+		lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+		return fmt.Errorf("%w: %s", err, lines[len(lines)-1])
+	}
+	return nil
 }
 
 func managed(c docker.Container) bool { return c.Project == stack.Project && c.Service != "" }
