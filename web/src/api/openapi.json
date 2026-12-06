@@ -740,6 +740,11 @@
           "name": {
             "type": "string"
           },
+          "priority": {
+            "description": "1 is highest; Sonarr and Radarr prefer higher-priority indexers",
+            "format": "int64",
+            "type": "integer"
+          },
           "problem": {
             "description": "Prowlarr's last error, while it's backing off",
             "type": "string"
@@ -757,6 +762,7 @@
           "name",
           "protocol",
           "enabled",
+          "priority",
           "flaresolverr"
         ],
         "type": "object"

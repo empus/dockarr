@@ -71,6 +71,7 @@ export function IndexersPanel({
             <li key={ix.id} className={styles.item}>
               <span className={styles.name}>{ix.name}</span>
               <Badge>{ix.protocol === 'usenet' ? 'Usenet' : 'Torrent'}</Badge>
+              <Badge>priority {ix.priority}</Badge>
               {!ix.enabled && <Badge tone="warn">off</Badge>}
               {ix.flaresolverr && <Badge tone="info">via FlareSolverr</Badge>}
               {ix.problem && <span className={styles.error}>{ix.problem}</span>}

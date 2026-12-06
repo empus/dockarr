@@ -67,7 +67,7 @@ func (w *Wirer) UpdateIndexer(ctx context.Context, id int, values map[string]any
 	if err != nil {
 		return Indexer{}, err
 	}
-	ix := Indexer{ID: id, Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true}
+	ix := Indexer{ID: id, Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true, Priority: priority(p)}
 	return ix, r.syncIndexers(ctx, a)
 }
 

@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"fmt"
 	"html"
 	"regexp"
 	"slices"
@@ -97,7 +98,26 @@ func form(p provider) IndexerForm {
 		}
 		f.Fields = append(f.Fields, fd)
 	}
+	prio := defaultPriority(p)
+	if p["id"] != nil { // editing: its own, within the range dockarr offers
+		prio = min(max(priority(p), 1), maxPriority)
+	}
+	f.Fields = append(f.Fields, IndexerField{Name: priorityField, Label: "Priority", Type: "number", Value: prio,
+		Help:     "1 to 25; 1 is highest. Sonarr and Radarr prefer releases from higher-priority indexers when they're otherwise equal.",
+		original: map[string]any{}})
 	return f
+}
+
+// maxPriority is the lowest priority offered (Prowlarr allows up to 50).
+const maxPriority = 25
+
+// defaultPriority favours Usenet indexers (1) over torrent trackers (10):
+// Usenet downloads are faster and need no seeding.
+func defaultPriority(p provider) int {
+	if protocol(p) == "usenet" {
+		return 1
+	}
+	return 10
 }
 
 // urls are a site's addresses to choose from. Prowlarr's API indexers list
@@ -133,9 +153,19 @@ func apply(p provider, values map[string]any, editing bool) error {
 			}
 			p["name"] = s
 		}
+		if name == priorityField {
+			n := num(v)
+			if n != float64(int(n)) || n < 1 || n > maxPriority {
+				return &Rejected{fmt.Sprintf("Priority: a whole number from 1 to %d", maxPriority)}
+			}
+			p["priority"] = int(n)
+		}
 	}
 	if p[customKey] == true && values[nameField] == nil {
 		return &Rejected{"give it a name"}
+	}
+	if !editing && values[priorityField] == nil {
+		p["priority"] = defaultPriority(p)
 	}
 	return nil
 }

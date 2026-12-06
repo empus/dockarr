@@ -930,6 +930,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * Format: int64
+             * @description 1 is highest; Sonarr and Radarr prefer higher-priority indexers
+             */
+            priority: number;
             /** @description Prowlarr's last error, while it's backing off */
             problem?: string;
             /** @enum {string} */

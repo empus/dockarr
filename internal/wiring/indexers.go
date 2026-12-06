@@ -36,6 +36,7 @@ type Indexer struct {
 	Name         string `json:"name"`
 	Protocol     string `json:"protocol" enum:"torrent,usenet"`
 	Enabled      bool   `json:"enabled"`
+	Priority     int    `json:"priority" doc:"1 is highest; Sonarr and Radarr prefer higher-priority indexers"`
 	Flaresolverr bool   `json:"flaresolverr" doc:"Goes through FlareSolverr"`
 	Problem      string `json:"problem,omitempty" doc:"Prowlarr's last error, while it's backing off"`
 }
@@ -53,9 +54,10 @@ func (e *Rejected) Error() string { return e.Message }
 var feeds = map[string]string{"Newznab": "usenet", "Torznab": "torrent"}
 
 const (
-	idKey     = "_dockarr_id"     // a definition's ID when Prowlarr's isn't unique; removed before saving
-	customKey = "_dockarr_custom" // the custom indexer; removed before saving
-	nameField = "_name"           // the form field that names the indexer
+	idKey         = "_dockarr_id"     // a definition's ID when Prowlarr's isn't unique; removed before saving
+	customKey     = "_dockarr_custom" // the custom indexer; removed before saving
+	nameField     = "_name"           // the form field that names the indexer
+	priorityField = "_priority"       // the form field for the indexer's priority
 )
 
 // schemaCache holds Prowlarr's definitions (6 MB) for an hour.
@@ -136,6 +138,15 @@ func defID(p provider) string {
 
 func def(p provider) IndexerDef {
 	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]), Protocol: protocol(p), Custom: p[customKey] == true}
+}
+
+// priority reads an indexer's priority, as Prowlarr sent it (a JSON
+// number) or as dockarr set it.
+func priority(p provider) int {
+	if n, ok := p["priority"].(int); ok {
+		return n
+	}
+	return int(num(p["priority"]))
 }
 
 func protocol(p provider) string {
@@ -227,9 +238,6 @@ func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any
 		return Indexer{}, errors.Join(errors.New("Prowlarr has no sync profile"), err)
 	}
 	p["enable"], p["appProfileId"] = true, profiles[0].ID
-	if p["priority"] == nil {
-		p["priority"] = 25
-	}
 	// FlareSolverr only when the site turns out to need it: it's slow.
 	flare := false
 	for {
@@ -246,7 +254,7 @@ func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any
 		var se *statusError
 		switch {
 		case err == nil:
-			ix := Indexer{ID: saved.ID, Name: str(p["name"]), Protocol: protocol(p), Enabled: true, Flaresolverr: flare}
+			ix := Indexer{ID: saved.ID, Name: str(p["name"]), Protocol: protocol(p), Enabled: true, Priority: priority(p), Flaresolverr: flare}
 			return ix, r.syncIndexers(ctx, a)
 		case !flare && r.enabled("flaresolverr") && strings.Contains(strings.ToLower(err.Error()), "cloudflare"):
 			flare = true // try again through FlareSolverr
@@ -280,7 +288,7 @@ func (r *run) indexers(ctx context.Context, a api) ([]Indexer, error) {
 	tag, _ := r.tagID(ctx, a, "flaresolverr")
 	out := []Indexer{}
 	for _, p := range list {
-		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true}
+		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true, Priority: priority(p)}
 		tags, _ := p["tags"].([]any)
 		ix.Flaresolverr = tag > 0 && slices.Contains(tags, any(float64(tag)))
 		for _, s := range status {

@@ -164,11 +164,11 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("defs = %+v", defs)
 	}
 	geek, _ := w.IndexerForm(ctx, "Newznab:NZBgeek")
-	if len(geek.Fields) != 3 || geek.Fields[0].Value != "NZBgeek" || geek.Fields[1].Value != "https://api.nzbgeek.info" ||
+	if len(geek.Fields) != 4 || geek.Fields[3].Value != 1 || geek.Fields[0].Value != "NZBgeek" || geek.Fields[1].Value != "https://api.nzbgeek.info" ||
 		geek.Fields[1].Type != "text" || geek.Fields[1].Label != "URL" || geek.Fields[2].Type != "secret" || geek.Protocol != "usenet" {
 		t.Errorf("NZBgeek form = %+v (its name, its address filled in, an API key)", geek)
 	}
-	if other, _ := w.IndexerForm(ctx, "custom:usenet"); len(other.Fields) != 3 || other.Fields[0].Name != nameField || other.Fields[0].Value != "" || other.Fields[1].Value != "" {
+	if other, _ := w.IndexerForm(ctx, "custom:usenet"); len(other.Fields) != 4 || other.Fields[0].Name != nameField || other.Fields[0].Value != "" || other.Fields[1].Value != "" {
 		t.Errorf("custom Newznab form = %+v (a name, its address and an API key)", other.Fields)
 	}
 	if _, err := w.AddIndexer(ctx, "custom:torrent", map[string]any{"baseUrl": "https://t.example"}); err == nil || !strings.Contains(err.Error(), "name") {
@@ -182,7 +182,7 @@ func TestIndexers(t *testing.T) {
 	for _, fd := range f.Fields {
 		types[fd.Name] = fd.Type
 	}
-	if len(f.Fields) != 7 || types["password"] != "secret" || types["cookie"] != "secret" || types["baseUrl"] != "select" || f.Fields[6].Value != "May use Cloudflare & friends" || f.Fields[0].Value != "Tracker" {
+	if len(f.Fields) != 8 || f.Fields[7].Value != 10 || types["password"] != "secret" || types["cookie"] != "secret" || types["baseUrl"] != "select" || f.Fields[6].Value != "May use Cloudflare & friends" || f.Fields[0].Value != "Tracker" {
 		t.Errorf("form = %+v", f.Fields)
 	}
 	if f, _ := w.IndexerForm(ctx, "captcha"); f.Unsupported == "" {
@@ -201,7 +201,7 @@ func TestIndexers(t *testing.T) {
 		t.Fatalf("add = %+v, %v; a Cloudflare site goes through FlareSolverr", ix, err)
 	}
 	p := fp.added[0]
-	if p["appProfileId"] != 7.0 || p.field("baseUrl") != "https://t.example/" || p.field("sort") != 1.0 || p.field("definitionFile") != "tracker" {
+	if p["appProfileId"] != 7.0 || p["priority"] != 10.0 || p.field("baseUrl") != "https://t.example/" || p.field("sort") != 1.0 || p.field("definitionFile") != "tracker" {
 		t.Errorf("saved = %v", p)
 	}
 	list, _ := w.Indexers(ctx)
@@ -216,10 +216,15 @@ func TestIndexers(t *testing.T) {
 			t.Errorf("password field = %+v, %v", fd, err)
 		}
 	}
-	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{nameField: " My tracker ", "username": "me2", "password": ""}); err != nil {
+	for _, bad := range []any{0.0, 26.0, 2.5} {
+		if _, err := w.UpdateIndexer(ctx, 1, map[string]any{priorityField: bad}); !errors.As(err, &rj) {
+			t.Errorf("priority %v = %v", bad, err)
+		}
+	}
+	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{nameField: " My tracker ", priorityField: 3.0, "username": "me2", "password": ""}); err != nil {
 		t.Fatal(err)
 	}
-	if p := fp.added[0]; p.field("username") != "me2" || p.field("password") != "********" || p["name"] != "My tracker" {
+	if p := fp.added[0]; p.field("username") != "me2" || p.field("password") != "********" || p["name"] != "My tracker" || p["priority"] != 3.0 {
 		t.Errorf("updated = %v", p)
 	}
 	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{"password": "bad"}); !errors.As(err, &rj) {

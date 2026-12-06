@@ -291,7 +291,7 @@ function IndexerInput({ f, value, onChange }: { f: IndexerField; value: unknown;
         <Field label={label}>
           <Input
             type="number"
-            step="any"
+            {...(f.name === '_priority' ? { min: 1, max: 25, step: 1 } : { step: 'any' })}
             value={typeof value === 'number' ? value : ''}
             onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
           />
