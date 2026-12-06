@@ -4,7 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -16,6 +19,14 @@ type Paths struct {
 	Dir         string // stack directory as dockarr sees it, e.g. /config/stack
 	AppData     string // app data directory as dockarr sees it, e.g. /config/appdata
 	HostAppData string // the same directory as the Docker host sees it, e.g. /opt/dockarr/appdata
+	// Self is dockarr's web UI as the stack's containers reach it, e.g.
+	// http://host.docker.internal:8484, so it gets a name on the domain too.
+	// Empty when dockarr serves HTTPS with its own certificate.
+	Self string
+	// NoHostNetwork is set when Docker runs in a VM (Docker Desktop), where
+	// the host's network is the VM's and can't be reached from the LAN.
+	// Services that want the host's network get published ports instead.
+	NoHostNetwork bool
 }
 
 // Issue is a problem that blocks applying a service.
@@ -27,7 +38,8 @@ type Issue struct {
 // Rendered is the full desired stack.
 type Rendered struct {
 	File    File
-	Secrets map[string][]byte // env file per service that has secret values
+	Secrets map[string][]byte            // env file per service that has secret values
+	Files   map[string]map[string][]byte // service → config file path → content
 	Issues  []Issue
 }
 
@@ -45,7 +57,7 @@ func (r Rendered) IssuesFor(ids map[string]bool) []Issue {
 // Render builds the compose file for every enabled service. It never fails;
 // problems are returned as issues so the UI can show them all at once.
 func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
-	r := Rendered{File: File{Name: Project, Services: map[string]Service{}}, Secrets: map[string][]byte{}}
+	r := Rendered{File: File{Name: Project, Services: map[string]Service{}}, Secrets: map[string][]byte{}, Files: map[string]map[string][]byte{}}
 	issue := func(svc, format string, args ...any) {
 		r.Issues = append(r.Issues, Issue{svc, fmt.Sprintf(format, args...)})
 	}
@@ -89,13 +101,20 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			Devices:       mf.Devices,
 			Sysctls:       mf.Sysctls,
 			Command:       mf.Command,
+			Hostname:      mf.Hostname,
+			ExtraHosts:    mf.ExtraHosts,
 			Environment:   map[string]string{},
 			Labels:        map[string]string{"io.dockarr.service": mf.ID},
 			Logging:       Logging{Driver: "json-file", Options: map[string]string{"max-size": "10m", "max-file": "3"}},
 		}
 		if len(mf.Files) > 0 {
+			files, err := renderFiles(cat, mf, cfg, p)
+			if err != nil {
+				issue(mf.ID, "%v", err)
+			}
+			r.Files[mf.ID] = files
 			// Recreate the container when its config files change.
-			svc.Labels["io.dockarr.config"] = filesHash(mf.Files)
+			svc.Labels["io.dockarr.config"] = filesHash(files)
 		}
 		if mf.RunAsUser {
 			svc.User = cfg.Global["puid"] + ":" + cfg.Global["pgid"]
@@ -105,8 +124,11 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			svc.Environment["PGID"] = cfg.Global["pgid"]
 			svc.Environment["TZ"] = cfg.Global["tz"]
 		}
-		if mf.Network != "" {
+		switch {
+		case mf.Network != "":
 			svc.NetworkMode = "service:" + mf.Network
+		case mf.HostNetwork && !p.NoHostNetwork:
+			svc.NetworkMode = "host"
 		}
 		for _, dep := range mf.Requires {
 			dm, _ := cat.Get(dep)
@@ -122,7 +144,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 
 		secrets := map[string]string{}
 		for key := range mf.Env {
-			val, secret, err := execEnv(cat, mf, key, cfg)
+			val, secret, err := execTemplate(mf.Template(key), funcs(cat, mf, cfg, p))
 			if err != nil {
 				issue(mf.ID, "env %s: %v", key, err)
 				continue
@@ -150,10 +172,16 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 				proto = "tcp"
 			}
 			host := sc.Values[catalog.PortKey(port)]
+			if mf.HostNetwork {
+				host = strconv.Itoa(port.Container)
+			}
 			if prev, dup := hostPorts[host+"/"+proto]; dup {
 				issue(mf.ID, "host port %s/%s is also used by %s", host, proto, prev)
 			}
 			hostPorts[host+"/"+proto] = mf.ID
+			if mf.HostNetwork && !p.NoHostNetwork {
+				continue // already the host's
+			}
 			extraPorts[owner] = append(extraPorts[owner], fmt.Sprintf("%s:%d/%s", host, port.Container, proto))
 		}
 
@@ -185,59 +213,86 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 }
 
 // filesHash is a short, stable fingerprint of a service's config files.
-func filesHash(files []catalog.ConfigFile) string {
+func filesHash(files map[string][]byte) string {
 	h := sha256.New()
-	for _, f := range files {
-		fmt.Fprintf(h, "%s\x00%s\x00", f.Path, f.Content)
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintf(h, "%s\x00%s\x00", p, files[p])
 	}
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
-// execEnv renders one env template. secret reports whether it used a secret,
-// in which case the whole variable goes to the service's private env file.
-func execEnv(cat *catalog.Catalog, mf *catalog.Manifest, key string, cfg *Config) (val string, secret bool, err error) {
-	sc := cfg.Services[mf.ID]
-	t, err := mf.Template(key).Clone()
+// renderFiles renders a service's config files. They may not use secrets.
+func renderFiles(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, f := range mf.Files {
+		val, secret, err := execTemplate(mf.FileTemplate(f.Path), funcs(cat, mf, cfg, p))
+		switch {
+		case err != nil:
+			return out, fmt.Errorf("file %s: %w", f.Path, err)
+		case secret:
+			return out, fmt.Errorf("file %s uses a secret; pass it in an env var instead", f.Path)
+		}
+		out[f.Path] = []byte(val + "\n")
+	}
+	return out, nil
+}
+
+// execTemplate renders an env value or config file. secret reports whether
+// it used a secret, in which case an env var goes to the service's private
+// env file.
+func execTemplate(tmpl *template.Template, fm func(*bool) template.FuncMap) (val string, secret bool, err error) {
+	t, err := tmpl.Clone()
 	if err != nil {
 		return "", false, err
 	}
-	t.Funcs(template.FuncMap{
-		"setting": func(k string) (string, error) {
-			if _, ok := mf.Setting(k); !ok {
-				return "", fmt.Errorf("unknown setting %q", k)
-			}
-			return sc.Values[k], nil
-		},
-		"secret": func(k string) (string, error) {
-			secret = true
-			if s, ok := mf.Setting(k); !ok || s.Type != catalog.TypeSecret {
-				return "", fmt.Errorf("%q is not a secret setting", k)
-			}
-			return sc.Values[k], nil
-		},
-		// Another service's secret, e.g. Sonarr's API key for Unpackerr.
-		"secretOf": func(id, k string) (string, error) {
-			secret = true
-			om, ok := cat.Get(id)
-			if !ok {
-				return "", fmt.Errorf("unknown service %q", id)
-			}
-			if s, ok := om.Setting(k); !ok || s.Type != catalog.TypeSecret {
-				return "", fmt.Errorf("%q is not a secret setting of %s", k, id)
-			}
-			return cfg.Services[id].Values[k], nil
-		},
-		"global": func(k string) string {
-			if s, ok := cat.GlobalSetting(k); ok && s.Type == catalog.TypeSecret {
-				secret = true // keep shared secrets out of compose.yaml too
-			}
-			return cfg.Global[k]
-		},
-		"enabled": func(id string) bool { s, ok := cfg.Services[id]; return ok && s.Enabled },
-	})
+	t.Funcs(fm(&secret))
 	var b strings.Builder
 	if err := t.Execute(&b, nil); err != nil {
 		return "", false, err
 	}
 	return strings.TrimSpace(b.String()), secret, nil
+}
+
+// funcs are the template functions for one service; they set *secret when a
+// secret is used.
+func funcs(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) func(*bool) template.FuncMap {
+	sc := cfg.Services[mf.ID]
+	return func(secret *bool) template.FuncMap {
+		return template.FuncMap{
+			"setting": func(k string) (string, error) {
+				if _, ok := mf.Setting(k); !ok {
+					return "", fmt.Errorf("unknown setting %q", k)
+				}
+				return sc.Values[k], nil
+			},
+			"secret": func(k string) (string, error) {
+				*secret = true
+				if s, ok := mf.Setting(k); !ok || s.Type != catalog.TypeSecret {
+					return "", fmt.Errorf("%q is not a secret setting", k)
+				}
+				return sc.Values[k], nil
+			},
+			// Another service's secret, e.g. Sonarr's API key for Unpackerr.
+			"secretOf": func(id, k string) (string, error) {
+				*secret = true
+				om, ok := cat.Get(id)
+				if !ok {
+					return "", fmt.Errorf("unknown service %q", id)
+				}
+				if s, ok := om.Setting(k); !ok || s.Type != catalog.TypeSecret {
+					return "", fmt.Errorf("%q is not a secret setting of %s", k, id)
+				}
+				return cfg.Services[id].Values[k], nil
+			},
+			"global": func(k string) string {
+				if s, ok := cat.GlobalSetting(k); ok && s.Type == catalog.TypeSecret {
+					*secret = true // keep shared secrets out of compose.yaml too
+				}
+				return cfg.Global[k]
+			},
+			"enabled": func(id string) bool { s, ok := cfg.Services[id]; return ok && s.Enabled },
+			"routes":  func() []Route { return Routes(cat, cfg, p) },
+			"pbkdf2":  pbkdf2Hash,
+		}
+	}
 }

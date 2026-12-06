@@ -60,6 +60,11 @@ func (f *fakeDocker) Run(_ context.Context, _ io.Writer, args ...string) (string
 	return "", errors.New("unexpected docker call")
 }
 
+// nopRunner pretends every docker compose command works.
+type nopRunner struct{}
+
+func (nopRunner) Run(context.Context, io.Writer, ...string) error { return nil }
+
 func newService(t *testing.T, d *fakeDocker) *Service {
 	t.Helper()
 	dir := t.TempDir()
@@ -73,7 +78,7 @@ func newService(t *testing.T, d *fakeDocker) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata"), HostAppData: "/opt/dockarr/appdata"}, nil)
+	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata"), HostAppData: "/opt/dockarr/appdata"}, nopRunner{})
 	s := New(st, mgr, d, host.DockerHost{Docker: d}, wiring.New(mgr, d))
 	s.Wait = 0
 	return s
@@ -167,8 +172,9 @@ func TestScratchStepAndProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	steps, complete, _ := s.Steps(ctx)
-	if !steps[1].Done || complete {
-		t.Fatalf("progress: %+v complete=%v", steps[1], complete)
+	i := slices.IndexFunc(steps, func(st Step) bool { return st.ID == "scratch" })
+	if !steps[i].Done || complete {
+		t.Fatalf("progress: %+v complete=%v", steps[i], complete)
 	}
 }
 

@@ -48,6 +48,7 @@ function RunningBanner({ running, steps, onShow }: { running: SetupRunning; step
 }
 
 function tone(s: SetupStep): Tone {
+  if (s.skipped) return 'off'
   if (s.checks.some((c) => c.status === 'fail')) return 'err'
   if (s.done) return 'ok'
   return s.checkedAt ? 'warn' : 'off'
@@ -75,7 +76,8 @@ export function SetupPage() {
   })
 
   const steps = data?.steps ?? []
-  const current = steps.find((s) => s.id === wanted) ?? steps.find((s) => !s.done) ?? steps[steps.length - 1]
+  const active = steps.filter((s) => !s.skipped)
+  const current = steps.find((s) => s.id === wanted) ?? active.find((s) => !s.done) ?? active[active.length - 1]
   const index = current ? steps.indexOf(current) : 0
   const running = data?.running
   const busy = action.isPending || !!task || !!checking || !!running
@@ -95,7 +97,7 @@ export function SetupPage() {
   // Check each step once, the first time it's shown without results.
   const autoChecked = useRef(new Set<string>())
   useEffect(() => {
-    if (!current || current.checkedAt || busy || autoChecked.current.has(current.id)) return
+    if (!current || current.skipped || current.checkedAt || busy || autoChecked.current.has(current.id)) return
     autoChecked.current.add(current.id)
     run(current, 'check')
   })
@@ -104,10 +106,16 @@ export function SetupPage() {
   if (!data || !stack || !current) return <p className="muted">Loading…</p>
 
   const go = (id: string) => navigate({ search: { step: id } })
-  const next = steps[index + 1]
+  // Back and Continue pass over skipped steps.
+  const next = steps.slice(index + 1).find((s) => !s.skipped)
+  const prev = steps.slice(0, index).findLast((s) => !s.skipped)
+  const position = active.indexOf(current) + 1
   return (
     <>
-      <PageHeader eyebrow={`Step ${index + 1} of ${steps.length}`} title="Setup" />
+      <PageHeader
+        eyebrow={current.skipped ? `Skipped · ${active.length} steps` : `Step ${position} of ${active.length}`}
+        title="Setup"
+      />
       {data.complete && (
         <p className={styles.complete}>
           Setup is complete. Re-run any step's checks at any time. Next: choose the rest of your apps on the{' '}
@@ -138,12 +146,15 @@ export function SetupPage() {
                 <Link
                   to="/setup"
                   search={{ step: s.id }}
-                  className={s.id === current.id ? `${styles.stepLink} ${styles.active}` : styles.stepLink}
+                  className={[styles.stepLink, s.id === current.id && styles.active, s.skipped && styles.skippedLink]
+                    .filter(Boolean)
+                    .join(' ')}
                   aria-current={s.id === current.id ? 'step' : undefined}
                 >
-                  <Led tone={tone(s)} label={s.done ? 'done' : 'not done'} />
+                  <Led tone={tone(s)} label={s.skipped ? 'skipped' : s.done ? 'done' : 'not done'} />
                   <span className={styles.num}>{i + 1}</span>
                   {s.title}
+                  {s.skipped && <span className={styles.skipTag}>skipped</span>}
                 </Link>
               </li>
             ))}
@@ -158,13 +169,17 @@ export function SetupPage() {
           busy={busy}
           checking={!!checking}
           onRun={(act, input) => run(current, act, input)}
-          onBack={index > 0 ? () => go(steps[index - 1].id) : undefined}
+          onBack={prev ? () => go(prev.id) : undefined}
           last={!next}
           onContinue={() =>
-            setDone.mutate(
-              { step: current.id, done: true },
-              { onSuccess: () => (next ? go(next.id) : navigate({ to: '/', search: { setup: 'done' } })) },
-            )
+            current.skipped
+              ? next
+                ? go(next.id)
+                : navigate({ to: '/', search: { setup: 'done' } })
+              : setDone.mutate(
+                  { step: current.id, done: true },
+                  { onSuccess: () => (next ? go(next.id) : navigate({ to: '/', search: { setup: 'done' } })) },
+                )
           }
         />
       </div>

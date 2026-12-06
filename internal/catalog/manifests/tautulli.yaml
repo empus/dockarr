@@ -11,3 +11,16 @@ ports:
   - {container: 8181, host: 8181, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
+needs_global: [plex_token, plex_host, app_password]
+env:
+  # Tautulli reads TAUTULLI_<SETTING> before its config.ini, so these stay
+  # as dockarr sets them. The Plex server is the one picked in Setup → Plex.
+  TAUTULLI_FIRST_RUN_COMPLETE: "1"
+  TAUTULLI_PMS_IP: '{{ global "plex_host" }}'
+  TAUTULLI_PMS_PORT: '{{ global "plex_port" }}'
+  TAUTULLI_PMS_SSL: "0"
+  TAUTULLI_PMS_TOKEN: '{{ global "plex_token" }}'
+  TAUTULLI_HTTP_USERNAME: '{{ global "app_username" }}'
+  TAUTULLI_HTTP_PASSWORD: '{{ pbkdf2 (global "app_password") }}'
+  TAUTULLI_HTTP_HASHED_PASSWORD: "1"
+notes: Connected to your Plex server and given the app login by dockarr (Setup → Plex).

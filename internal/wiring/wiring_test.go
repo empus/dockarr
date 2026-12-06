@@ -221,6 +221,10 @@ func TestWireAndCheck(t *testing.T) {
 	box, _ := secrets.Open(filepath.Join(dir, "secret.key"))
 	stk := stack.NewManager(st, box, cat, stack.Paths{Dir: dir, AppData: filepath.Join(dir, "appdata")}, noRunner{})
 	stk.UpdateGlobal(ctx, map[string]string{"app_password": "pw"})
+	off := false
+	for _, id := range []string{"qbit_manage", "cleanuparr", "recyclarr"} { // helpers_test.go covers them
+		stk.UpdateService(ctx, id, &off, nil)
+	}
 
 	fakes := map[string]*fakeArr{}
 	for _, id := range []string{"sonarr", "radarr", "prowlarr"} {

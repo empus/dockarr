@@ -1,6 +1,6 @@
 id: qbit_manage
 name: qbit_manage
-description: Applies seeding rules, tags torrents and cleans up orphaned files in qBittorrent.
+description: Tags torrents in qBittorrent by tracker, flags tracker errors and torrents no longer in your library. It never deletes or moves anything.
 category: maintenance
 image: ghcr.io/stuffanthings/qbit_manage
 tag: v5.0.0
@@ -8,21 +8,22 @@ default: true
 puid_env: true
 requires: [qbittorrent]
 web_port: 8181
+subdomain: qbitmanage
 ports:
   - {container: 8181, host: 8182, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
+needs_global: [app_password]
 env:
   QBT_WEB_SERVER: "true"
   QBT_RUN: "false"
-  QBT_SCHEDULE: "1440"
-  QBT_WEB_USERNAME: '{{ setting "web_username" }}'
-  QBT_WEB_PASSWORD: '{{ secret "web_password" }}'
-settings:
-  - {key: web_username, label: Web UI username, type: string, default: admin}
-  - key: web_password
-    label: Web UI password
-    type: secret
-    help: At least 8 characters with three of upper case, lower case, digits and symbols. If empty, qbit_manage writes a generated one to qbm_initial_password.txt in its app data folder.
-notes: Manages nothing until the seeding-rules step writes its config.yml.
+  QBT_SCHEDULE: "30"
+  QBT_WEB_USERNAME: '{{ global "app_username" }}'
+  QBT_WEB_PASSWORD: '{{ global "app_password" }}'
+  # qBittorrent's login, read by the config.yml dockarr writes.
+  QBT_USER: '{{ global "app_username" }}'
+  QBT_PASS: '{{ global "app_password" }}'
+notes: >-
+  Setup → Apps writes its config.yml with every deleting and moving command turned off: no orphan or unregistered
+  clean-up, no recycle bin, no category moves.

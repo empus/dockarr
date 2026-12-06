@@ -1,12 +1,15 @@
 id: seerr
 name: Seerr
-description: Request portal for your Plex users. Published to the internet through the Cloudflare tunnel.
+description: Request portal for your Plex users. With the Cloudflare tunnel on, it's reachable from the internet at its name on your domain.
 category: requests
 image: ghcr.io/seerr-team/seerr
 tag: v3.5.2
 default: true
 run_as_user: true
 init: true
+public: true
+# Users often look for it at request.<domain>.
+aliases: [request]
 web_port: 5055
 ports:
   - {container: 5055, host: 5055, name: Web UI}
@@ -16,3 +19,8 @@ env:
   TZ: '{{ global "tz" }}'
   LOG_LEVEL: info
   PORT: "5055"
+  # Fixed here, so it can't drift: dockarr sets Seerr up with this key.
+  API_KEY: '{{ secret "api_key" }}'
+settings:
+  - {key: api_key, label: API key, type: secret, generate: true, help: Generated for you. dockarr uses it to set Seerr up.}
+notes: Setup → Requests connects it to Plex, Sonarr and Radarr. Your Plex users sign in with their Plex accounts.

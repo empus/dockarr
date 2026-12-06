@@ -56,13 +56,13 @@ func TestStackAPI(t *testing.T) {
 	if key := gluetun().Settings[0]; !key.IsSet || key.Value != "" {
 		t.Fatalf("secret leaked or not saved: %+v", key)
 	}
-	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"app_password": "app-secret"}}, 204)
+	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"app_password": "app-secret", "plex_token": "plex-secret", "plex_host": "192.168.1.5"}}, 204)
 	tc.call("PUT", "/api/stack/services/gluetun", map[string]any{"values": map[string]string{"port_9999": "1"}}, 422)
 	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"data_dir": "not/absolute"}}, 422)
 
 	var plan stack.Plan
 	json.Unmarshal(tc.call("GET", "/api/stack/plan", nil, 200), &plan)
-	if len(plan.Issues) != 0 || len(plan.Changes) != 13 || strings.Contains(plan.Diff, "wg-secret") {
+	if len(plan.Issues) != 0 || len(plan.Changes) != 13 || strings.Contains(plan.Diff, "wg-secret") || strings.Contains(plan.Diff, "plex-secret") {
 		t.Fatalf("plan: %d issues, %d changes", len(plan.Issues), len(plan.Changes))
 	}
 

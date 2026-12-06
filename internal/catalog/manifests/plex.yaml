@@ -1,0 +1,31 @@
+id: plex
+name: Plex Media Server
+description: Streams your library to your TVs, phones and friends. Leave it off to use a Plex server you already have.
+category: server
+image: lscr.io/linuxserver/plex
+tag: 1.43.6.11212-fa660d0cd-ls336
+default: false
+puid_env: true
+# Plex finds and serves devices on your network best from the host's network.
+host_network: true
+web_port: 32400
+ports:
+  - {container: 32400, host: 32400, name: Web UI and streaming}
+volumes:
+  - {source: appdata, target: /config}
+  # Read-only: Plex never changes your media.
+  - {source: data, target: /data, read_only: true}
+env:
+  VERSION: docker
+  # Signs the new server in to your Plex account on its first start. dockarr
+  # fetches it just before then; it expires within minutes.
+  PLEX_CLAIM: '{{ secret "claim_token" }}'
+settings:
+  - key: claim_token
+    label: Claim token
+    type: secret
+    help: dockarr fills it in when it sets up Plex (Setup → Plex). Only used on the server's first start.
+notes: >-
+  Setup → Plex signs it in to your Plex account and creates the TV and Movies libraries. It uses the host's network;
+  on a Mac, where Docker runs in a VM, it publishes port 32400 instead. For hardware transcoding, you need Plex Pass
+  and /dev/dri on the host.

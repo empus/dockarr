@@ -1,6 +1,6 @@
 id: cleanuparr
 name: Cleanuparr
-description: Removes stalled, slow and malicious downloads, and blocks them from coming back.
+description: Watches for stalled, slow and malicious downloads. dockarr connects it with every removal rule off; you choose which to turn on.
 category: maintenance
 image: ghcr.io/cleanuparr/cleanuparr
 tag: 2.11.3
@@ -11,6 +11,8 @@ ports:
   - {container: 11011, host: 11011, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
+needs_global: [app_password]
 env:
   PORT: "11011"
   UMASK: "022"
+notes: Setup → Apps creates its login (the app login) and connects it to Sonarr, Radarr and qBittorrent. Its cleaners stay off until you turn them on in Cleanuparr.

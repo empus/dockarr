@@ -9,11 +9,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/empus/dockarr/internal/cloudflare"
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/plex"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
@@ -41,15 +44,19 @@ type Step struct {
 	ID        string     `json:"id"`
 	Title     string     `json:"title"`
 	Done      bool       `json:"done"`
+	Skipped   bool       `json:"skipped" doc:"None of the services it sets up is turned on"`
 	Checks    []Check    `json:"checks"`
 	CheckedAt *time.Time `json:"checkedAt,omitempty"`
 }
 
 // Input carries the values some actions need.
 type Input struct {
-	Server  string `json:"server,omitempty" doc:"NAS host name or IP (mount)"`
-	Export  string `json:"export,omitempty" doc:"NFS export path on the NAS (mount)"`
-	Options string `json:"options,omitempty" doc:"NFS mount options (mount); empty uses the defaults"`
+	Server  string   `json:"server,omitempty" doc:"NAS host name or IP (mount)"`
+	Export  string   `json:"export,omitempty" doc:"NFS export path on the NAS (mount)"`
+	Options string   `json:"options,omitempty" doc:"NFS mount options (mount); empty uses the defaults"`
+	Pin     int      `json:"pin,omitempty" doc:"Plex sign-in PIN to wait for (signin)"`
+	Plex    string   `json:"plex,omitempty" doc:"Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)"`
+	Replace []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect or tunnel)"`
 }
 
 // ErrBusy means another setup task is running.
@@ -78,6 +85,9 @@ func (e *env) global(k string) string { return e.cfg.Global[k] }
 
 func (e *env) service(id, k string) string { return e.cfg.Services[id].Values[k] }
 
+// on reports whether a service is turned on.
+func (e *env) on(id string) bool { sc := e.cfg.Services[id]; return sc != nil && sc.Enabled }
+
 func (e *env) globalInt(k string) int {
 	n, _ := strconv.Atoi(e.cfg.Global[k])
 	return n
@@ -89,6 +99,7 @@ type stepDef struct {
 	id, title string
 	check     func(ctx context.Context, w io.Writer, e *env) []Check
 	actions   map[string]action
+	needs     []string // skipped unless one of these services is on; none means always
 }
 
 // Service runs the wizard.
@@ -100,8 +111,11 @@ type Service struct {
 	wirer   *wiring.Wirer
 	http    *http.Client
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
-	// /cdn-cgi/trace format). Replaceable in tests.
-	TraceURL string
+	// /cdn-cgi/trace format). These URLs are replaceable in tests.
+	TraceURL      string
+	CloudflareAPI string
+	PlexTV        string
+	PlexClients   string
 	// Wait is how long to wait between polls; shortened in tests.
 	Wait time.Duration
 
@@ -127,19 +141,27 @@ type Service struct {
 func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *wiring.Wirer) *Service {
 	s := &Service{
 		store: st, stack: stk, docker: d, machine: m, wirer: wr,
-		http:     &http.Client{Timeout: 15 * time.Second},
-		TraceURL: "https://www.cloudflare.com/cdn-cgi/trace",
-		Wait:     2 * time.Second,
-		results:  map[string]Step{},
+		http:          &http.Client{Timeout: 15 * time.Second},
+		TraceURL:      "https://www.cloudflare.com/cdn-cgi/trace",
+		CloudflareAPI: cloudflare.API,
+		PlexTV:        plex.TV,
+		PlexClients:   plex.Clients,
+		Wait:          2 * time.Second,
+		results:       map[string]Step{},
 	}
 	s.steps = []stepDef{
-		{"host", "Host", s.checkHost, nil},
-		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}},
-		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}},
-		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}},
-		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}},
-		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}},
-		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}},
+		{"services", "Services", s.checkServices, nil, nil},
+		{"host", "Host", s.checkHost, nil, nil},
+		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}, nil},
+		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}, nil},
+		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
+		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
+		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},
+		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}, nil},
+		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
+		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
+		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic}, []string{"traefik", stack.TunnelService}},
+		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
 	}
 	return s
 }
@@ -147,11 +169,15 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 func doneKey(id string) string { return "setup.done." + id }
 
 // Steps returns every step with its saved progress and latest checks, and
-// whether all of them are done.
+// whether all of them are done (or skipped).
 func (s *Service) Steps(ctx context.Context) ([]Step, bool, error) {
 	rows, err := s.store.Settings(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("load setup progress: %w", err)
+	}
+	cfg, err := s.stack.Config(ctx)
+	if err != nil {
+		return nil, false, err
 	}
 	done := map[string]bool{}
 	for _, r := range rows {
@@ -164,10 +190,14 @@ func (s *Service) Steps(ctx context.Context) ([]Step, bool, error) {
 	for i, d := range s.steps {
 		st := s.results[d.id]
 		st.ID, st.Title, st.Done = d.id, d.title, done[doneKey(d.id)]
+		st.Skipped = len(d.needs) > 0 && !slices.ContainsFunc(d.needs, func(id string) bool {
+			sc := cfg.Services[id]
+			return sc != nil && sc.Enabled
+		})
 		if st.Checks == nil {
 			st.Checks = []Check{}
 		}
-		complete = complete && st.Done
+		complete = complete && (st.Done || st.Skipped)
 		out[i] = st
 	}
 	return out, complete, nil

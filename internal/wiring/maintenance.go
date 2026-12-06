@@ -1,0 +1,199 @@
+package wiring
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/empus/dockarr/internal/stack"
+)
+
+// qbitManageConfig is qbit_manage's config.yml. Only tagging is on: every
+// command that deletes or moves files (orphan and unregistered clean-up, the
+// recycle bin, share-limit clean-up, category moves) is off.
+const qbitManageConfig = `commands:
+  dry_run: false
+  recheck: false
+  cat_update: false
+  tag_update: true
+  rem_unregistered: false
+  tag_tracker_error: true
+  rem_orphaned: false
+  tag_nohardlinks: true
+  share_limits: false
+  skip_cleanup: true
+  skip_qb_version_check: true
+qbt:
+  host: gluetun:8080
+  user: !ENV QBT_USER
+  pass: !ENV QBT_PASS
+settings:
+  force_auto_tmm: false
+  tracker_error_tag: issue
+  nohardlinks_tag: noHL
+directory:
+  root_dir: %s/
+cat:
+%s
+tracker:
+  other:
+    tag: other
+nohardlinks:
+%s
+recyclebin:
+  enabled: false
+`
+
+// wireQbitManage writes qbit_manage's config with the share's real folders,
+// and restarts it when the config changed.
+func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
+	root := r.share(ctx, "torrents_dir")
+	var cats, nohl []string
+	for _, k := range []string{"tv_category", "movies_category"} {
+		c := r.cfg.Global[k]
+		cats = append(cats, fmt.Sprintf("  %s: /data/%s", strconv.Quote(c), r.folders(ctx, r.cfg.Global["torrents_dir"]+"/"+c)))
+		nohl = append(nohl, fmt.Sprintf("  %s: {}", strconv.Quote(c)))
+	}
+	body := fmt.Sprintf(qbitManageConfig, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"))
+	sum := sha256.Sum256([]byte(body))
+	mark := "# Written by dockarr (settings " + hex.EncodeToString(sum[:6]) + "). qbit_manage may add its defaults; dockarr rewrites this file when its settings change.\n"
+	file := filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
+	if old, err := os.ReadFile(file); err == nil && bytes.Contains(old, []byte(mark)) {
+		return nil
+	}
+	fmt.Fprintf(out, "  writing config.yml: tagging only, nothing is deleted or moved (root %s)\n", root)
+	if err := os.WriteFile(file, []byte(mark+body), 0o644); err != nil {
+		return fmt.Errorf("write qbit_manage's config: %w", err)
+	}
+	// dockarr created the file, so it may give it to the container's user,
+	// who rewrites it with its defaults.
+	uid, _ := strconv.Atoi(r.cfg.Global["puid"])
+	gid, _ := strconv.Atoi(r.cfg.Global["pgid"])
+	os.Chown(file, uid, gid)
+	_, err := r.Docker.Run(ctx, out, "restart", "qbit_manage")
+	return err
+}
+
+// wireCleanuparr creates Cleanuparr's login (the app login) the first time,
+// then connects it to Sonarr, Radarr and qBittorrent. Its cleaners keep
+// their defaults: off.
+func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
+	base, err := r.locate("cleanuparr")
+	if err != nil {
+		return err
+	}
+	a := api{http: r.HTTP, base: base + "/api", header: "Authorization"}
+	login := map[string]string{"username": r.cfg.Global["app_username"], "password": r.cfg.Global["app_password"]}
+	err = r.ready(ctx, out, "Cleanuparr", func() error {
+		err := a.send(ctx, http.MethodPost, "/auth/setup/account", login)
+		if isStatus(err, http.StatusConflict) {
+			return nil // the login exists already
+		}
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("create the login: %w", err)
+	}
+	if err := a.do(ctx, http.MethodPost, "/auth/setup/complete", nil, "", nil); err != nil && !isStatus(err, http.StatusConflict) {
+		return err
+	}
+	var tok struct {
+		Tokens struct {
+			AccessToken string `json:"accessToken"`
+		} `json:"tokens"`
+	}
+	if err := a.post(ctx, "/auth/login", login, &tok); err != nil || tok.Tokens.AccessToken == "" {
+		return fmt.Errorf("sign in with the app login (%s): %v", r.cfg.Global["app_username"], err)
+	}
+	a.key = "Bearer " + tok.Tokens.AccessToken
+	for _, id := range []string{"sonarr", "radarr"} {
+		if !r.enabled(id) {
+			continue
+		}
+		var cfg struct {
+			Instances []struct{ Name, URL string } `json:"instances"`
+		}
+		if err := a.get(ctx, "/configuration/"+id, &cfg); err != nil {
+			return err
+		}
+		if len(cfg.Instances) > 0 {
+			continue // connected before; keep what's there
+		}
+		mf, _ := r.Stack.Catalog().Get(id)
+		version := map[string]int{"sonarr": 4, "radarr": 6}[id]
+		fmt.Fprintf(out, "  connecting %s\n", mf.Name)
+		inst := map[string]any{"enabled": true, "name": mf.Name, "url": stack.InternalURL(mf), "apiKey": r.cfg.Services[id].Values["api_key"], "version": version}
+		if err := a.send(ctx, http.MethodPost, "/configuration/"+id+"/instances", inst); err != nil {
+			return fmt.Errorf("connect %s: %w", mf.Name, err)
+		}
+	}
+	if !r.enabled("qbittorrent") {
+		return nil
+	}
+	var dc struct {
+		Clients []struct{ TypeName string } `json:"clients"`
+	}
+	if err := a.get(ctx, "/configuration/download_client", &dc); err != nil {
+		return err
+	}
+	for _, c := range dc.Clients {
+		if strings.EqualFold(c.TypeName, "qBittorrent") {
+			return nil
+		}
+	}
+	fmt.Fprintln(out, "  connecting qBittorrent")
+	return a.send(ctx, http.MethodPost, "/configuration/download_client", map[string]any{
+		"enabled": true, "name": "qBittorrent", "typeName": "qBittorrent", "host": "http://gluetun:8080",
+		"username": r.cfg.Global["app_username"], "password": r.cfg.Global["app_password"],
+	})
+}
+
+// post sends v as JSON and decodes the answer into out.
+func (a api) post(ctx context.Context, path string, v, out any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return a.do(ctx, http.MethodPost, path, bytes.NewReader(b), "application/json", out)
+}
+
+func isStatus(err error, code int) bool {
+	se, ok := err.(*statusError)
+	return ok && se.code == code
+}
+
+// syncRecyclarr runs Recyclarr's sync once, so the TRaSH profiles exist in
+// Sonarr and Radarr right away instead of after midnight.
+// It skips the sync once the profiles are there.
+func (r *run) syncRecyclarr(ctx context.Context, out io.Writer) error {
+	synced := true
+	for id, name := range map[string]string{"sonarr": "WEB-1080p", "radarr": "HD Bluray + WEB"} {
+		if !r.enabled(id) {
+			continue
+		}
+		a, err := r.client(id)
+		var profiles []struct{ Name string }
+		if err != nil || a.get(ctx, "/qualityprofile", &profiles) != nil || !slices.ContainsFunc(profiles, func(p struct{ Name string }) bool { return p.Name == name }) {
+			synced = false
+		}
+	}
+	if synced {
+		fmt.Fprintln(out, "  the TRaSH Guides profiles are in Sonarr and Radarr; Recyclarr keeps them up to date nightly")
+		return nil
+	}
+	fmt.Fprintln(out, "  syncing the TRaSH Guides profiles to Sonarr and Radarr (takes a minute)")
+	if _, err := r.Docker.Run(ctx, nil, "exec", "recyclarr", "recyclarr", "sync"); err != nil {
+		return fmt.Errorf("sync: %w (its log has the details)", err)
+	}
+	return nil
+}

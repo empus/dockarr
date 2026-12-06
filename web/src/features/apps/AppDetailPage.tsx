@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useContainer } from '../../api/queries'
-import { useAppPorts } from '../../api/stack'
+import { useAppPorts, useAppRoutes } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { buttonClass } from '../../components/ui/Button'
@@ -18,6 +18,8 @@ import { LogViewer } from './LogViewer'
 import { containerStatus } from './status'
 import styles from './AppDetailPage.module.css'
 
+const open = (url: string) => window.open(url, '_blank')
+
 const tabs = [
   { id: 'logs', label: 'Logs', keys: '1' },
   { id: 'info', label: 'Info', keys: '2' },
@@ -31,6 +33,9 @@ export function AppDetailPage() {
   const live = useStats()[c?.id ?? '']
   // The stack's port for its web UI (qBittorrent's is published by gluetun), else its first published port.
   const webPort = useAppPorts()[name] ?? c?.ports[0]?.split(':')[0]
+  const routes = useAppRoutes()[name] ?? []
+  const lan = routes.find((r) => !r.public)
+  const pub = routes.find((r) => r.public)
   const [wide, setWide] = useWide()
 
   useHotkeys([
@@ -41,6 +46,8 @@ export function AppDetailPage() {
       run: () => navigate({ search: t.id === 'info' ? { tab: 'info' } : {} }),
     })),
     { keys: 'o', label: 'Open app UI', group: 'App', run: () => webPort && window.open(appUrl(webPort), '_blank') },
+    ...(lan ? [{ keys: 'h', label: 'Open at its HTTPS name', group: 'App', run: () => open(lan.url) }] : []),
+    ...(pub ? [{ keys: 'p', label: 'Open its public address', group: 'App', run: () => open(pub.url) }] : []),
   ])
 
   if (error) return <p className="muted">{error.message}</p>
@@ -67,6 +74,18 @@ export function AppDetailPage() {
               <a className={buttonClass('primary')} href={appUrl(webPort)} target="_blank" rel="noreferrer">
                 Open {c.name} <Icon name="external" size={14} />
                 <Kbd keys="o" onAccent />
+              </a>
+            )}
+            {lan && (
+              <a className={buttonClass()} href={lan.url} target="_blank" rel="noreferrer" title="On your network">
+                <Icon name="lock" size={14} /> {lan.url.replace('https://', '')}
+                <Kbd keys="h" />
+              </a>
+            )}
+            {pub && (
+              <a className={buttonClass()} href={pub.url} target="_blank" rel="noreferrer" title={pub.url}>
+                <Icon name="globe" size={14} /> Public address
+                <Kbd keys="p" />
               </a>
             )}
           </>

@@ -19,11 +19,16 @@ import (
 // and Bazarr connect to Sonarr and Radarr.
 var Apps = []string{"sonarr", "radarr", "prowlarr", "bazarr"}
 
+// wireOrder is the order Wire configures in: SABnzbd first (Sonarr and
+// Radarr test its categories), then the apps, then the helpers that connect
+// to them.
+var wireOrder = append(append([]string{sabnzbd}, Apps...), "qbit_manage", "cleanuparr", "recyclarr")
+
 // Touches reports whether applying these services (none means all) can
 // change how the apps are connected.
 func Touches(ids []string) bool {
 	return len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool {
-		return slices.Contains(Apps, id) || id == "qbittorrent" || id == "flaresolverr"
+		return slices.Contains(wireOrder, id) || id == "qbittorrent" || id == "flaresolverr"
 	})
 }
 
@@ -120,7 +125,7 @@ func (w *Wirer) Wire(ctx context.Context, out io.Writer, folders Folders) error 
 	}
 	fmt.Fprintf(out, "› Connecting the apps (dockarr reaches them %s)\n", r.via())
 	var errs []error
-	for _, id := range Apps {
+	for _, id := range wireOrder {
 		if !r.enabled(id) {
 			continue
 		}
@@ -129,21 +134,30 @@ func (w *Wirer) Wire(ctx context.Context, out io.Writer, folders Folders) error 
 			continue
 		}
 		fmt.Fprintf(out, "› %s\n", r.name(id))
-		var err error
-		switch id {
-		case "prowlarr":
-			err = r.wireProwlarr(ctx, out)
-		case "bazarr":
-			err = r.wireBazarr(ctx, out)
-		default:
-			err = r.wireArr(ctx, out, id)
-		}
-		if err != nil {
+		if err := r.wireOne(ctx, out, id); err != nil {
 			fmt.Fprintf(out, "  ✗ %v\n", err)
 			errs = append(errs, fmt.Errorf("%s: %w", r.name(id), err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func (r *run) wireOne(ctx context.Context, out io.Writer, id string) error {
+	switch id {
+	case sabnzbd:
+		return r.wireSab(ctx, out)
+	case "prowlarr":
+		return r.wireProwlarr(ctx, out)
+	case "bazarr":
+		return r.wireBazarr(ctx, out)
+	case "qbit_manage":
+		return r.wireQbitManage(ctx, out)
+	case "cleanuparr":
+		return r.wireCleanuparr(ctx, out)
+	case "recyclarr":
+		return r.syncRecyclarr(ctx, out)
+	}
+	return r.wireArr(ctx, out, id)
 }
 
 // Check reports, for each enabled app, whether it's configured and

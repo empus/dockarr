@@ -1,0 +1,66 @@
+id: traefik
+name: Traefik
+description: Gives every app an HTTPS address on your domain (sonarr.example.com) with a free Let's Encrypt certificate. Only reachable on your network.
+category: edge
+image: traefik
+tag: v3.8.0
+default: false
+needs_global: [domain, cloudflare_api_token]
+# Reaches dockarr and apps on the host network (Plex) through the host.
+extra_hosts: ["host.docker.internal:host-gateway"]
+ports:
+  - {container: 80, host: 80, name: HTTP}
+  - {container: 443, host: 443, name: HTTPS}
+volumes:
+  - {source: appdata, target: /config}
+env:
+  TZ: '{{ global "tz" }}'
+  TRAEFIK_LOG_LEVEL: INFO
+  TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"
+  TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_TO: websecure
+  TRAEFIK_ENTRYPOINTS_WEB_HTTP_REDIRECTIONS_ENTRYPOINT_SCHEME: https
+  TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":443"
+  TRAEFIK_ENTRYPOINTS_WEBSECURE_HTTP_MIDDLEWARES: secure@file
+  TRAEFIK_ENTRYPOINTS_WEBSECURE_HTTP_TLS_CERTRESOLVER: letsencrypt
+  # One wildcard certificate covers every app, so their names don't appear in
+  # public certificate logs one by one, and Let's Encrypt's limits are never near.
+  TRAEFIK_ENTRYPOINTS_WEBSECURE_HTTP_TLS_DOMAINS_0_MAIN: '{{ global "domain" }}'
+  TRAEFIK_ENTRYPOINTS_WEBSECURE_HTTP_TLS_DOMAINS_0_SANS: '*.{{ global "domain" }}'
+  TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_STORAGE: /config/acme.json
+  TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_DNSCHALLENGE_PROVIDER: cloudflare
+  TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_DNSCHALLENGE_RESOLVERS: 1.1.1.1:53,1.0.0.1:53
+  TRAEFIK_PROVIDERS_FILE_DIRECTORY: /config/dynamic
+  TRAEFIK_PROVIDERS_FILE_WATCH: "true"
+  CF_DNS_API_TOKEN: '{{ global "cloudflare_api_token" }}'
+files:
+  # The apps' routes. Traefik reloads this when it changes. Apps published
+  # through the Cloudflare tunnel (Seerr) are left out: their name points
+  # at Cloudflare, not here.
+  - path: dynamic/dockarr.yml
+    content: |
+      http:
+        middlewares:
+          secure:
+            headers:
+              stsSeconds: 31536000
+              stsIncludeSubdomains: true
+              contentTypeNosniff: true
+              referrerPolicy: same-origin
+      {{- $routes := routes }}
+      {{- if $routes }}
+        routers:
+      {{- range $routes }}{{ if not .Public }}
+          {{ .ID }}:
+            rule: Host(`{{ .Host }}`)
+            entryPoints: [websecure]
+            service: {{ .ID }}
+      {{- end }}{{ end }}
+        services:
+      {{- range $routes }}{{ if not .Public }}
+          {{ .ID }}:
+            loadBalancer:
+              servers:
+                - url: {{ .URL }}
+      {{- end }}{{ end }}
+      {{- end }}
+notes: Setup → Domain creates the DNS records and starts it. The certificate can take a couple of minutes the first time. acme.json in its app data folder holds the certificate; keep it.

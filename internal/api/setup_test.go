@@ -43,7 +43,7 @@ func TestSetupAPI(t *testing.T) {
 		Complete bool
 	}
 	json.Unmarshal(tc.call("GET", "/api/setup", nil, 200), &out)
-	if len(out.Steps) != 7 || out.Complete || out.Steps[0].ID != "host" {
+	if len(out.Steps) < 8 || out.Complete || out.Steps[0].ID != "services" {
 		t.Fatalf("setup = %+v", out)
 	}
 	tc.call("PUT", "/api/setup/steps/host", map[string]bool{"done": true}, 422) // not checked yet
@@ -62,8 +62,8 @@ func TestSetupAPI(t *testing.T) {
 		t.Fatalf("check output:\n%s", body)
 	}
 	json.Unmarshal(tc.call("GET", "/api/setup", nil, 200), &out)
-	if out.Steps[0].CheckedAt == nil || len(out.Steps[0].Checks) == 0 {
-		t.Fatalf("host step after checks = %+v", out.Steps[0])
+	if host := out.Steps[1]; host.ID != "host" || host.CheckedAt == nil || len(host.Checks) == 0 {
+		t.Fatalf("host step after checks = %+v", host)
 	}
 	tc.call("PUT", "/api/setup/steps/host", map[string]bool{"done": true}, 422) // has failures
 	tc.call("PUT", "/api/setup/steps/host", map[string]bool{"done": false}, 204)

@@ -8,21 +8,97 @@ export type StepAction = {
   onlyAsFix?: boolean
 }
 
+/** A group of settings, shown as one numbered stage with its own Save. */
+export type FormStage = {
+  title: string
+  /** Shared settings by key. */
+  global?: string[]
+  /** Settings of the step's service by key. */
+  keys?: string[]
+  /** The stage is done only when all of its settings are filled in. Without
+   *  it, only settings marked required need to be. */
+  needed?: boolean
+  /** Numbered instructions above the fields; {domain} is the saved domain. */
+  steps?: string[]
+  /** Outside pages that give the value, e.g. where to create a token. The
+   *  first is the main way; the others are alternatives. */
+  links?: { label: string; url: string }[]
+}
+
 export type StepConfig = {
   intro: string
   /** Shown as a list under the intro: a bold lead-in, then the rest of the sentence. */
   points?: [string, string][]
-  /** Settings edited on this step: shared settings by key, and a service's settings. */
-  global?: string[]
-  service?: { id: string; keys: string[] }
+  /** The service whose settings the forms' keys are. */
+  service?: string
+  /** Settings to fill in, in order, before the step's actions. */
+  forms?: FormStage[]
+  /** Run in the last stage; the first is the step's main action. */
   actions: StepAction[]
+  /** The last stage's title; by default the main action's label, or Check. */
+  finish?: string
   /** Services whose web UIs this step links to, once running. */
   links?: string[]
-  /** A step-specific panel shown under the settings. */
-  panel?: 'indexers' | 'vpn'
+  /** A step-specific panel: its own stage before the actions (the Plex
+   *  panel brings all its stages, including the actions). */
+  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain'
+  panelTitle?: string
+}
+
+/** Cloudflare's permission group IDs for what dockarr needs. They're the
+ *  same on every account. */
+const cloudflarePermissions = {
+  zoneRead: 'c8fed203ed3043cba015a93ad1616f1f',
+  dnsWrite: '4755a26eedb94da69e1066d98aa820be',
+  tunnelWrite: 'c07321b023e944ff818fec44d8203567',
+}
+
+/** Cloudflare's create-token page for an account-owned token, with dockarr's
+ *  three permissions filled in. Only account token links take permission
+ *  group IDs, and the tunnel permission has no short key, so this is the
+ *  link that can fill it in. The dashboard asks which account. */
+function accountTokenUrl() {
+  const perms = Object.values(cloudflarePermissions).map((key) => ({ key, type: 'edit' }))
+  const q = new URLSearchParams({ permissionGroupKeys: JSON.stringify(perms), name: 'dockarr' })
+  return `https://dash.cloudflare.com/?to=/:account/api-tokens&${q}`
+}
+
+/** Cloudflare's create-token page for a user token, with the zone
+ *  permissions filled in (user token links take only short keys, and there
+ *  is none for the tunnel). */
+function userTokenUrl() {
+  const perms = [
+    { key: 'dns', type: 'edit' },
+    { key: 'zone', type: 'read' },
+  ]
+  const q = new URLSearchParams({
+    permissionGroupKeys: JSON.stringify(perms),
+    accountId: '*',
+    zoneId: 'all',
+    name: 'dockarr',
+  })
+  return `https://dash.cloudflare.com/profile/api-tokens?${q}`
 }
 
 export const stepConfig: Record<string, StepConfig> = {
+  services: {
+    intro: 'Choose what goes in your stack. The rest of setup deploys and configures only what is turned on.',
+    points: [
+      ['Turn on', 'the apps you want; each has a short description. You can change this later on the Stack page.'],
+      [
+        'The core:',
+        'Sonarr (TV) and/or Radarr (movies), a download client (qBittorrent and/or SABnzbd), and Prowlarr for indexers.',
+      ],
+      [
+        'Plex:',
+        'turn it on to run Plex Media Server in the stack, or leave it off to connect your existing Plex server later.',
+      ],
+    ],
+    panel: 'services',
+    panelTitle: 'Choose your services',
+    actions: [],
+    finish: 'Check your choice',
+  },
   host: {
     intro: 'Checks that the machine dockarr runs on is ready for the stack. Nothing here changes anything.',
     points: [
@@ -32,6 +108,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
     ],
     actions: [],
+    finish: 'Check this machine',
   },
   scratch: {
     intro: "A fast local disk holds downloads while they're in progress, so the NAS only sees finished files.",
@@ -40,7 +117,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Prepare folder', 'creates incomplete/ in it for qBittorrent.'],
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
-    global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'],
+    forms: [{ title: 'Your scratch disk', global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'] }],
     actions: [{ action: 'prepare', label: 'Prepare folder', keys: 'p' }],
   },
   nas: {
@@ -61,18 +138,22 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
     ],
-    global: [
-      'data_dir',
-      'torrents_dir',
-      'tv_category',
-      'movies_category',
-      'tv_dir',
-      'movies_dir',
-      'usenet_dir',
-      'recycle_dir',
-      'recycle_days',
-      'puid',
-      'pgid',
+    forms: [
+      { title: 'Where the share is mounted', global: ['data_dir'], needed: true },
+      {
+        title: 'Your folders on the share',
+        global: [
+          'torrents_dir',
+          'tv_category',
+          'movies_category',
+          'tv_dir',
+          'movies_dir',
+          'usenet_dir',
+          'recycle_dir',
+          'recycle_days',
+        ],
+      },
+      { title: 'Who owns the files', global: ['puid', 'pgid'] },
     ],
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
@@ -95,7 +176,11 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       ['Switch server', 'moves to another server now, in the same city or country where it can.'],
     ],
-    service: { id: 'gluetun', keys: ['wireguard_private_key', 'server_countries', 'server_hostname'] },
+    service: 'gluetun',
+    forms: [
+      { title: 'Your ProtonVPN key', keys: ['wireguard_private_key'], needed: true },
+      { title: 'Which servers', keys: ['server_countries', 'server_hostname'] },
+    ],
     panel: 'vpn',
     actions: [
       { action: 'deploy', label: 'Connect', keys: 'd' },
@@ -126,8 +211,11 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The listen port', "follows the VPN's forwarded port."],
       ['The app login', "below is the one username and password for every app's web UI, qBittorrent's included."],
     ],
-    global: ['app_username', 'app_password'],
-    service: { id: 'qbittorrent', keys: ['max_active_downloads'] },
+    service: 'qbittorrent',
+    forms: [
+      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
+      { title: 'Downloads', keys: ['max_active_downloads'] },
+    ],
     actions: [
       {
         action: 'deploy',
@@ -138,6 +226,30 @@ export const stepConfig: Record<string, StepConfig> = {
       { action: 'syncport', label: 'Sync port', keys: 'y' },
     ],
     links: ['qbittorrent'],
+  },
+  usenet: {
+    intro: 'SABnzbd downloads from your Usenet provider. dockarr sets it up and adds it to Sonarr and Radarr.',
+    points: [
+      [
+        'Your provider:',
+        "enter its news server and your login below. dockarr connects over SSL; Usenet doesn't use the VPN.",
+      ],
+      [
+        'Downloads in progress',
+        "go to the scratch disk; finished ones to the share's Usenet folder, in a folder per category (TV and movies).",
+      ],
+      ['Sonarr and Radarr', 'get SABnzbd as a second download client, next to qBittorrent.'],
+    ],
+    service: 'sabnzbd',
+    forms: [
+      {
+        title: 'Your Usenet provider',
+        keys: ['server_host', 'server_port', 'server_username', 'server_password', 'server_connections'],
+        needed: true,
+      },
+    ],
+    actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
+    links: ['sabnzbd'],
   },
   apps: {
     intro: 'dockarr deploys the apps, then connects them so they work together. It does this again after every Apply.',
@@ -154,29 +266,112 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
       [
+        'Recyclarr',
+        'adds the TRaSH Guides 1080p profiles (WEB-1080p for TV, HD Bluray + WEB for movies) and keeps them current.',
+      ],
+      [
+        'qbit_manage and Cleanuparr',
+        'are connected with everything that deletes or moves files turned off. qbit_manage only tags torrents.',
+      ],
+      [
         'Your files stay safe:',
         'deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions.',
       ],
     ],
-    global: ['app_username', 'app_password'],
-    service: { id: 'bazarr', keys: ['opensubtitles_username', 'opensubtitles_password'] },
+    service: 'bazarr',
+    forms: [
+      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
+      { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
+    ],
     actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
-    links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent'],
+    links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent', 'cleanuparr', 'qbit_manage'],
   },
   indexers: {
-    intro: "Add the private trackers you have accounts with. You don't need to open Prowlarr.",
+    intro:
+      "Add the private trackers and Usenet indexers you have accounts with. You don't need to open Prowlarr, Sonarr or Radarr.",
     points: [
       [
-        'Pick a tracker',
-        "from Prowlarr's list and fill in what it asks for: usually a username and password, an API key, or a cookie.",
+        'Torrent or Usenet:',
+        "choose the kind, then pick the site from Prowlarr's list. Usenet indexers need SABnzbd, set up in the Usenet step.",
       ],
-      ['Prowlarr syncs it', "to Sonarr and Radarr as soon as it's added."],
-      ['Prowlarr signs in to test it', "before it's added. A wrong login shows the site's own message."],
+      [
+        'Fill in what it asks for:',
+        "usually a username and password, an API key, or a cookie. For a Newznab site Prowlarr doesn't list, enter its address.",
+      ],
+      ['Prowlarr tests it', "before saving. A wrong login shows the site's own message."],
+      ['Prowlarr syncs it', "to Sonarr and Radarr as soon as it's added, changed or removed."],
       ['Behind Cloudflare?', 'dockarr sends that tracker through FlareSolverr and tries again.'],
       ['Your logins', 'go straight to Prowlarr. dockarr never stores or shows them.'],
     ],
     actions: [{ action: 'sync', label: 'Sync now', keys: 's', onlyAsFix: true }],
     links: ['prowlarr'],
     panel: 'indexers',
+    panelTitle: 'Add your indexers',
+    finish: 'Check the indexers',
+  },
+  plex: {
+    intro: 'Connect your Plex server, or run a new one in the stack. Sonarr, Radarr, Tautulli and Seerr then use it.',
+    points: [
+      ['Sign in with Plex', "in the window that opens. dockarr keeps the token encrypted; it's never shown."],
+      ['Your server:', 'the apps connect to it on your network. Sonarr and Radarr have Plex rescan what they import.'],
+      ['A new server:', 'dockarr runs Plex in the stack, signs it in to your account and adds the libraries.'],
+      ['Tautulli', 'watches the server, with the app login.'],
+    ],
+    panel: 'plex',
+    actions: [{ action: 'connect', label: 'Set up Plex', keys: 'd' }], // shown by the panel
+    links: ['tautulli'],
+  },
+  domain: {
+    intro:
+      'Give every app an HTTPS name on your domain, like sonarr.example.com, and, if you like, publish Seerr for your Plex users.',
+    points: [
+      ['Your domain', 'must use Cloudflare for its DNS. dockarr uses a Cloudflare API token to manage it.'],
+      [
+        'On your network:',
+        "each app's name points to this server, and Traefik serves it over HTTPS. The names work only on your network.",
+      ],
+      [
+        'On the internet (optional):',
+        'only Seerr, through a Cloudflare tunnel, so no ports are opened on your router.',
+      ],
+      [
+        'Your DNS records are safe:',
+        'dockarr changes only the records it created, and asks before replacing any others in the way.',
+      ],
+    ],
+    forms: [
+      { title: 'Your domain', global: ['domain'], needed: true },
+      {
+        title: 'A Cloudflare API token',
+        global: ['cloudflare_api_token'],
+        needed: true,
+        links: [
+          { label: 'Create the token in Cloudflare', url: accountTokenUrl() },
+          { label: 'User token (names on your network only)', url: userTokenUrl() },
+        ],
+        steps: [
+          "Open Cloudflare with the button below and pick your account. The token's name and permissions are ticked for you: Zone → Read, DNS → Edit, and Argo Tunnel (Legacy) → Edit for public access.",
+          "Limit it to {domain}: under the zone resources, choose Specific zone → {domain}. Cloudflare can't pre-select a zone from a link.",
+          'Create the token, then copy it and paste it below.',
+          "Can't create account tokens (that needs Super Administrator)? A user token works for the names on your network, but Cloudflare doesn't offer the tunnel permission on user tokens, so it can't publish Seerr.",
+        ],
+      },
+    ],
+    panel: 'domain',
+    actions: [
+      { action: 'connect', label: 'Set up names', keys: 'd' }, // shown by the panel
+      { action: 'tunnel', label: 'Set up public access', keys: 'p' },
+    ],
+  },
+  requests: {
+    intro: 'Seerr lets your Plex users request shows and movies. dockarr sets it up completely.',
+    points: [
+      ['Your Plex account', "becomes Seerr's admin. Your Plex users sign in with their own Plex accounts."],
+      ['Plex', 'is connected with its TV and Movies libraries.'],
+      ['Sonarr and Radarr', 'receive requests, with the TRaSH 1080p profiles when Recyclarr has added them.'],
+      ['From anywhere:', 'with the tunnel on, users open its name on your domain; otherwise its port on this server.'],
+    ],
+    actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],
+    links: ['seerr'],
   },
 }

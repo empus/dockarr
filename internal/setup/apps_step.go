@@ -46,12 +46,21 @@ func (s *Service) deployApps(ctx context.Context, w io.Writer, e *env, _ Input) 
 	if e.global("app_password") == "" {
 		return &InputError{"set the app login password first"}
 	}
+	if err := s.deploy(ctx, w, e, appServices...); err != nil {
+		return err
+	}
+	return s.wirer.Wire(ctx, w, s.folders(e))
+}
+
+// deploy applies the pending changes of those of ids that are enabled, and
+// starts any of them that are stopped.
+func (s *Service) deploy(ctx context.Context, w io.Writer, e *env, ids ...string) error {
 	plan, err := s.stack.Plan(ctx)
 	if err != nil {
 		return err
 	}
 	var apply, start []string
-	for _, id := range appServices {
+	for _, id := range ids {
 		if sc := e.cfg.Services[id]; sc == nil || !sc.Enabled {
 			continue
 		}
@@ -76,7 +85,7 @@ func (s *Service) deployApps(ctx context.Context, w io.Writer, e *env, _ Input) 
 			return err
 		}
 	}
-	return s.wirer.Wire(ctx, w, s.folders(e))
+	return nil
 }
 
 func (s *Service) syncIndexers(ctx context.Context, w io.Writer, _ *env, _ Input) error {

@@ -203,7 +203,7 @@ func (m *Manager) apply(ctx context.Context, w io.Writer, cfg *Config, r Rendere
 		up = withSharers(merged, up)
 	}
 	for _, id := range up {
-		if err := m.ensureAppData(w, cfg, id); err != nil {
+		if err := m.ensureAppData(w, cfg, id, r.Files[id]); err != nil {
 			return err
 		}
 	}
@@ -266,7 +266,7 @@ func (m *Manager) write(f File, r Rendered, d disk, set []string) (restore func(
 // ensureAppData creates a service's app data folder owned by the container
 // user (Docker would otherwise create it as root, which most images can't
 // use) and writes the service's config files.
-func (m *Manager) ensureAppData(w io.Writer, cfg *Config, id string) error {
+func (m *Manager) ensureAppData(w io.Writer, cfg *Config, id string, files map[string][]byte) error {
 	mf, _ := m.cat.Get(id)
 	if !slices.ContainsFunc(mf.Volumes, func(v catalog.Volume) bool { return v.Source == catalog.SourceAppData }) {
 		return nil
@@ -283,9 +283,9 @@ func (m *Manager) ensureAppData(w io.Writer, cfg *Config, id string) error {
 			fmt.Fprintf(w, "warning: prepare %s: %v\n", dir, err)
 		}
 	}
-	for _, f := range mf.Files {
-		if err := writeAtomic(filepath.Join(dir, filepath.FromSlash(f.Path)), []byte(f.Content), 0o644); err != nil {
-			return fmt.Errorf("write %s config %s: %w", id, f.Path, err)
+	for p, content := range files {
+		if err := writeAtomic(filepath.Join(dir, filepath.FromSlash(p)), content, 0o644); err != nil {
+			return fmt.Errorf("write %s config %s: %w", id, p, err)
 		}
 	}
 	return nil

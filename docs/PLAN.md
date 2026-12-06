@@ -1,6 +1,6 @@
 # dockarr — build plan
 
-Status: approved · Phases 0–3 complete · updated 2026-12-06
+Status: approved · Phases 0–4 complete, Phase 5 built · updated 2026-12-07
 
 dockarr is a self-hosted web app that installs, wires together, monitors and manages an *arr media stack on Docker. Plex runs on another machine. Everything is configured from the browser: a setup wizard first, then settings pages.
 
@@ -116,6 +116,8 @@ Key ideas:
 
 Each step is a form plus live checks, and Continue unlocks when all checks pass. Drafts auto-save and you can resume later.
 
+As built: **services** (choose what to deploy), host, scratch, media share, VPN, qBittorrent, Usenet (SABnzbd), apps, indexers, Plex (an existing server or one in the stack, plus Tautulli), domain (DNS records, Traefik HTTPS, Cloudflare tunnel) and requests (Seerr). Steps whose services are all off are skipped. Notifications and a final review step are still to do.
+
 1. **Host checks:** Docker/Compose versions, CPU and RAM, disks, time sync, ports free.
 2. **Admin account.**
 3. **Local scratch:** pick disk/path, size check, set guard thresholds.
@@ -149,8 +151,8 @@ Each step is a form plus live checks, and Continue unlocks when all checks pass.
 | 1 | **Skeleton** | Repo, Go server, auth, SPA shell, design tokens, keyboard layer + palette, read-only Docker views (containers, stats, live logs); storage layer (Store interface, sqlc, golang-migrate, master schema); passkeys and optional built-in TLS | ✅ Done |
 | 2 | **Catalog + apply** | Service manifests, compose rendering into the separate `dockarr-stack` project, diff, per-service apply, start/stop/restart/update | ✅ Done |
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
-| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Built: shared app login, wizard steps 6 (apps) and 7 (private indexers, added from dockarr), English subtitles in Bazarr, wiring after every apply, open-app links. Recyclarr moved to Day-2 *Quality profiles*, SABnzbd to open items. Needs a run on the VM |
-| 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | |
+| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with fixed TRaSH 1080p profiles, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
+| 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
 | 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview. Notifications for what it can't fix are still to do |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
 
@@ -182,8 +184,8 @@ dockarr/
 
 ## 9. Open items
 
-- Confirm Seerr's current release status and image before Phase 5.
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - License choice before any open-source release (MIT vs AGPL-3.0).
-- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard); SABnzbd setup is still to do.
-- Phase 4 left for later: SABnzbd wiring (server settings, then a usenet download client in Sonarr and Radarr); Recyclarr's config (with *Quality profiles*); qbit_manage's and Cleanuparr's config and keys (Phase 6, with seeding rules); Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.
+- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard).
+- Phase 4 left for later: choosing other TRaSH profiles (*Quality profiles*); qbit_manage's and Cleanuparr's seeding and clean-up rules (Phase 6, with seeding rules); Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.
+- Phase 5 left for later: Plex sign-in for Seerr's other users is Seerr's own; the host port check doesn't cover Plex's 32400.

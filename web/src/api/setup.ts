@@ -59,3 +59,34 @@ export function useVpnStatus() {
     refetchInterval: 5000,
   })
 }
+
+export type PlexState = components['schemas']['PlexState']
+
+/** The signed-in Plex account and its servers. */
+export function usePlex() {
+  return useQuery({ queryKey: [...key, 'plex'], queryFn: () => unwrap(api.GET('/api/setup/plex')) })
+}
+
+/** Starts a Plex sign-in; resolves to the PIN and the plex.tv page that approves it. */
+export function usePlexPin() {
+  return useMutation({ mutationFn: () => unwrap(api.POST('/api/setup/plex/pin')) })
+}
+
+export type DnsRecord = components['schemas']['DNSRecord']
+
+/** Each app's name on the domain, the record it needs and any records in its way. */
+export function useDomainRecords() {
+  return useQuery({ queryKey: [...key, 'domain'], queryFn: () => unwrap(api.GET('/api/setup/domain')) })
+}
+
+export type TunnelState = components['schemas']['TunnelState']
+
+/** The Cloudflare tunnel's live status, refreshed every few seconds while shown. */
+export function useTunnel(enabled = true) {
+  return useQuery({
+    queryKey: [...key, 'tunnel'],
+    queryFn: () => unwrap(api.GET('/api/tunnel')),
+    refetchInterval: 5000,
+    enabled,
+  })
+}

@@ -1,0 +1,65 @@
+.stages {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 0 0 24px 40px;
+  counter-increment: stage;
+}
+
+/* The line joining one stage's number to the next. */
+.stage:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 30px;
+  bottom: 6px;
+  left: 12px;
+  width: 1px;
+  background: var(--line);
+}
+
+.stage::before {
+  content: counter(stage);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  font: 600 12px / 1 var(--font-label);
+}
+
+.stage[data-state='current']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.stage[data-state='done']::before {
+  content: '✓';
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 25px;
+}
+
+.stage[data-state='todo'] > .title {
+  color: var(--text-2);
+}

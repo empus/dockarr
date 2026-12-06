@@ -12,8 +12,8 @@ func TestEmbeddedCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Services) != 15 {
-		t.Errorf("got %d services, want 15", len(c.Services))
+	if len(c.Services) != 17 {
+		t.Errorf("got %d services, want 17", len(c.Services))
 	}
 	hostPorts := map[int]string{}
 	for _, m := range c.Services {

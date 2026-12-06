@@ -1,0 +1,203 @@
+package wiring
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const sabnzbd = "sabnzbd"
+
+// sabAPI calls SABnzbd's API, which takes everything as query parameters.
+type sabAPI struct {
+	http      *http.Client
+	base, key string
+}
+
+func (s sabAPI) call(ctx context.Context, q url.Values, out any) error {
+	q.Set("apikey", s.key)
+	q.Set("output", "json")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"/api?"+q.Encode(), nil)
+	if err != nil {
+		return err
+	}
+	res, err := s.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	var e struct {
+		Error string `json:"error"`
+	}
+	switch {
+	case res.StatusCode/100 != 2:
+		return &statusError{res.StatusCode, strings.TrimSpace(string(raw))}
+	case json.Unmarshal(raw, &e) == nil && e.Error != "":
+		return fmt.Errorf("SABnzbd: %s", e.Error)
+	case out == nil:
+		return nil
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func (s sabAPI) set(ctx context.Context, section string, kv ...string) error {
+	q := url.Values{"mode": {"set_config"}, "section": {section}}
+	for i := 0; i+1 < len(kv); i += 2 {
+		q.Set(kv[i], kv[i+1])
+	}
+	return s.call(ctx, q, nil)
+}
+
+// sabKey reads the API key SABnzbd writes to its config on its first start.
+func (r *run) sabKey() (string, error) {
+	raw, err := os.ReadFile(filepath.Join(r.Stack.Paths().AppData, sabnzbd, "sabnzbd.ini"))
+	if err != nil {
+		return "", fmt.Errorf("SABnzbd hasn't written its config yet: %w", err)
+	}
+	sc := bufio.NewScanner(bytes.NewReader(raw))
+	for sc.Scan() {
+		if k, v, ok := strings.Cut(sc.Text(), "="); ok && strings.TrimSpace(k) == "api_key" {
+			return strings.TrimSpace(v), nil
+		}
+	}
+	return "", fmt.Errorf("no api_key in SABnzbd's config")
+}
+
+func (r *run) sab(ctx context.Context, out io.Writer) (sabAPI, error) {
+	base, err := r.locate(sabnzbd)
+	if err != nil {
+		return sabAPI{}, err
+	}
+	s := sabAPI{http: r.HTTP, base: base}
+	err = r.ready(ctx, out, "SABnzbd", func() error {
+		if s.key, err = r.sabKey(); err != nil {
+			return err
+		}
+		return s.call(ctx, url.Values{"mode": {"version"}}, nil)
+	})
+	return s, err
+}
+
+// wireSab sets SABnzbd's folders, categories and Usenet server. Downloads in
+// progress go to the scratch disk, finished ones to the share's Usenet
+// folder, in a folder per category.
+func (r *run) wireSab(ctx context.Context, out io.Writer) error {
+	s, err := r.sab(ctx, out)
+	if err != nil {
+		return err
+	}
+	done := r.share(ctx, "usenet_dir")
+	fmt.Fprintf(out, "  downloads in /scratch/usenet, finished in %s\n", done)
+	if err := s.set(ctx, "misc", "keyword", "download_dir", "value", "/scratch/usenet"); err != nil {
+		return err
+	}
+	if err := s.set(ctx, "misc", "keyword", "complete_dir", "value", done); err != nil {
+		return err
+	}
+	for _, k := range []string{"tv_category", "movies_category"} {
+		cat := r.cfg.Global[k]
+		if err := s.set(ctx, "categories", "name", cat, "dir", cat); err != nil {
+			return fmt.Errorf("category %s: %w", cat, err)
+		}
+	}
+	v := r.cfg.Services[sabnzbd].Values
+	if v["server_host"] == "" {
+		fmt.Fprintln(out, "  no Usenet server yet; enter yours in Setup → Usenet")
+		return nil
+	}
+	fmt.Fprintf(out, "  Usenet server %s:%s, %s connections, SSL\n", v["server_host"], v["server_port"], v["server_connections"])
+	return s.set(ctx, "servers", "name", v["server_host"], "displayname", v["server_host"], "host", v["server_host"],
+		"port", v["server_port"], "username", v["server_username"], "password", v["server_password"],
+		"connections", v["server_connections"], "ssl", "1", "enable", "1")
+}
+
+// sabClient points a Sonarr or Radarr download client at SABnzbd.
+func (r *run) sabClient(ctx context.Context, out io.Writer, a api, cfg arr) error {
+	key, err := r.sabKey()
+	if err != nil {
+		return err
+	}
+	mf, _ := r.Stack.Catalog().Get(sabnzbd)
+	return upsert(ctx, out, a, "/downloadclient", "Sabnzbd", "SABnzbd", func(p provider) {
+		p["enable"] = true
+		p.set("host", sabnzbd)
+		p.set("port", mf.WebPort)
+		p.set("useSsl", false)
+		p.set("urlBase", "")
+		p.set("apiKey", key)
+		p.set(cfg.field, r.cfg.Global[cfg.category])
+	})
+}
+
+// CheckSab reports whether SABnzbd answers and has a Usenet server.
+func (w *Wirer) CheckSab(ctx context.Context, folders Folders) Finding {
+	f := Finding{ID: sabnzbd, Label: "SABnzbd", Status: Fail}
+	r, err := w.start(ctx, folders)
+	if err != nil {
+		f.Detail = err.Error()
+		return f
+	}
+	if !r.running(ctx, sabnzbd) {
+		f.Detail = "not running. Deploy and connect starts it."
+		return f
+	}
+	base, err := r.locate(sabnzbd)
+	key, kerr := r.sabKey()
+	if err != nil || kerr != nil {
+		f.Detail = errors.Join(err, kerr).Error()
+		return f
+	}
+	var cfg struct {
+		Config struct {
+			Misc struct {
+				CompleteDir string `json:"complete_dir"`
+			} `json:"misc"`
+			Servers []sabServer `json:"servers"`
+		} `json:"config"`
+	}
+	if err := (sabAPI{r.HTTP, base, key}).call(ctx, url.Values{"mode": {"get_config"}}, &cfg); err != nil {
+		f.Detail = "its API doesn't answer: " + err.Error()
+		return f
+	}
+	var c checker
+	if done := r.share(ctx, "usenet_dir"); cfg.Config.Misc.CompleteDir != done {
+		c.fail("finished downloads go to %s, not %s", cfg.Config.Misc.CompleteDir, done)
+	} else {
+		c.good("finished downloads in " + done)
+	}
+	host := r.cfg.Services[sabnzbd].Values["server_host"]
+	switch {
+	case host == "":
+		c.fail("enter your Usenet server above")
+	case !hasSabServer(cfg.Config.Servers, host):
+		c.fail("Usenet server %s isn't added yet", host)
+	default:
+		c.good("Usenet server " + host)
+	}
+	f.Status, f.Detail = c.result()
+	return f
+}
+
+type sabServer struct {
+	Host   string `json:"host"`
+	Enable int    `json:"enable"`
+}
+
+func hasSabServer(list []sabServer, host string) bool {
+	for _, s := range list {
+		if s.Host == host && s.Enable == 1 {
+			return true
+		}
+	}
+	return false
+}

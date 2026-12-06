@@ -1,10 +1,11 @@
 id: cloudflared
 name: Cloudflare Tunnel
-description: Publishes Seerr on your domain without opening any ports. dockarr's admin UI is never published.
+description: Publishes Seerr on your domain without opening any ports, so your Plex users can make requests from anywhere. Nothing else is published.
 category: edge
 image: cloudflare/cloudflared
 tag: 2026.12.0
 default: false
+requires: [seerr]
 command: [tunnel, --no-autoupdate, run]
 env:
   TUNNEL_TOKEN: '{{ secret "tunnel_token" }}'
@@ -13,4 +14,5 @@ settings:
     label: Tunnel token
     type: secret
     required: true
-    help: From Cloudflare Zero Trust → Networks → Tunnels. Later phases create the tunnel for you.
+    help: dockarr creates the tunnel in Cloudflare and fills this in (Setup → Domain).
+notes: The tunnel only sends Seerr's name to Seerr, and answers 404 for anything else. dockarr's admin UI and the other apps are never published.

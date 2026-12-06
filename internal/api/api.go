@@ -78,6 +78,8 @@ func New(d Deps) *Server {
 	s.registerStack()
 	s.registerTasks()
 	s.registerSetup()
+	s.registerPlex()
+	s.registerDomain()
 	s.registerSystem()
 	s.registerIndexers()
 	s.registerHeal()

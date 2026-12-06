@@ -1,0 +1,87 @@
+.records {
+  display: grid;
+  gap: 10px;
+}
+
+
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 600 11px / 1.4 var(--font-label);
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+
+.table th:first-child,
+.table td:first-child {
+  width: 1px;
+  padding-right: 0;
+}
+
+.table input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.host {
+  display: block;
+  font-weight: 500;
+}
+
+.app {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.replace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.replace p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

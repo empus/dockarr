@@ -21,4 +21,8 @@ env:
   UN_RADARR_0_URL: '{{ if enabled "radarr" }}http://radarr:7878{{ end }}'
   UN_RADARR_0_API_KEY: '{{ if enabled "radarr" }}{{ secretOf "radarr" "api_key" }}{{ end }}'
   UN_RADARR_0_PATHS_0: '{{ if enabled "radarr" }}/data/{{ global "torrents_dir" }}{{ end }}'
+  # Keep the downloaded archives (they may still be seeding); only the files
+  # Unpackerr extracted are removed once imported.
+  UN_SONARR_0_DELETE_ORIG: "false"
+  UN_RADARR_0_DELETE_ORIG: "false"
 notes: Connected to Sonarr and Radarr automatically. Its web UI prints a temporary password in its log.

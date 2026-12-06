@@ -33,10 +33,21 @@ export function useAppPorts(): Record<string, string> {
   return ports
 }
 
+export type AppRoute = components['schemas']['AppRoute']
+
+/** Each app's addresses on the domain (on the LAN, and public through the tunnel), by service ID. */
+export function useAppRoutes(): Record<string, AppRoute[]> {
+  const { data = [] } = useQuery({ queryKey: [...keys.stack, 'routes'], queryFn: () => unwrap(api.GET('/api/routes')) })
+  const out: Record<string, AppRoute[]> = {}
+  for (const r of data) (out[r.id] ??= []).push(r)
+  return out
+}
+
 /** Refreshes everything a stack or container change can affect. */
 export function useRefreshStack() {
   const qc = useQueryClient()
-  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.stack }), qc.invalidateQueries({ queryKey: keys.containers })])
+  return () =>
+    Promise.all([qc.invalidateQueries({ queryKey: keys.stack }), qc.invalidateQueries({ queryKey: keys.containers })])
 }
 
 export function useSaveService() {

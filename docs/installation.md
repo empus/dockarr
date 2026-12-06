@@ -11,7 +11,7 @@ dockarr is built for a **dedicated Linux VM**. Use a full VM on Proxmox rather t
 | RAM | 8 GB (6 GB minimum) | |
 | Disk 1 — system | 48–64 GB | OS, images, app databases, local backups |
 | Disk 2 — scratch | 100–150 GB on NVMe | In-progress downloads only (used from Phase 3) |
-| Network | VirtIO NIC on the same LAN as the NAS | 2.5 GbE if available |
+| Network | VirtIO NIC on the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network |
 
 **Proxmox settings for the scratch disk:** `discard=on`, `ssd=1`, `iothread=1`, and `backup=0` (leave it out of vzdump backups).
 
@@ -62,6 +62,7 @@ Then open <http://localhost:8484>. dockarr finds Docker Desktop's socket and CLI
 - **Scratch disk:** any folder under `/Users` or `/Volumes`. Docker Desktop shares these with containers by default.
 - **Ownership:** Docker Desktop maps file ownership itself, so dockarr doesn't `chown` the folders it creates.
 - **Reaching the apps:** dockarr isn't in a container, so it can't join the stack's network. It calls the apps through their published ports on `localhost`.
+- **Plex in the stack** uses the host's network. On a Mac, Docker's host network is Docker Desktop's VM, which your LAN can't reach, so dockarr publishes port 32400 instead. Plex then shows up in your Plex account named after that VM (`docker-desktop`).
 
 A Linux VM remains the place for the real stack; the Mac is for trying dockarr out.
 
@@ -74,6 +75,9 @@ After signing in, open **Setup** and work through its steps ([details](managemen
 - **The folder names on that share**, if you already have some. By default dockarr uses `torrents/` for finished downloads, with `torrents/tv/` and `torrents/movies/` for qBittorrent's TV and movie categories, `tv/` and `movies/` for the library, and `usenet/` when SABnzbd is on, all at the top of the share. Change them on the setup page to match what you have, e.g. `media/TV Shows`. dockarr uses existing folders as they are, matching names case-insensitively, and leaves any other folders (`downloads/`, `music/`, `torrents/incomplete/`…) alone. Downloads in progress go to the scratch disk, not the share.
 - **An app login:** a username (default `admin`) and password you'll use for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each of them.
 - **A ProtonVPN WireGuard config with port forwarding.** In your Proton account → Downloads → WireGuard configuration: pick a platform, turn on **NAT-PMP (Port Forwarding)**, choose a P2P server, create it, and copy the `PrivateKey` value.
+- **Your Plex account,** to sign in with on the Plex step. Your existing Plex server, if you have one, should be on and reachable on your network.
+- **Optional, for SABnzbd:** your Usenet provider's server, username and password.
+- **Optional, for names on your domain:** a domain on Cloudflare and an API token with Zone → DNS → Edit and Zone → Zone → Read for that domain. To publish Seerr on the internet, the token also needs Argo Tunnel (Legacy) → Edit (Cloudflare's current name for the tunnel permission, under *Cloudflare One / Zero Trust*), which Cloudflare offers only on account-owned tokens. The Domain step links to Cloudflare's token page with these filled in. Turn on Traefik in the first setup step; public access for Seerr is switched on in the Domain step.
 
 ### Scratch disk
 
@@ -98,6 +102,9 @@ The setup wizard then creates `incomplete/` and hands it to the stack's user.
 | `stack/compose.yaml` | The media stack as last applied, a normal compose project you can inspect with `docker compose` |
 | `stack/secrets/<app>.env` | Secret environment variables for each app, readable by root only |
 | `appdata/gluetun/auth/config.toml` | gluetun control server access (written by dockarr) |
+| `appdata/traefik/dynamic/dockarr.yml` | Traefik's routes: each app's name on your domain (written by dockarr) |
+| `appdata/traefik/acme.json` | Traefik's Let's Encrypt certificate and account. Keep it: getting the certificate again too often runs into Let's Encrypt's limits |
+| `appdata/recyclarr/recyclarr.yml`, `appdata/qbit_manage/config.yml` | Their configs (written by dockarr) |
 | `appdata/<app>/` | Each app's own configuration and database, owned by PUID:PGID |
 | `tls/` | Optional HTTPS certificate (see below) |
 
@@ -124,6 +131,10 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 ## HTTPS and passkeys
 
 Passkeys (Touch ID, Face ID, Windows Hello, phone or security key) need dockarr on an **HTTPS address with a host name**. Browsers refuse WebAuthn over plain HTTP and on bare IP addresses. Passwords work either way.
+
+**The easy way: your domain.** If you set up a domain in Setup → Domain, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik, with a Let's Encrypt certificate. Set `DOCKARR_URL=https://dockarr.example.com` (and `DOCKARR_SECURE_COOKIES=true`) in `deploy/.env`, run `docker compose -f deploy/compose.yaml up -d`, open that address, then add a passkey. The name points to a private address, so it isn't reachable from the internet, and the tunnel never publishes it. Behind Traefik, dockarr sees every request as coming from Traefik, so login throttling counts all browsers together.
+
+**Or with dockarr's own certificate:**
 
 1. **Pick a name** that resolves to the VM on your LAN, e.g. `dockarr.home.labrix.io`. Add a local DNS record on your router, Pi-hole or UniFi gateway. If you use Twingate, add it as a resource. Don't publish it on public DNS pointing at the internet, and never route it through the Cloudflare tunnel.
 2. **Get a certificate** for that name. The easiest way for a LAN-only host is a Let's Encrypt **DNS-01** challenge with a Cloudflare API token, which needs no open ports. For example, with certbot and its Cloudflare plugin:

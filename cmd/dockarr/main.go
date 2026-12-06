@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -103,6 +104,9 @@ func run() error {
 		Dir:         stackDir,
 		AppData:     filepath.Join(cfg.ConfigDir, "appdata"),
 		HostAppData: filepath.Join(cfg.HostDir, "appdata"),
+		Self:        selfURL(cfg),
+		// On a Mac, Docker's "host" network is Docker Desktop's VM.
+		NoHostNetwork: runtime.GOOS == "darwin",
 	}, stack.CLI{Dir: stackDir})
 
 	wirer := wiring.New(stk, host.CLI{})
@@ -205,6 +209,16 @@ func macDefaults(cat *catalog.Catalog, cfg config.Config) error {
 // machine is where the stack's folders, mounts and ports live: the Mac itself
 // when dockarr runs natively there (Docker Desktop), otherwise the Linux
 // Docker host, reached through a helper container.
+// selfURL is dockarr's web UI as the stack's containers reach it, so Traefik
+// can serve it on the domain; empty when dockarr serves HTTPS itself.
+func selfURL(cfg config.Config) string {
+	_, port, err := net.SplitHostPort(cfg.Addr)
+	if cfg.TLS() || err != nil || port == "" {
+		return ""
+	}
+	return "http://host.docker.internal:" + port
+}
+
 func machine() host.Machine {
 	if runtime.GOOS == "darwin" {
 		return host.Local{}

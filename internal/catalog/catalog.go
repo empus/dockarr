@@ -4,6 +4,7 @@
 package catalog
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -68,6 +69,8 @@ type Volume struct {
 
 // ConfigFile is a file dockarr writes into a service's app data folder on
 // every apply of that service, e.g. an access policy the image reads at start.
+// Its content is a template, like env values, but may not use secrets: keep
+// those in env vars the file refers to.
 type ConfigFile struct {
 	Path    string `yaml:"path"` // relative to the app data folder
 	Content string `yaml:"content"`
@@ -85,7 +88,11 @@ type Manifest struct {
 	Requires    []string  `yaml:"requires" json:"requires"`
 	NeedsGlobal []string  `yaml:"needs_global" json:"-"` // shared settings that must be set before it's applied, e.g. app_password
 	Network     string    `yaml:"network" json:"network,omitempty" doc:"Service whose network this one shares (e.g. gluetun)"`
+	HostNetwork bool      `yaml:"host_network" json:"hostNetwork,omitempty" doc:"Runs on the host's network; its ports are the host's"`
+	Public      bool      `yaml:"public" json:"public,omitempty" doc:"Published to the internet through the Cloudflare tunnel when that's on"`
 	WebPort     int       `yaml:"web_port" json:"webPort,omitempty" doc:"Container port of the web UI"`
+	Subdomain   string    `yaml:"subdomain" json:"-"` // default for the "subdomain" setting of a service with a web UI; its ID if empty
+	Aliases     []string  `yaml:"aliases" json:"-"`   // default for the "aliases" setting: more names for the same app
 	Ports       []Port    `yaml:"ports" json:"ports"`
 	Settings    []Setting `yaml:"settings" json:"settings"`
 	Notes       string    `yaml:"notes" json:"notes,omitempty"`
@@ -96,6 +103,8 @@ type Manifest struct {
 	Healthcheck bool              `yaml:"healthcheck" json:"-"` // image has a HEALTHCHECK; dependents wait for healthy
 	Init        bool              `yaml:"init" json:"-"`
 	Command     []string          `yaml:"command" json:"-"`
+	Hostname    string            `yaml:"hostname" json:"-"`
+	ExtraHosts  []string          `yaml:"extra_hosts" json:"-"`
 	CapAdd      []string          `yaml:"cap_add" json:"-"`
 	Devices     []string          `yaml:"devices" json:"-"`
 	Sysctls     map[string]string `yaml:"sysctls" json:"-"`
@@ -104,6 +113,7 @@ type Manifest struct {
 	Files       []ConfigFile      `yaml:"files" json:"-"`
 
 	templates map[string]*template.Template
+	files     map[string]*template.Template
 }
 
 // Catalog is the loaded, validated set of manifests.
@@ -114,7 +124,7 @@ type Catalog struct {
 }
 
 // Categories in display order.
-var Categories = []string{"vpn", "download", "indexer", "media", "subtitles", "requests", "edge", "monitoring", "maintenance"}
+var Categories = []string{"vpn", "download", "indexer", "media", "server", "subtitles", "requests", "edge", "monitoring", "maintenance"}
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
@@ -126,6 +136,8 @@ var TemplateFuncs = template.FuncMap{
 	"secretOf": func(string, string) string { return "" },
 	"global":   func(string) string { return "" },
 	"enabled":  func(string) bool { return false },
+	"routes":   func() any { return nil },
+	"pbkdf2":   func(string) string { return "" },
 }
 
 // Load parses and validates the embedded catalog.
@@ -188,8 +200,18 @@ func (c *Catalog) Get(id string) (*Manifest, bool) {
 // Template returns the parsed template for an env var.
 func (m *Manifest) Template(key string) *template.Template { return m.templates[key] }
 
+// FileTemplate returns the parsed template for a config file.
+func (m *Manifest) FileTemplate(path string) *template.Template { return m.files[path] }
+
 // Setting returns one of the manifest's settings.
 func (m *Manifest) Setting(key string) (Setting, bool) { return findSetting(m.Settings, key) }
+
+// SubdomainKey is the setting that holds a web app's name on the domain.
+const SubdomainKey = "subdomain"
+
+// AliasesKey is the setting that holds a web app's other names on the
+// domain, comma-separated.
+const AliasesKey = "aliases"
 
 // PortKey is the setting that holds a port's host side.
 func PortKey(p Port) string { return "port_" + strconv.Itoa(p.Container) }
@@ -216,13 +238,31 @@ func (c *Catalog) prepare(m *Manifest) error {
 	if m.Network != "" && !slices.Contains(m.Requires, m.Network) {
 		m.Requires = append(m.Requires, m.Network)
 	}
+	if m.HostNetwork && m.Network != "" {
+		return fmt.Errorf("host_network and network are exclusive")
+	}
 	for _, p := range m.Ports {
 		if p.Container <= 0 || p.Host <= 0 || p.Host > 65535 || (p.Protocol != "" && p.Protocol != "tcp" && p.Protocol != "udp") {
 			return fmt.Errorf("invalid port %+v", p)
 		}
+		if m.HostNetwork {
+			if p.Host != p.Container {
+				return fmt.Errorf("port %d: on the host network, host and container ports are the same", p.Container)
+			}
+			continue // not published, so there's no host side to set
+		}
 		m.Settings = append(m.Settings, Setting{
 			Key: PortKey(p), Label: "Host port: " + p.Name, Type: TypeInt, Default: strconv.Itoa(p.Host), Required: true,
 			Help: fmt.Sprintf("Port on the host that maps to %d inside the container.", p.Container),
+		})
+	}
+	if m.WebPort > 0 {
+		m.Settings = append(m.Settings, Setting{
+			Key: SubdomainKey, Label: "Subdomain", Type: TypeString, Default: cmp.Or(m.Subdomain, m.ID),
+			Help: "Its address on your domain, e.g. " + cmp.Or(m.Subdomain, m.ID) + ".example.com. dockarr creates the DNS record and certificate in Setup → Domain.",
+		}, Setting{
+			Key: AliasesKey, Label: "Other names", Type: TypeString, Default: strings.Join(m.Aliases, ", "),
+			Help: "More subdomains for the same app, separated by commas, e.g. requests. Each gets a DNS record too.",
 		})
 	}
 	for _, v := range m.Volumes {
@@ -239,13 +279,20 @@ func (c *Catalog) prepare(m *Manifest) error {
 	if err := checkSettings(m.ID, m.Settings); err != nil {
 		return err
 	}
-	m.templates = map[string]*template.Template{}
+	m.templates, m.files = map[string]*template.Template{}, map[string]*template.Template{}
 	for k, v := range m.Env {
 		t, err := template.New(k).Funcs(TemplateFuncs).Option("missingkey=error").Parse(v)
 		if err != nil {
 			return fmt.Errorf("env %s: %w", k, err)
 		}
 		m.templates[k] = t
+	}
+	for _, f := range m.Files {
+		t, err := template.New(f.Path).Funcs(TemplateFuncs).Option("missingkey=error").Parse(f.Content)
+		if err != nil {
+			return fmt.Errorf("file %s: %w", f.Path, err)
+		}
+		m.files[f.Path] = t
 	}
 	return nil
 }

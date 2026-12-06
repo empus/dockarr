@@ -337,6 +337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The apps' addresses on the domain: on the LAN through Traefik, and public ones through the tunnel */
+        get: operations["list-routes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup": {
         parameters: {
             query?: never;
@@ -346,6 +363,23 @@ export interface paths {
         };
         /** Setup wizard steps, progress and latest check results */
         get: operations["get-setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each app's name on the domain: the record it needs and any records in its way */
+        get: operations["get-domain-records"];
         put?: never;
         post?: never;
         delete?: never;
@@ -365,6 +399,40 @@ export interface paths {
         get: operations["list-nfs-exports"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/plex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in Plex account, its servers and the one in use */
+        get: operations["get-plex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/plex/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a Plex sign-in: open the URL, then run the plex step's signin action with the ID */
+        post: operations["start-plex-signin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -561,6 +629,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Cloudflare tunnel's live status and the addresses it publishes */
+        get: operations["get-tunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -577,6 +662,14 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
+        };
+        AppRoute: {
+            /** @description Service ID, or dockarr */
+            id: string;
+            /** @description Published to the internet through the Cloudflare tunnel */
+            public: boolean;
+            /** @description e.g. https://sonarr.example.com */
+            url: string;
         };
         "Apply-stackRequest": {
             /**
@@ -698,6 +791,32 @@ export interface components {
             readonly $schema?: string;
             password: string;
             username: string;
+        };
+        DNSRecord: {
+            app: string;
+            /** @description The records in the way, e.g. "A 192.168.1.9"; replacing changes the first and deletes the rest */
+            have: string[];
+            host: string;
+            /** @description Published through the tunnel (set up by the tunnel action) rather than served on the LAN (the connect action) */
+            public: boolean;
+            /**
+             * @description ok; missing or stale (setting up fixes it); taken (records dockarr didn't create, replaced only when asked); waiting (for the tunnel)
+             * @enum {string}
+             */
+            state: "ok" | "missing" | "stale" | "taken" | "waiting";
+            /** @description The record dockarr sets, e.g. "A 192.168.1.5" */
+            want: string;
+        };
+        DomainState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DomainState.json
+             */
+            readonly $schema?: string;
+            /** @description Why the records can't be read */
+            error?: string;
+            records: components["schemas"]["DNSRecord"][];
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -887,6 +1006,15 @@ export interface components {
             export?: string;
             /** @description NFS mount options (mount); empty uses the defaults */
             options?: string;
+            /**
+             * Format: int64
+             * @description Plex sign-in PIN to wait for (signin)
+             */
+            pin?: number;
+            /** @description Plex server to use: a server ID from GET /api/setup/plex, or "stack" (plex connect) */
+            plex?: string;
+            /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect or tunnel) */
+            replace?: string[];
             /** @description NAS host name or IP (mount) */
             server?: string;
         };
@@ -968,6 +1096,46 @@ export interface components {
             /** @description Unified diff of the compose file (secrets live in separate env files) */
             diff: string;
             issues: components["schemas"]["Issue"][];
+        };
+        PlexPinOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PlexPinOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Pass it to the plex step's signin action
+             */
+            id: number;
+            /** @description Where you approve the sign-in, at plex.tv */
+            url: string;
+        };
+        PlexServer: {
+            /** @description Its address on your network, empty if Plex doesn't know one */
+            address: string;
+            id: string;
+            name: string;
+            online: boolean;
+            /** Format: int64 */
+            port: number;
+        };
+        PlexState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PlexState.json
+             */
+            readonly $schema?: string;
+            /** @description The server in use: a server ID, "stack", or empty */
+            choice: string;
+            error?: string;
+            servers: components["schemas"]["PlexServer"][];
+            signedIn: boolean;
+            /** @description Plex Media Server is turned on in the stack */
+            stackOn: boolean;
+            user?: string;
         };
         Running: {
             /** @description "check" or one of the step's actions */
@@ -1108,6 +1276,8 @@ export interface components {
             checks: components["schemas"]["Check"][];
             done: boolean;
             id: string;
+            /** @description None of the services it sets up is turned on */
+            skipped: boolean;
             title: string;
         };
         SystemOutputBody: {
@@ -1135,6 +1305,24 @@ export interface components {
              */
             readonly $schema?: string;
             taskId: string;
+        };
+        TunnelState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TunnelState.json
+             */
+            readonly $schema?: string;
+            detail?: string;
+            /** @description Public access (cloudflared) is turned on */
+            enabled: boolean;
+            /**
+             * @description off; unset (no domain or token yet); missing (not created yet); Cloudflare's status of the tunnel; or error
+             * @enum {string}
+             */
+            status: "off" | "unset" | "missing" | "inactive" | "degraded" | "healthy" | "down" | "error";
+            /** @description The public apps' addresses */
+            urls: string[];
         };
         "Update-indexerRequest": {
             /**
@@ -2312,6 +2500,35 @@ export interface operations {
             };
         };
     };
+    "list-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppRoute"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-setup": {
         parameters: {
             query?: never;
@@ -2328,6 +2545,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-domain-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainState"];
                 };
             };
             /** @description Error */
@@ -2368,6 +2614,73 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-plex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexState"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "start-plex-signin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexPinOutputBody"];
                 };
             };
             /** @description Internal Server Error */
@@ -2813,6 +3126,35 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TunnelState"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

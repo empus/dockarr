@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
-import { useAppPorts } from '../../api/stack'
+import { useAppPorts, useAppRoutes, useStack } from '../../api/stack'
 import { useSystem } from '../../api/system'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -14,13 +14,16 @@ import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
+import { TunnelSummary } from './TunnelSummary'
 import styles from './OverviewPage.module.css'
 
 export function OverviewPage() {
   const { data: containers = [], error } = useContainers()
   const stats = useStats()
   const ports = useAppPorts()
+  const routes = useAppRoutes()
   const system = useSystem().data
+  const tunnelOn = !!useStack().data?.services.find((s) => s.id === 'cloudflared')?.enabled
   const live = Object.values(stats)
   const docker = system?.docker
   // On a Mac the containers run in Docker Desktop's VM, a part of the machine.
@@ -106,13 +109,15 @@ export function OverviewPage() {
         <Stat label="Network in" value={formatRate(live.reduce((n, s) => n + s.rxRate, 0))} />
       </div>
 
+      {tunnelOn && <TunnelSummary />}
+
       <Panel index={1} title={`Services · ${containers.length}`}>
         {error ? (
           <p className="muted">{error.message}</p>
         ) : (
           <div ref={listRef} className={styles.tiles}>
             {containers.map((c) => (
-              <ServiceTile key={c.id} container={c} stats={stats[c.id]} port={ports[c.name]} />
+              <ServiceTile key={c.id} container={c} stats={stats[c.id]} port={ports[c.name]} routes={routes[c.name]} />
             ))}
           </div>
         )}

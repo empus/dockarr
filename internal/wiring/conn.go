@@ -50,7 +50,7 @@ func (r *run) locate(id string) (string, error) {
 		return "", fmt.Errorf("%s has no web port", id)
 	}
 	if r.joined {
-		return internalURL(mf), nil
+		return stack.InternalURL(mf), nil
 	}
 	for _, p := range mf.Ports {
 		if p.Container == mf.WebPort {
@@ -58,15 +58,6 @@ func (r *run) locate(id string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s doesn't publish its web port, and dockarr isn't on the stack network", id)
-}
-
-// internalURL is how the apps reach each other on the stack network.
-func internalURL(mf *catalog.Manifest) string {
-	name := mf.ID
-	if mf.Network != "" {
-		name = mf.Network
-	}
-	return fmt.Sprintf("http://%s:%d", name, mf.WebPort)
 }
 
 // HostAddr is how dockarr reaches published ports when it isn't on the stack
@@ -102,7 +93,9 @@ func (a api) do(ctx context.Context, method, path string, body io.Reader, conten
 	if err != nil {
 		return err
 	}
-	req.Header.Set(a.header, a.key)
+	if a.key != "" {
+		req.Header.Set(a.header, a.key)
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

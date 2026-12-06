@@ -1,0 +1,39 @@
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--gap);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px var(--pad) var(--pad);
+  border: 1px solid var(--line-panel);
+  border-radius: var(--radius);
+}
+
+.legend {
+  padding: 0 6px;
+  color: var(--text-2);
+  font: 600 11px / 18px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.desc {
+  margin: 0 0 0 46px;
+  color: var(--muted);
+  font-size: 13px;
+}

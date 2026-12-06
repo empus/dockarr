@@ -98,3 +98,38 @@
   default: "70"
   required: true
   help: Paused downloads resume once the scratch disk is back below this.
+- key: domain
+  label: Domain
+  type: string
+  help: A domain on Cloudflare, e.g. example.com. Each app gets its own name on it (sonarr.example.com…), set up in Setup → Domain. Leave empty to use IP addresses and ports.
+- key: cloudflare_api_token
+  label: Cloudflare API token
+  type: secret
+  help: Lets dockarr create the DNS records, the HTTPS certificates and the tunnel that publishes Seerr. Create it in Cloudflare with the permissions listed in Setup → Domain.
+- key: lan_ip
+  label: Server LAN IP
+  type: string
+  help: The address the apps' names point to on your network. dockarr fills it in from this machine's network; change it if that's wrong.
+- key: dockarr_subdomain
+  label: dockarr's subdomain
+  type: string
+  default: dockarr
+  help: dockarr's own address on your domain, e.g. dockarr.example.com. Leave empty to keep it off the domain.
+- key: plex_token
+  label: Plex token
+  type: secret
+  help: dockarr fills it in when you sign in to Plex in Setup → Plex. Sonarr, Radarr, Seerr and Tautulli use it.
+- key: plex_host
+  label: Plex server address
+  type: string
+  help: The IP address or name the apps reach Plex at. dockarr fills it in when you pick your Plex server in Setup → Plex.
+- key: plex_port
+  label: Plex server port
+  type: int
+  default: "32400"
+  required: true
+- key: plex_subdomain
+  label: Plex's subdomain
+  type: string
+  default: plex
+  help: Your existing Plex server's address on your domain. A Plex server in the stack uses its own subdomain setting instead.

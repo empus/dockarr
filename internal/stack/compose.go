@@ -28,7 +28,9 @@ type Service struct {
 	Restart       string                `yaml:"restart"`
 	User          string                `yaml:"user,omitempty"`
 	Init          bool                  `yaml:"init,omitempty"`
+	Hostname      string                `yaml:"hostname,omitempty"`
 	NetworkMode   string                `yaml:"network_mode,omitempty"`
+	ExtraHosts    []string              `yaml:"extra_hosts,omitempty"`
 	DependsOn     map[string]Dependency `yaml:"depends_on,omitempty"`
 	CapAdd        []string              `yaml:"cap_add,omitempty"`
 	Devices       []string              `yaml:"devices,omitempty"`

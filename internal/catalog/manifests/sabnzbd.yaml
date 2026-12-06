@@ -1,11 +1,14 @@
 id: sabnzbd
 name: SABnzbd
-description: Usenet downloader. Optional; it uses SSL to your provider and does not go through the VPN.
+description: Usenet downloader, for when you have a Usenet provider. It connects to your provider over SSL and doesn't use the VPN.
 category: download
 image: lscr.io/linuxserver/sabnzbd
 tag: 5.1.3-ls284
 default: false
 puid_env: true
+# SABnzbd answers only names it knows; on its first start it adds its own
+# hostname, so the other apps can reach it as http://sabnzbd:8080.
+hostname: sabnzbd
 web_port: 8080
 ports:
   - {container: 8080, host: 8085, name: Web UI}
@@ -13,3 +16,10 @@ volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
   - {source: scratch, target: /scratch}
+settings:
+  - {key: server_host, label: Usenet server, type: string, help: "Your provider's news server, e.g. news.example.com."}
+  - {key: server_port, label: Server port, type: int, default: "563", required: true, help: 563 is the usual SSL port.}
+  - {key: server_username, label: Username, type: string}
+  - {key: server_password, label: Password, type: secret}
+  - {key: server_connections, label: Connections, type: int, default: "20", required: true, help: "Your plan's maximum, or fewer."}
+notes: Setup → Usenet adds your provider, its folders and categories, and connects it to Sonarr and Radarr.

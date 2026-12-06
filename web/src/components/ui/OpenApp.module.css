@@ -17,3 +17,10 @@
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
+
+.links {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}

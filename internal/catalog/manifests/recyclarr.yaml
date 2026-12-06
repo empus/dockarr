@@ -1,6 +1,6 @@
 id: recyclarr
 name: Recyclarr
-description: Keeps Sonarr and Radarr quality profiles in line with the TRaSH Guides, on a daily schedule.
+description: Keeps Sonarr and Radarr quality profiles in line with the TRaSH Guides (1080p), every night.
 category: maintenance
 image: ghcr.io/recyclarr/recyclarr
 tag: 9.0.0
@@ -12,6 +12,42 @@ volumes:
 env:
   TZ: '{{ global "tz" }}'
   RECYCLARR_API_KEY: '{{ secret "api_key" }}'
+  SONARR_API_KEY: '{{ if enabled "sonarr" }}{{ secretOf "sonarr" "api_key" }}{{ end }}'
+  RADARR_API_KEY: '{{ if enabled "radarr" }}{{ secretOf "radarr" "api_key" }}{{ end }}'
+files:
+  # TRaSH Guides profiles by ID: WEB-1080p for TV, HD Bluray + WEB for
+  # movies. Recyclarr never deletes custom formats (delete_old_custom_formats
+  # is off) or profiles, and never touches files.
+  - path: recyclarr.yml
+    content: |
+      {{- if enabled "sonarr" }}
+      sonarr:
+        sonarr:
+          base_url: http://sonarr:8989
+          api_key: !env_var SONARR_API_KEY
+          delete_old_custom_formats: false
+          quality_definition:
+            type: series
+          quality_profiles:
+            - trash_id: 72dae194fc92bf828f32cde7744e51a1 # WEB-1080p
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if enabled "radarr" }}
+      radarr:
+        radarr:
+          base_url: http://radarr:7878
+          api_key: !env_var RADARR_API_KEY
+          delete_old_custom_formats: false
+          quality_definition:
+            type: movie
+          quality_profiles:
+            - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
 settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: Required by Recyclarr's server. Generated for you.}
-notes: Syncs nothing until profiles are chosen; the wiring step writes its config.
+notes: >-
+  Adds the WEB-1080p profile to Sonarr and HD Bluray + WEB to Radarr, with the TRaSH custom formats, and syncs them
+  every night at midnight. Setup → Apps runs a first sync; new shows and movies use these profiles.

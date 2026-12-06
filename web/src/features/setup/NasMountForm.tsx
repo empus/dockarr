@@ -32,9 +32,9 @@ export function NasMountForm({
     <form className={styles.mount} onSubmit={submit}>
       <h3 className={styles.subhead}>{mac ? 'Mount the share from your NAS' : `Mount the share at ${target}`}</h3>
       <p className="muted">
-        NFS has no username or password: the NAS allows or refuses each machine by IP. Turn on NFS for the share on
-        your NAS and allow this {mac ? 'Mac' : 'machine'}'s IP (on a UniFi UNAS: UniFi Drive → the drive → NFS). Then
-        use <strong>Find exports</strong> and pick the share; on a UNAS it ends in the drive's name, like{' '}
+        NFS has no username or password: the NAS allows or refuses each machine by IP. Turn on NFS for the share on your
+        NAS and allow this {mac ? 'Mac' : 'machine'}'s IP (on a UniFi UNAS: UniFi Drive → the drive → NFS). Then use{' '}
+        <strong>Find exports</strong> and pick the share; on a UNAS it ends in the drive's name, like{' '}
         <span className="mono">/var/nfs/shared/media</span>.
       </p>
       <div className={styles.fields}>
@@ -70,9 +70,7 @@ export function NasMountForm({
                 title={`Use ${x.path}`}
               >
                 <span className="mono">{x.path}</span>
-                <span className="muted">
-                  {x.allowed.length ? `allows ${x.allowed.join(', ')}` : 'allows everyone'}
-                </span>
+                <span className="muted">{x.allowed.length ? `allows ${x.allowed.join(', ')}` : 'allows everyone'}</span>
               </Button>
             ))
           )}

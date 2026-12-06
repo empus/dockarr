@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/empus/dockarr/internal/stack"
 )
 
 // arr is how dockarr configures Sonarr or Radarr.
@@ -57,6 +59,13 @@ func (r *run) wireArr(ctx context.Context, out io.Writer, id string) error {
 			}
 			return nil
 		}),
+		r.ifRunning(ctx, out, sabnzbd, func() error {
+			if err := r.sabClient(ctx, out, a, cfg); err != nil {
+				return fmt.Errorf("download client SABnzbd: %w", err)
+			}
+			return nil
+		}),
+		r.wirePlex(ctx, out, a, id),
 		r.mediaManagement(ctx, out, a),
 		refreshHealth(ctx, a),
 	)
@@ -108,7 +117,7 @@ func hasRoot(roots []struct{ Path string }, path string) bool {
 // qbitClient points a download client at qBittorrent on the stack network.
 func (r *run) qbitClient(p provider, field, category string) {
 	mf, _ := r.Stack.Catalog().Get("qbittorrent")
-	u, _ := url.Parse(internalURL(mf))
+	u, _ := url.Parse(stack.InternalURL(mf))
 	port, _ := strconv.Atoi(u.Port())
 	p["enable"] = true
 	p.set("host", u.Hostname())
@@ -198,6 +207,15 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 			return ""
 		})
 	}
+	if r.enabled(sabnzbd) {
+		r.checkProvider(ctx, c, a, "/downloadclient", "Sabnzbd", "SABnzbd", func(p provider) string {
+			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
+				return fmt.Sprintf("uses category %v, not %s", p.field(cfg.field), want)
+			}
+			return ""
+		})
+	}
+	r.checkPlex(ctx, c, a)
 	var mm map[string]any
 	if err := a.get(ctx, "/config/mediamanagement", &mm); err != nil {
 		c.fail("media management: %v", err)
@@ -307,8 +325,8 @@ func (r *run) wireProwlarr(ctx context.Context, out io.Writer) error {
 		mf, _ := r.Stack.Catalog().Get(id)
 		err := upsert(ctx, out, a, "/applications", mf.Name, mf.Name, func(p provider) {
 			p["syncLevel"] = "fullSync"
-			p.set("prowlarrUrl", internalURL(prowlarr))
-			p.set("baseUrl", internalURL(mf))
+			p.set("prowlarrUrl", stack.InternalURL(prowlarr))
+			p.set("baseUrl", stack.InternalURL(mf))
 			p.set("apiKey", r.cfg.Services[id].Values["api_key"])
 		})
 		if err != nil {
@@ -364,7 +382,7 @@ func (r *run) checkProwlarr(ctx context.Context, c *checker) {
 		}
 		mf, _ := r.Stack.Catalog().Get(id)
 		r.checkProvider(ctx, c, a, "/applications", mf.Name, mf.Name, func(p provider) string {
-			if p.field("baseUrl") != internalURL(mf) {
+			if p.field("baseUrl") != stack.InternalURL(mf) {
 				return fmt.Sprintf("points at %v", p.field("baseUrl"))
 			}
 			return ""

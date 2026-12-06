@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { Container } from '../../api/client'
+import type { AppRoute } from '../../api/stack'
 import type { LiveStats } from '../../api/useStats'
 import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
@@ -9,8 +10,18 @@ import { containerStatus } from '../apps/status'
 import styles from './ServiceTile.module.css'
 
 /** Dashboard tile for one container. The tile links to its detail page; the
- *  corner icon opens the app's own web UI, when it has one. */
-export function ServiceTile({ container: c, stats, port }: { container: Container; stats?: LiveStats; port?: string }) {
+ *  corner icons open the app's own web UI, at each address it has. */
+export function ServiceTile({
+  container: c,
+  stats,
+  port,
+  routes,
+}: {
+  container: Container
+  stats?: LiveStats
+  port?: string
+  routes?: AppRoute[]
+}) {
   const status = containerStatus(c)
   return (
     <div className={status.tone === 'off' ? `${styles.tile} ${styles.off}` : styles.tile}>
@@ -37,7 +48,7 @@ export function ServiceTile({ container: c, stats, port }: { container: Containe
           ↵ details
         </span>
       </Link>
-      {port && c.state === 'running' && <OpenApp name={c.name} port={port} className={styles.app} />}
+      {c.state === 'running' && <OpenApp name={c.name} port={port} routes={routes} className={styles.app} />}
     </div>
   )
 }
