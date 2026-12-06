@@ -5,6 +5,7 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha512"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -159,6 +160,34 @@ func qbitPassword(password string) string {
 	return `"@ByteArray(` + base64.StdEncoding.EncodeToString(salt) + ":" + base64.StdEncoding.EncodeToString(key) + `)"`
 }
 
+// qbitLoginMatches reports whether qBittorrent's config holds the app login,
+// checking the password against its stored PBKDF2 hash.
+func (s *Service) qbitLoginMatches(e *env) bool {
+	raw, err := os.ReadFile(s.qbitConf())
+	if err != nil || e.global("app_password") == "" {
+		return false
+	}
+	var user, hash, section string
+	for _, l := range strings.Split(string(raw), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "[") {
+			section = l
+		} else if k, v, _ := strings.Cut(l, "="); section == "[WebUI]" && k == "Username" {
+			user = v
+		} else if section == "[WebUI]" && k == "Password_PBKDF2" {
+			hash = v
+		}
+	}
+	saltB64, keyB64, ok := strings.Cut(strings.TrimSuffix(strings.TrimPrefix(hash, `"@ByteArray(`), `)"`), ":")
+	salt, err1 := base64.StdEncoding.DecodeString(saltB64)
+	want, err2 := base64.StdEncoding.DecodeString(keyB64)
+	if user != e.global("app_username") || !ok || err1 != nil || err2 != nil {
+		return false
+	}
+	got, err := pbkdf2.Key(sha512.New, e.global("app_password"), salt, 100000, len(want))
+	return err == nil && subtle.ConstantTimeCompare(got, want) == 1
+}
+
 // setINI sets key=value in [section] of a QSettings-style INI file, adding
 // the key or section if missing.
 func setINI(conf, section, key, value string) string {
@@ -264,7 +293,11 @@ func (s *Service) checkDownloads(ctx context.Context, w io.Writer, e *env) []Che
 		api.Status, api.Detail = Fail, "its API doesn't accept requests from localhost yet. Deploy to configure it."
 		return skipRest(3)
 	}
-	api.Status, api.Detail, api.Fix = OK, "Web UI login is the app login ("+e.global("app_username")+")", ""
+	if s.qbitLoginMatches(e) {
+		api.Status, api.Detail, api.Fix = OK, "Web UI login is the app login ("+e.global("app_username")+")", ""
+	} else {
+		api.Status, api.Detail = Fail, "its Web UI login isn't the app login. Set the app login above, then Deploy and configure."
+	}
 
 	want, _ := strconv.Atoi(e.service(qbit, "max_active_downloads"))
 	if strings.TrimSuffix(p.SavePath, "/") == s.qbitSavePath(ctx, e) {

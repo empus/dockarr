@@ -214,7 +214,7 @@ The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk
 | Scratch disk | Folder exists, on its own disk, size, 256 MB write test as PUID:PGID inside `incomplete/`, guard thresholds sane | **Prepare**: create `incomplete/` if it doesn't exist |
 | Media share | Mounted (NFS/SMB), mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), existing folders writable by PUID:PGID, 64 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount**, **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way) |
 | VPN | gluetun running and healthy with its current settings applied, tunnel up, exit IP and country, leak test (exit IP ≠ your IP), forwarded port, kill switch (when tested) | **Connect** (apply gluetun), **Test kill switch** |
-| qBittorrent | Running inside gluetun's network, API reachable from localhost, folders and queue, categories saving to their folders, listen port = forwarded port | **Deploy and configure**, **Sync port** |
+| qBittorrent | Running inside gluetun's network, API reachable from localhost, Web UI login = the app login (checked against the PBKDF2 hash in its config), folders and queue, categories saving to their folders, listen port = forwarded port | **Deploy and configure**, **Sync port** |
 | Apps | App login set; how dockarr reaches the apps; per app: running, API key accepted, the app login works on its login form, root folder accessible, download client and Prowlarr apps pass the app's own connection test, recycle bin and file handling, the app's health warnings | **Deploy and connect** ([wiring](#app-wiring)) |
 
 **Existing data is never changed.** Shares usually already hold a library, so:
@@ -293,7 +293,7 @@ sequenceDiagram
 |---|---|---|
 | Sonarr, Radarr | `/api/v3` | `config/host` (login), `rootfolder` (`/data/<tv or movies folder>`, the existing folder in any case), `downloadclient` (qBittorrent at `gluetun:8080`, app login, `tvCategory`/`movieCategory`), `config/mediamanagement` (recycle bin `/data/<recycle_dir>` with `recycle_days`, hardlinks on, `setPermissionsLinux` and `deleteEmptyFolders` off), then a `CheckHealth` command |
 | Prowlarr | `/api/v1` | `config/host`, `applications` Sonarr and Radarr (full sync, `http://prowlarr:9696` → `http://sonarr:8989`), tag `flaresolverr`, `indexerProxy` FlareSolverr at `http://flaresolverr:8191/` with that tag |
-| Bazarr | `/api/system/settings` (form) | form login, `use_sonarr`/`use_radarr`, their host, port and key |
+| Bazarr | `/api/system/settings` (form) | form login, `use_sonarr`/`use_radarr`, their host, port and key, and `general.hostname` = `bazarr` (its default is the container's random hex ID, and one like `367e56892588` reads back from its YAML config as infinity, which breaks every later save) |
 
 **Checks** read the same resources back and also try the app login on each Servarr app's `/login` form, run the app's own `testall` on its providers, and pass on its `/health` warnings (except *Allowed Hosts*: the apps stay reachable by IP on the LAN).
 

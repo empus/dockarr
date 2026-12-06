@@ -10,6 +10,8 @@ export type StepAction = {
 
 export type StepConfig = {
   intro: string
+  /** Shown as a list under the intro: a bold lead-in, then the rest of the sentence. */
+  points?: [string, string][]
   /** Settings edited on this step: shared settings by key, and a service's settings. */
   global?: string[]
   service?: { id: string; keys: string[] }
@@ -77,8 +79,16 @@ export const stepConfig: Record<string, StepConfig> = {
     links: ['qbittorrent'],
   },
   apps: {
-    intro:
-      'dockarr deploys Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr and Unpackerr, then connects them for you: each gets the app login, Sonarr and Radarr get their library folder and qBittorrent with their category, Prowlarr syncs its indexers to both and sends indexers tagged "flaresolverr" through FlareSolverr, Bazarr and Unpackerr follow both. Deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions. It runs again after every Apply. All that\'s left for you is adding indexers in Prowlarr.',
+    intro: 'dockarr deploys the apps, then connects them so they work together. It does this again after every Apply.',
+    points: [
+      ['Every app', 'uses the app login below for its web UI.'],
+      ['Sonarr and Radarr', 'get their library folder, and qBittorrent with their download category.'],
+      ['Prowlarr', 'sends its indexers to Sonarr and Radarr, and sends indexers tagged "flaresolverr" through FlareSolverr.'],
+      ['Bazarr and Unpackerr', 'follow Sonarr and Radarr.'],
+      ['Your files stay safe:', 'deleted media goes to the recycle bin, imports use hardlinks, and no app changes file permissions.'],
+      ['Your part', 'is adding indexers in Prowlarr.'],
+    ],
+    global: ['app_username', 'app_password'],
     actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
     links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent'],
   },

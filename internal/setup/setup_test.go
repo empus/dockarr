@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -361,6 +362,21 @@ func TestQbitPassword(t *testing.T) {
 	key, _ := pbkdf2.Key(sha512.New, "hunter22", salt, 100000, 64)
 	if len(salt) != 16 || base64.StdEncoding.EncodeToString(key) != m[2] {
 		t.Fatal("hash doesn't verify")
+	}
+}
+
+func TestQbitLoginMatches(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	e := &env{cfg: &stack.Config{Global: map[string]string{"app_username": "admin", "app_password": "hunter22"}}}
+	os.MkdirAll(filepath.Dir(s.qbitConf()), 0o755)
+	conf := setINI(setINI("", "WebUI", "Username", "admin"), "WebUI", `Password_PBKDF2`, qbitPassword("hunter22"))
+	os.WriteFile(s.qbitConf(), []byte(conf), 0o600)
+	if !s.qbitLoginMatches(e) {
+		t.Error("the app login should match")
+	}
+	e.cfg.Global["app_password"] = "changed"
+	if s.qbitLoginMatches(e) {
+		t.Error("a changed password must not match")
 	}
 }
 

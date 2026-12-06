@@ -64,6 +64,22 @@
   line-height: 1.5;
 }
 
+.points {
+  display: grid;
+  gap: 4px;
+  max-width: 70ch;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.points strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .row,
 .footer {
   display: flex;

@@ -65,6 +65,10 @@ func (r *run) wireBazarr(ctx context.Context, out io.Writer) error {
 		"settings-auth-type":     {"form"},
 		"settings-auth-username": {r.cfg.Global["app_username"]},
 		"settings-auth-password": {r.cfg.Global["app_password"]}, // Bazarr hashes it
+		// Bazarr defaults its hostname to the container's, a random hex ID.
+		// One like 367e56892588 reads back from its YAML config as a number
+		// (infinity), and then every settings save fails validation.
+		"settings-general-hostname": {"bazarr"},
 	}
 	fmt.Fprintf(out, "  login: %s\n", r.cfg.Global["app_username"])
 	for _, id := range []string{"sonarr", "radarr"} {

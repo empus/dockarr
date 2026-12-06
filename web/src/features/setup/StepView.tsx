@@ -81,6 +81,15 @@ export function StepView({
         {step.title}
       </h2>
       <p className={styles.intro}>{cfg.intro}</p>
+      {cfg.points && (
+        <ul className={styles.points}>
+          {cfg.points.map(([lead, rest]) => (
+            <li key={lead}>
+              <strong>{lead}</strong> {rest}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {settings.length > 0 && (
         <SettingsForm

@@ -231,7 +231,7 @@ func TestWireAndCheck(t *testing.T) {
 	if px := pr.providers["indexerProxy"]; len(px) != 1 || len(px[0]["tags"].([]any)) != 1 || len(pr.tags) != 1 {
 		t.Errorf("prowlarr proxies = %v, tags = %v", px, pr.tags)
 	}
-	if bz.form.Get("settings-sonarr-ip") != "sonarr" || bz.form.Get("settings-radarr-port") != "7878" {
+	if bz.form.Get("settings-sonarr-ip") != "sonarr" || bz.form.Get("settings-radarr-port") != "7878" || bz.form.Get("settings-general-hostname") != "bazarr" {
 		t.Errorf("bazarr form = %v", bz.form)
 	}
 
