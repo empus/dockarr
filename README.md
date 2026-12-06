@@ -4,12 +4,13 @@
 
 A self-hosted web console that sets up, wires together, monitors, and manages an *arr media stack on Docker: Sonarr, Radarr, Prowlarr, qBittorrent behind a ProtonVPN gluetun tunnel, Seerr behind a Cloudflare Tunnel, and their supporting apps. Plex runs on a separate machine.
 
-> **Status: early development (Phase 1 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host: live status, resource stats, and streaming logs. The setup wizard, stack deployment, and app wiring land in later phases. See the [roadmap](docs/PLAN.md).
+> **Status: early development (Phase 2 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host (live status, stats and logs) that can also deploy and manage the media stack: choose apps, configure them, review the compose diff and apply. The setup wizard and app-to-app wiring land in later phases. See the [roadmap](docs/PLAN.md).
 
 ## Features (so far)
 
 - **Overview dashboard:** running count, CPU, memory, network throughput, and a live tile for every container.
-- **Apps:** a filterable list, plus a detail page with live logs (filter, level chips, follow, wrap, download) and container info.
+- **Apps:** a filterable list, plus a detail page with live logs (filter, level chips, follow, wrap, download), container info, and start, stop, restart and update.
+- **Stack:** a catalog of 15 pinned services (gluetun, qBittorrent, SABnzbd, Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr, Recyclarr, Unpackerr, Seerr, cloudflared, Tautulli, Cleanuparr, qbit_manage). Turn them on or off, edit their settings, review a diff of the generated `compose.yaml`, and apply everything or one app at a time, with live output. Secrets are encrypted at rest and kept out of the compose file.
 - **Keyboard first, mouse friendly:** `⌘K`/`Ctrl K` command palette, `g`-key navigation, `j`/`k` lists, and `?` for every shortcut. Every action also works by click, and tooltips show its key.
 - **Comfortable or compact density,** and a collapsible sidebar.
 - **Responsive:** a bottom tab bar and touch-sized controls on phones.
@@ -34,13 +35,13 @@ Open `http://<host>:8484` and create the admin account. Full instructions: [docs
 |---|---|
 | [Installation](docs/installation.md) | Host requirements (Proxmox VM sizing), install, configuration, HTTPS and passkeys, upgrade, uninstall |
 | [Management](docs/management.md) | Using the UI, keyboard shortcuts, resetting access |
-| [Architecture](docs/architecture.md) | How dockarr is built, with diagrams: system context, update isolation, storage, passkeys, frontend |
-| [Development](docs/development.md) | Running locally, regenerating API types, checks, conventions |
+| [Architecture](docs/architecture.md) | How dockarr is built, with diagrams: system context, update isolation, stack engine, storage, passkeys, frontend |
+| [Development](docs/development.md) | Running locally, regenerating API types, adding a service, checks, conventions |
 | [Roadmap](docs/PLAN.md) | The full plan and phase status |
 
 ## Tech stack
 
-Go (standard `net/http`, [huma](https://huma.rocks) for a typed REST API and OpenAPI, the Moby Docker client, go-webauthn for passkeys, pure-Go SQLite with sqlc-generated queries and golang-migrate migrations behind a storage interface ready for PostgreSQL) and React with TypeScript (Vite, TanStack Router and Query, cmdk, Radix Tooltip, openapi-fetch).
+Go (standard `net/http`, [huma](https://huma.rocks) for a typed REST API and OpenAPI, the Moby Docker client plus the bundled `docker compose` CLI, go-webauthn for passkeys, pure-Go SQLite with sqlc-generated queries and golang-migrate migrations behind a storage interface ready for PostgreSQL) and React with TypeScript (Vite, TanStack Router and Query, cmdk, Radix Tooltip, openapi-fetch).
 
 ## Contributing
 

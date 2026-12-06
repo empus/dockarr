@@ -33,7 +33,7 @@ type UserInfo struct {
 type credentials struct {
 	Body struct {
 		Username string `json:"username" minLength:"3" maxLength:"64" pattern:"^[A-Za-z0-9._-]+$"`
-		Password string `json:"password" minLength:"10" maxLength:"256"`
+		Password string `json:"password" minLength:"8" maxLength:"256"`
 	}
 }
 

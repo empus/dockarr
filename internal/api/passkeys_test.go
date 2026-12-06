@@ -1,24 +1,17 @@
 package api
 
 import (
-	"bytes"
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
-	"net/http"
-	"net/http/cookiejar"
-	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 
 	"github.com/empus/dockarr/internal/auth"
-	"github.com/empus/dockarr/internal/store/sqlite"
 )
 
 const testOrigin = "https://dockarr.test"
@@ -26,37 +19,12 @@ const testOrigin = "https://dockarr.test"
 // TestPasskeyFlow registers two passkeys with a software authenticator, signs
 // in with one, rejects a replay, and removes the other.
 func TestPasskeyFlow(t *testing.T) {
-	st, err := sqlite.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
 	pk, err := auth.NewPasskeys(testOrigin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(New(Deps{Store: st, Passkeys: pk}).Handler())
-	defer ts.Close()
-
-	jar, _ := cookiejar.New(nil)
-	c := &http.Client{Jar: jar}
-	call := func(method, path string, body any, want int) json.RawMessage {
-		t.Helper()
-		b, _ := json.Marshal(body)
-		req, _ := http.NewRequest(method, ts.URL+path, bytes.NewReader(b))
-		req.Header.Set("Content-Type", "application/json")
-		res, err := c.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		var out json.RawMessage
-		json.NewDecoder(res.Body).Decode(&out)
-		if res.StatusCode != want {
-			t.Fatalf("%s %s: got %d, want %d: %s", method, path, res.StatusCode, want, out)
-		}
-		return out
-	}
+	tc := newTestClient(t, New(Deps{Store: openStore(t), Passkeys: pk}).Handler())
+	call := tc.call
 	options := func(raw json.RawMessage) json.RawMessage {
 		var o struct{ Options json.RawMessage }
 		json.Unmarshal(raw, &o)
@@ -68,7 +36,7 @@ func TestPasskeyFlow(t *testing.T) {
 		return l.Items
 	}
 
-	call("POST", "/api/auth/setup", map[string]string{"username": "admin", "password": "long-enough-pw"}, 200)
+	tc.signIn()
 	laptop, phone := newAuthenticator(t, "laptop"), newAuthenticator(t, "phone")
 	for _, a := range []*authenticator{laptop, phone} {
 		opts := options(call("POST", "/api/passkeys/begin", nil, 200))

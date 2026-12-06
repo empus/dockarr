@@ -1,0 +1,26 @@
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.output {
+  min-height: 240px;
+  max-height: 52vh;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+  color: var(--text-2);
+  font: 12px / 1.55 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.error {
+  margin: 0;
+  color: var(--err);
+  font-size: 13px;
+}

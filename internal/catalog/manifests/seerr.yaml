@@ -1,0 +1,18 @@
+id: seerr
+name: Seerr
+description: Request portal for your Plex users. Published to the internet through the Cloudflare tunnel.
+category: requests
+image: ghcr.io/seerr-team/seerr
+tag: v3.5.2
+default: true
+run_as_user: true
+init: true
+web_port: 5055
+ports:
+  - {container: 5055, host: 5055, name: Web UI}
+volumes:
+  - {source: appdata, target: /app/config}
+env:
+  TZ: '{{ global "tz" }}'
+  LOG_LEVEL: info
+  PORT: "5055"

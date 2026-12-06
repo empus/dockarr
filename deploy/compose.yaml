@@ -16,6 +16,8 @@ services:
     ports:
       - "8484:8484"
     environment:
+      # The host folder behind /config, so the stack's bind mounts point at real host paths.
+      DOCKARR_HOST_DIR: ${DOCKARR_HOME:-/opt/dockarr}
       # Set these in deploy/.env (see docs/installation.md). Passkeys need DOCKARR_URL.
       DOCKARR_URL: ${DOCKARR_URL:-}
       DOCKARR_TLS_CERT: ${DOCKARR_TLS_CERT:-}

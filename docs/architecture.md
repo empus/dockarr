@@ -34,16 +34,20 @@ flowchart TB
 ```
 Browser (React SPA)
    │  REST  /api/*            (huma: typed handlers + OpenAPI)
-   │  SSE   /api/stream/*     (stats, logs)
+   │  SSE   /api/stream/*     (stats, logs, task output)
    ▼
 dockarr (Go)
    ├── api      routing, auth middleware, SSE, SPA fallback
    ├── auth     argon2id passwords, passkeys (WebAuthn), session tokens, login throttling
    ├── store    Store interface; sqlite engine (sqlc + golang-migrate)
-   ├── docker   Docker Engine client: list, inspect, logs, stats collector
+   ├── catalog  embedded service manifests (YAML) and shared settings
+   ├── stack    settings → compose.yaml render, plan/diff, apply via docker compose
+   ├── secrets  AES-256-GCM sealing for secret settings
+   ├── tasks    background jobs (apply, update) with streamed output
+   ├── docker   Docker Engine client: list, inspect, logs, stats, start/stop/restart
    └── config   environment variables
    ▼
-Docker daemon (unix socket)
+Docker daemon (unix socket)  ◀── docker compose CLI (bundled in the image)
 ```
 
 ```mermaid
@@ -55,6 +59,12 @@ flowchart LR
   store --> sqlite["store/sqlite<br/>sqlc + migrations"]
   api --> docker["docker<br/>client + stats collector"]
   docker -->|"unix socket"| engine[("Docker Engine")]
+  api --> stack["stack<br/>render · plan · apply"]
+  stack --> catalog["catalog<br/>manifests/*.yaml"]
+  stack --> store
+  stack --> secrets["secrets<br/>AES-GCM box"]
+  api --> tasks["tasks<br/>background jobs"]
+  stack -->|"docker compose -p dockarr-stack"| engine
 ```
 
 ## Repository layout
@@ -62,10 +72,14 @@ flowchart LR
 ```
 cmd/dockarr/           entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth.go, passkeys.go, containers.go, stream.go, spa.go
+  api/                 HTTP routes: auth, passkeys, containers, actions, stack, tasks, stream, spa
   auth/                password hashing, passkey ceremonies, tokens, rate limiter
+  catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml
   config/              env-based configuration
-  docker/              client.go (list/inspect/logs), stats.go (collector)
+  docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
+  secrets/             AES-256-GCM box for secret settings (key in secret.key)
+  stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), runner.go (compose CLI)
+  tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
     sqlite/            SQLite engine
@@ -77,9 +91,10 @@ web/                   React app (Vite); embed.go embeds web/dist
   src/
     app/               router, nav config
     api/               generated OpenAPI types, client, queries, live stats
-    components/ui/     reusable primitives (Button, Field, Panel, Card, Led, Kbd, Tooltip, Modal, Sparkline, Icon)
+    components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
+                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon)
     components/layout/ AppShell, Sidebar, BottomNav, PageHeader
-    features/<name>/   pages and feature components (auth, overview, apps, palette, settings, shortcuts)
+    features/<name>/   pages and feature components (auth, overview, apps, stack, tasks, palette, settings, shortcuts)
     lib/               hotkeys, prefs, list navigation, SSE hook, passkey ceremonies, formatting
     styles/            tokens.css (design tokens), global.css
 deploy/compose.yaml    runs dockarr itself (compose project "dockarr")
@@ -90,7 +105,7 @@ docs/                  this documentation
 
 dockarr is a **control plane**, not part of the data path. You can update, restart or stop it, and downloads, seeding, imports, Plex and Seerr keep running. While it is down you only lose the dashboard, alerts and scheduled jobs. Six rules make this hold:
 
-1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`, from Phase 2). Compose only recreates containers in the project it is run against, so `up -d --build` on dockarr never touches the stack.
+1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`). Compose only recreates containers in the project it is run against, so `up -d --build` on dockarr never touches the stack.
 2. **The stack never depends on dockarr at runtime.** Stack services have no `depends_on` on dockarr and don't share its network namespace. The Docker daemon handles restarts (`restart: unless-stopped`), not dockarr. Anything that must run continuously lives in a stack container, never in dockarr's process:
    - VPN port forwarding: gluetun's up-command
    - seeding rules: qbit_manage
@@ -98,7 +113,7 @@ dockarr is a **control plane**, not part of the data path. You can update, resta
    - unpacking: Unpackerr
 3. **No apply on start.** At startup dockarr only reads state. If a new dockarr version would render the stack differently (new defaults, newer pinned images), it shows a pending diff. Nothing changes until you apply it.
 4. **Minimal apply.** Applying runs `docker compose -p dockarr-stack up -d`. Compose compares each service's config hash and recreates only services whose definition changed. You can also apply a single service.
-5. **Stable rendering.** Labels and env that dockarr writes into the stack never include dockarr's own version or build info. Otherwise every dockarr release would change every service's hash and recreate the whole stack.
+5. **Stable rendering.** Labels and env that dockarr writes into the stack never include dockarr's own version or build info. The only label is `io.dockarr.service`. Otherwise every dockarr release would change every service's hash and recreate the whole stack.
 6. **Self-update from the UI (planned).** A process can't replace its own container, so dockarr will pull the new image and start a short-lived helper container that recreates only the `dockarr` service, then exits.
 
 ```mermaid
@@ -131,11 +146,51 @@ sequenceDiagram
   D->>S: compose up -d: recreates only changed services
 ```
 
+## Stack engine
+
+The stack is described by **desired state** in the database and **applied state** on disk. dockarr renders one from the other and lets you apply the difference.
+
+- **Catalog** (`internal/catalog`): one embedded YAML manifest per service (`manifests/<id>.yaml`) plus `global.yaml` for shared settings (PUID, PGID, time zone, data and scratch paths). A manifest gives the image and a **pinned tag**, category, default on/off, dependencies (`requires`), network (`network: gluetun` puts a service in gluetun's network namespace and publishes its ports on gluetun), ports, volumes, environment templates and the settings it exposes. Env values are Go templates with `setting`, `secret`, `global` and `enabled` functions. Every port gets an automatic `port_<container>` setting, so host ports can be changed. Adding a service is adding a manifest.
+- **Settings** (`settings` table): a key/value store with keys `global.<key>`, `service.<id>.enabled` and `service.<id>.<key>`. Unset keys fall back to the manifest default. Values are validated by type on the way in (int, port, path, bool, enum, string, secret), and quotes and line breaks are rejected so they can't break the generated files.
+- **Secrets** (`internal/secrets`): secret settings are sealed with AES-256-GCM before they reach the database, using a random key in `$DOCKARR_CONFIG_DIR/secret.key` (mode 0600) and the setting key as associated data. The API never returns a secret, only whether one is set. Secrets marked `generate` (for example Recyclarr's API key) are created automatically.
+- **Rendering** (`internal/stack/render.go`): builds `compose.yaml` for project `dockarr-stack`. Each service gets `restart: unless-stopped`, capped `json-file` logs (10 MB × 3), app data under `/opt/dockarr/appdata/<id>`, and `depends_on` with `service_healthy` for services with a healthcheck. Secret env vars go to `secrets/<id>.env` (mode 0600) referenced with `env_file`, so `compose.yaml` itself holds no secrets and stays readable. `$` in values is escaped for compose.
+- **Plan:** the rendered file is compared with the one on disk, service by service. Each change is an add, update or remove, plus whether only its secrets changed. The plan also lists issues (for example a required secret not set) and a unified diff of `compose.yaml`. Secret values never appear in the diff.
+- **Apply** (`internal/stack/manager.go`): one at a time (a second apply gets 409). You can apply everything or chosen services; services they need that aren't deployed yet are included. Only the chosen services are merged into the on-disk file, so other pending edits stay pending.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant UI as Stack page
+  participant M as stack.Manager
+  participant FS as /config/stack
+  participant C as docker compose
+  You->>UI: Review & apply
+  UI->>M: GET /api/stack/plan
+  M->>FS: read compose.yaml + secrets/*.env
+  M-->>UI: changes, issues, diff
+  You->>UI: Apply
+  UI->>M: POST /api/stack/apply {services}
+  M-->>UI: 202 {taskId}
+  UI->>M: SSE /api/stream/tasks/{id}
+  M->>C: rm --stop --force (services turned off)
+  M->>FS: write compose.yaml + secrets (atomic)
+  M->>FS: create appdata/<id>, chown PUID:PGID
+  M->>C: up --detach --pull missing [services | --remove-orphans]
+  alt compose fails
+    M->>FS: restore previous files (change stays pending)
+  end
+  M-->>UI: output lines, then end {state}
+```
+
+- **Tasks** (`internal/tasks`): long operations (apply, image update) run in the background with their output kept in memory (last 20 tasks). The browser follows one over `GET /api/stream/tasks/{id}`, which replays earlier lines and closes with an `end` event. Closing the dialog doesn't stop the task.
+- **Container actions:** start, stop and restart go straight to the Docker API and work on any container, except that dockarr refuses to stop itself. **Update** (`compose pull` then `up` for one service) is only offered for stack services, because only they have a compose definition dockarr owns.
+- **Compose CLI:** the image bundles the static `docker` CLI and the compose plugin. dockarr runs `docker compose --project-name dockarr-stack --project-directory /config/stack`. Bind mounts use host paths (`DOCKARR_HOST_DIR`), because the Docker daemon resolves them on the host, not inside dockarr's container.
+
 ## Backend
 
 - **HTTP:** the standard library `net/http` mux. [huma v2](https://huma.rocks) registers typed operations on it and generates the OpenAPI 3.1 spec at `/api/openapi` (interactive docs at `/api/docs`). With `DOCKARR_TLS_CERT` and `DOCKARR_TLS_KEY` set, it serves HTTPS itself.
 - **API types for the web:** `dockarr openapi` prints the spec. `npm run gen:api` turns it into `web/src/api/schema.d.ts`, and `openapi-fetch` uses those types, so frontend and backend types can't drift apart.
-- **Streams:** `GET /api/stream/stats` and `GET /api/stream/logs/{id}?tail=N` use SSE. The data only flows server → browser, so SSE is simpler than WebSockets and reconnects automatically. WebSockets will be added only for interactive container shells.
+- **Streams:** `GET /api/stream/stats`, `GET /api/stream/logs/{id}?tail=N` and `GET /api/stream/tasks/{id}` use SSE. The data only flows server → browser, so SSE is simpler than WebSockets and reconnects automatically. WebSockets will be added only for interactive container shells.
 - **Stats collector:** every 3 seconds it takes a one-shot sample of each running container in parallel and computes CPU % from the previous sample. Memory is usage minus inactive page cache, matching `docker stats`. Each sample set is fanned out to subscribers.
 - **Logs:** the Docker log stream (demultiplexed unless the container uses a TTY), split into timestamp and line.
 
@@ -249,6 +304,6 @@ Fonts are bundled through Fontsource, so the UI makes no external requests.
 
 ## Packaging
 
-The multi-stage `Dockerfile` builds the web app (Node), then the Go binary with `web/dist` embedded (`CGO_ENABLED=0`), and copies it into `distroless/static`.
+The multi-stage `Dockerfile` builds the web app (Node), then the Go binary with `web/dist` embedded (`CGO_ENABLED=0`), and copies it into `distroless/static` together with the static `docker` CLI and compose plugin from the official `docker:cli` image.
 
 The container runs as root because it needs the Docker socket, which is root-equivalent anyway. This is one reason the admin UI must stay on the LAN.

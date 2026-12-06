@@ -1,0 +1,114 @@
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import type { Container } from '../../api/client'
+import type { Plan, ServiceView } from '../../api/stack'
+import { useSaveService } from '../../api/stack'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
+import { Led } from '../../components/ui/Led'
+import { Switch } from '../../components/ui/Switch'
+import { appUrl } from '../../lib/appUrl'
+import { containerStatus } from '../apps/status'
+import { SettingsForm } from './SettingsForm'
+import styles from './ServiceRow.module.css'
+
+type Change = Plan['changes'][number]
+type Issue = Plan['issues'][number]
+
+const changeBadge = {
+  add: { tone: 'accent', text: 'pending: add' },
+  update: { tone: 'info', text: 'pending: update' },
+  remove: { tone: 'warn', text: 'pending: remove' },
+} as const
+
+/** One catalog service: status, on/off, pending change, settings. */
+export function ServiceRow({
+  svc,
+  container,
+  change,
+  issues,
+  canApply,
+  onApply,
+}: {
+  svc: ServiceView
+  container?: Container
+  change?: Change
+  issues: Issue[]
+  canApply: boolean
+  onApply: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const save = useSaveService()
+  const status = container ? containerStatus(container) : { tone: 'off' as const, label: 'not deployed' }
+  const webPort = svc.webPort && svc.settings.find((s) => s.key === `port_${svc.webPort}`)?.value
+  const hasSettings = svc.settings.length > 0 || !!svc.notes
+
+  return (
+    <li className={styles.row}>
+      <div className={styles.main}>
+        <Led tone={status.tone} label={status.label} />
+        <div className={styles.text}>
+          <div className={styles.name}>
+            {container ? (
+              <Link to="/apps/$name" params={{ name: container.name }}>
+                {svc.name}
+              </Link>
+            ) : (
+              svc.name
+            )}
+            {change && <Badge tone={changeBadge[change.action].tone}>{changeBadge[change.action].text}</Badge>}
+            {svc.enabled && issues.length > 0 && <Badge tone="err">needs setup</Badge>}
+          </div>
+          <div className={styles.desc}>{svc.description}</div>
+          <div className={`mono ${styles.meta}`}>
+            {svc.image}
+            {svc.network && ` · network via ${svc.network}`} · {status.label}
+          </div>
+        </div>
+        <div className={styles.controls}>
+          {change && (
+            <Button size="sm" variant="primary" disabled={!canApply || issues.length > 0} onClick={onApply}>
+              Apply
+            </Button>
+          )}
+          {container?.state === 'running' && webPort && (
+            <a className={styles.open} href={appUrl(webPort)} target="_blank" rel="noreferrer" aria-label={`Open ${svc.name}`}>
+              <Icon name="external" size={14} />
+            </a>
+          )}
+          {hasSettings && (
+            <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+              Settings <Icon name="chevron" size={12} />
+            </Button>
+          )}
+          <Switch
+            label={<span className="sr-only">{svc.name} enabled</span>}
+            checked={svc.enabled}
+            disabled={save.isPending}
+            onChange={(e) => save.mutate({ id: svc.id, enabled: e.target.checked })}
+          />
+        </div>
+      </div>
+      {svc.enabled &&
+        issues.map((i) => (
+          <p key={i.message} className={styles.issue}>
+            {i.message}
+          </p>
+        ))}
+      {open && (
+        <div className={styles.settings}>
+          {svc.notes && <p className={styles.notes}>{svc.notes}</p>}
+          {svc.settings.length > 0 && (
+            <SettingsForm
+              settings={svc.settings}
+              saving={save.isPending}
+              error={save.error?.message}
+              onSave={(values) => save.mutate({ id: svc.id, values })}
+            />
+          )}
+        </div>
+      )}
+    </li>
+  )
+}

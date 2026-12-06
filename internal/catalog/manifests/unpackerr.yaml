@@ -1,0 +1,17 @@
+id: unpackerr
+name: Unpackerr
+description: Extracts downloaded archives so Sonarr and Radarr can import them.
+category: maintenance
+image: golift/unpackerr
+tag: v1.1.0
+default: true
+run_as_user: true
+web_port: 5656
+ports:
+  - {container: 5656, host: 5656, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+  - {source: data, target: /data}
+env:
+  TZ: '{{ global "tz" }}'
+notes: Idle until the wiring step connects it to Sonarr and Radarr. Its web UI prints a temporary password in the logs.

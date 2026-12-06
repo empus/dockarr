@@ -1,0 +1,11 @@
+id: flaresolverr
+name: FlareSolverr
+description: Solves Cloudflare challenges for indexers that need it. Prowlarr uses it as a proxy.
+category: indexer
+image: ghcr.io/flaresolverr/flaresolverr
+tag: v3.5.2
+default: true
+env:
+  TZ: '{{ global "tz" }}'
+  LOG_LEVEL: info
+notes: No web UI. Prowlarr reaches it at http://flaresolverr:8191 inside the stack.

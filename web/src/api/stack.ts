@@ -1,0 +1,71 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, unwrap } from './client'
+import type { components } from './schema'
+
+export type StackView = components['schemas']['StackOutputBody']
+export type ServiceView = components['schemas']['ServiceView']
+export type SettingView = components['schemas']['SettingView']
+export type Plan = components['schemas']['Plan']
+export type TaskInfo = components['schemas']['Info']
+
+const keys = {
+  stack: ['stack'] as const,
+  plan: ['stack', 'plan'] as const,
+  containers: ['containers'] as const,
+}
+
+export function useStack() {
+  return useQuery({ queryKey: keys.stack, queryFn: () => unwrap(api.GET('/api/stack')) })
+}
+
+export function usePlan() {
+  return useQuery({ queryKey: keys.plan, queryFn: () => unwrap(api.GET('/api/stack/plan')) })
+}
+
+/** Refreshes everything a stack or container change can affect. */
+export function useRefreshStack() {
+  const qc = useQueryClient()
+  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.stack }), qc.invalidateQueries({ queryKey: keys.containers })])
+}
+
+export function useSaveService() {
+  const refresh = useRefreshStack()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; enabled?: boolean; values?: Record<string, string> }) =>
+      unwrap(api.PUT('/api/stack/services/{id}', { params: { path: { id } }, body })),
+    onSuccess: refresh,
+  })
+}
+
+export function useSaveGlobal() {
+  const refresh = useRefreshStack()
+  return useMutation({
+    mutationFn: (values: Record<string, string>) => unwrap(api.PUT('/api/stack/global', { body: { values } })),
+    onSuccess: refresh,
+  })
+}
+
+/** Starts an apply of all pending changes, or only some services. Resolves to the task ID. */
+export function useApply() {
+  return useMutation({
+    mutationFn: (services?: string[]) =>
+      unwrap(api.POST('/api/stack/apply', { body: { services } })).then((r) => r.taskId),
+  })
+}
+
+export function useContainerAction() {
+  const refresh = useRefreshStack()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'start' | 'stop' | 'restart' }) =>
+      unwrap(api.POST('/api/containers/{id}/{action}', { params: { path: { id, action } } })),
+    onSettled: refresh,
+  })
+}
+
+/** Pulls a stack service's image and recreates it. Resolves to the task ID. */
+export function useUpdateContainer() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.POST('/api/containers/{id}/update', { params: { path: { id } } })).then((r) => r.taskId),
+  })
+}

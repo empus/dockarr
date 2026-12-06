@@ -1,0 +1,49 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.static {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.saved {
+  color: var(--ok);
+}
+
+.clear {
+  align-self: flex-start;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.error {
+  margin: 0;
+  color: var(--err);
+  font-size: 13px;
+}

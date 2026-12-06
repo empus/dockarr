@@ -1,0 +1,13 @@
+id: tautulli
+name: Tautulli
+description: Plex activity monitoring, history and statistics.
+category: monitoring
+image: lscr.io/linuxserver/tautulli
+tag: v2.19.1-ls254
+default: true
+puid_env: true
+web_port: 8181
+ports:
+  - {container: 8181, host: 8181, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}

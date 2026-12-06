@@ -1,0 +1,114 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.main > :first-child {
+  margin-top: 7px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.name a:hover {
+  color: var(--accent-text);
+}
+
+.desc {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.open {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.open:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.issue {
+  margin: 0 0 0 20px;
+  color: var(--err);
+  font-size: 12px;
+}
+
+.settings {
+  margin-left: 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.notes {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .main {
+    flex-wrap: wrap;
+  }
+
+  .controls {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 20px;
+  }
+
+  .settings,
+  .issue {
+    margin-left: 0;
+  }
+}

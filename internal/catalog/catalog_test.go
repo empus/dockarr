@@ -1,0 +1,53 @@
+package catalog
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestEmbeddedCatalog checks the shipped manifests beyond what Load enforces.
+func TestEmbeddedCatalog(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Services) != 15 {
+		t.Errorf("got %d services, want 15", len(c.Services))
+	}
+	hostPorts := map[int]string{}
+	for _, m := range c.Services {
+		if m.Description == "" {
+			t.Errorf("%s: missing description", m.ID)
+		}
+		if m.Tag == "latest" || strings.Contains(m.Tag, "develop") {
+			t.Errorf("%s: tag %q must be a pinned release", m.ID, m.Tag)
+		}
+		if m.WebPort != 0 && !slices.ContainsFunc(m.Ports, func(p Port) bool { return p.Container == m.WebPort }) {
+			t.Errorf("%s: web_port %d is not published", m.ID, m.WebPort)
+		}
+		for _, p := range m.Ports {
+			if other, dup := hostPorts[p.Host]; dup {
+				t.Errorf("%s: default host port %d clashes with %s", m.ID, p.Host, other)
+			}
+			hostPorts[p.Host] = m.ID
+		}
+	}
+}
+
+func TestLoadRejectsBadManifests(t *testing.T) {
+	for name, manifest := range map[string]string{
+		"unknown field": "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nbogus: 1\n",
+		"id mismatch":   "id: y\nname: X\ncategory: media\nimage: i\ntag: t\n",
+		"bad category":  "id: x\nname: X\ncategory: nope\nimage: i\ntag: t\n",
+		"unknown dep":   "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nrequires: [ghost]\n",
+		"bad template":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nenv: {A: '{{ nope }}'}\n",
+		"bad volume":    "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nvolumes: [{source: relative, target: /c}]\n",
+		"enum default":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nsettings: [{key: a, label: A, type: enum, options: [b], default: c}]\n",
+	} {
+		_, err := LoadFS(fsWith(manifest))
+		if err == nil {
+			t.Errorf("%s: loaded without error", name)
+		}
+	}
+}

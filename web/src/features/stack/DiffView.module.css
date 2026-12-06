@@ -1,0 +1,36 @@
+.diff {
+  max-height: 46vh;
+  margin: 0;
+  padding: 12px 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+  color: var(--muted);
+  font: 12px / 1.55 var(--font-mono);
+}
+
+.diff span {
+  display: block;
+  padding: 0 12px;
+  white-space: pre;
+}
+
+.add {
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+  color: var(--ok);
+}
+
+.del {
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+  color: var(--err);
+}
+
+.hunk {
+  color: var(--focus);
+}
+
+.file {
+  color: var(--text-2);
+  font-weight: 600;
+}

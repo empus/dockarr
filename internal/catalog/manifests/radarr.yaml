@@ -1,0 +1,14 @@
+id: radarr
+name: Radarr
+description: Finds, downloads and organises movies.
+category: media
+image: lscr.io/linuxserver/radarr
+tag: 7.0.3.10918-ls329
+default: true
+puid_env: true
+web_port: 7878
+ports:
+  - {container: 7878, host: 7878, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+  - {source: data, target: /data}

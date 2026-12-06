@@ -33,3 +33,12 @@ CREATE TABLE passkeys (
 );
 
 CREATE INDEX passkeys_user ON passkeys (user_id);
+
+-- Key/value configuration (stack services, global options). Secret values are
+-- sealed with the key in $DOCKARR_CONFIG_DIR/secret.key before they get here.
+CREATE TABLE settings (
+    key        TEXT    PRIMARY KEY,
+    value      TEXT    NOT NULL,
+    secret     BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+);

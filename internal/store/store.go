@@ -35,6 +35,14 @@ type Passkey struct {
 	LastUsedAt time.Time // zero if never used
 }
 
+// Setting is one configuration value. Secret values arrive already sealed;
+// stores keep them as opaque text.
+type Setting struct {
+	Key    string
+	Value  string
+	Secret bool
+}
+
 // Store is implemented by every supported database engine.
 type Store interface {
 	// CountUsers returns how many accounts exist (0 means first-run setup).
@@ -64,6 +72,11 @@ type Store interface {
 	TouchPasskey(ctx context.Context, id, credential []byte, used time.Time) error
 	// DeletePasskey removes one of a user's credentials, or returns ErrNotFound.
 	DeletePasskey(ctx context.Context, userID int64, id []byte) error
+
+	// Settings returns every stored setting, ordered by key.
+	Settings(ctx context.Context) ([]Setting, error)
+	// SaveSettings upserts put and removes del in one transaction.
+	SaveSettings(ctx context.Context, put []Setting, del []string) error
 
 	Close() error
 }

@@ -13,7 +13,9 @@ import (
 	"github.com/empus/dockarr/internal/auth"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/tasks"
 )
 
 // Deps are the services the API needs. Any may be nil when only the OpenAPI
@@ -25,6 +27,9 @@ type Deps struct {
 	Stats  *docker.Collector
 	// Passkeys is nil when DOCKARR_URL is unset; passkey routes then return 503.
 	Passkeys *auth.Passkeys
+	Stack    *stack.Manager
+	Tasks    *tasks.Registry
+	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
 	Version  string
 }
@@ -63,7 +68,11 @@ func New(d Deps) *Server {
 	s.registerAuth()
 	s.registerPasskeys()
 	s.registerContainers()
+	s.registerActions()
+	s.registerStack()
+	s.registerTasks()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
+	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))
 	if d.Web != nil {
 		s.mux.Handle("/", spaHandler(d.Web))

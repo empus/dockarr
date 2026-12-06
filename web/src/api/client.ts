@@ -18,13 +18,17 @@ export class ApiError extends Error {
   }
 }
 
-/** Returns data or throws an ApiError with the server's detail message. */
-export async function unwrap<T>(
-  call: Promise<{ data?: T; error?: { detail?: string; title?: string }; response: Response }>,
-): Promise<T> {
+type ErrorBody = { detail?: string; title?: string; errors?: { location?: string; message?: string }[] | null }
+
+/** Returns data or throws an ApiError with the server's message, including any per-field details. */
+export async function unwrap<T>(call: Promise<{ data?: T; error?: ErrorBody; response: Response }>): Promise<T> {
   const { data, error, response } = await call
   if (error || !response.ok) {
-    throw new ApiError(response.status, error?.detail ?? error?.title ?? response.statusText)
+    const fields = (error?.errors ?? [])
+      .map((e) => [e.location?.replace(/^body\./, ''), e.message].filter(Boolean).join(': '))
+      .join('; ')
+    const base = error?.detail ?? error?.title ?? response.statusText
+    throw new ApiError(response.status, fields ? `${base}: ${fields}` : base)
   }
   return data as T
 }

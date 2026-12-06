@@ -1,0 +1,30 @@
+# Settings shared by every service in the stack.
+- key: puid
+  label: User ID (PUID)
+  type: int
+  default: "1000"
+  required: true
+  help: Containers run as this user. It must be able to read and write the data share.
+- key: pgid
+  label: Group ID (PGID)
+  type: int
+  default: "1000"
+  required: true
+- key: tz
+  label: Time zone
+  type: string
+  default: Etc/UTC
+  required: true
+  help: An IANA time zone such as Australia/Brisbane.
+- key: data_dir
+  label: Data share (host path)
+  type: path
+  default: /data
+  required: true
+  help: Where the NAS share is mounted on the host. Holds torrents/, usenet/ and media/ so hardlinks work. Mounted at /data in every container.
+- key: scratch_dir
+  label: Scratch disk (host path)
+  type: path
+  default: /scratch
+  required: true
+  help: Local fast disk for in-progress downloads only. Mounted at /scratch in download clients.

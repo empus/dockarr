@@ -1,0 +1,14 @@
+id: bazarr
+name: Bazarr
+description: Downloads subtitles for your shows and movies.
+category: subtitles
+image: lscr.io/linuxserver/bazarr
+tag: v1.6.2-ls375
+default: true
+puid_env: true
+web_port: 6767
+ports:
+  - {container: 6767, host: 6767, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+  - {source: data, target: /data}

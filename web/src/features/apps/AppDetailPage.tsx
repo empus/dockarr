@@ -8,8 +8,10 @@ import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { Panel } from '../../components/ui/Panel'
 import { Sparkline } from '../../components/ui/Sparkline'
+import { appUrl } from '../../lib/appUrl'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
+import { AppActions } from './AppActions'
 import { LogViewer } from './LogViewer'
 import { containerStatus } from './status'
 import styles from './AppDetailPage.module.css'
@@ -55,12 +57,15 @@ export function AppDetailPage() {
           </>
         }
         actions={
-          webPort && (
-            <a className={buttonClass('primary')} href={appUrl(webPort)} target="_blank" rel="noreferrer">
-              Open {c.name} <Icon name="external" size={14} />
-              <Kbd keys="o" onAccent />
-            </a>
-          )
+          <>
+            <AppActions c={c} />
+            {webPort && (
+              <a className={buttonClass('primary')} href={appUrl(webPort)} target="_blank" rel="noreferrer">
+                Open {c.name} <Icon name="external" size={14} />
+                <Kbd keys="o" onAccent />
+              </a>
+            )}
+          </>
         }
       />
       <p className={styles.sub}>
@@ -133,8 +138,4 @@ function InfoPanel({ c }: { c: NonNullable<ReturnType<typeof useContainer>['data
       </dl>
     </Panel>
   )
-}
-
-function appUrl(port: string) {
-  return `${window.location.protocol}//${window.location.hostname}:${port}`
 }

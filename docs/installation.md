@@ -40,9 +40,22 @@ This starts one container, `dockarr`, which:
 - mounts the Docker socket, so it can see and manage containers
 - stores its data in **`/opt/dockarr`** on the host (mounted at `/config`)
 
-Open `http://<vm-ip>:8484`. On first visit you create the **admin account**: a username and a password of at least 10 characters.
+Open `http://<vm-ip>:8484`. On first visit you create the **admin account**: a username and a password of at least 8 characters.
 
-dockarr runs as its own compose project, `dockarr`. The media stack it deploys later is a separate project (`dockarr-stack`), so installing, updating or removing dockarr never stops your media apps.
+dockarr runs as its own compose project, `dockarr`. The media stack it deploys is a separate project (`dockarr-stack`), so installing, updating or removing dockarr never stops your media apps.
+
+## What's in /opt/dockarr
+
+| Path | Contents |
+|---|---|
+| `dockarr.db` | Accounts, passkeys and stack settings (secrets inside are encrypted) |
+| `secret.key` | The key that encrypts secret settings. **Back it up with the database**: without it, saved secrets can't be read and must be entered again |
+| `stack/compose.yaml` | The media stack as last applied, a normal compose project you can inspect with `docker compose` |
+| `stack/secrets/<app>.env` | Secret environment variables for each app, readable by root only |
+| `appdata/<app>/` | Each app's own configuration and database, owned by PUID:PGID |
+| `tls/` | Optional HTTPS certificate (see below) |
+
+The media share and scratch disk are separate host paths, `/data` and `/scratch` by default. Mount them on the host before applying the stack, and change them under **Stack → Shared settings** if yours differ.
 
 > **Keep the admin UI on your LAN or VPN.** Anyone who controls dockarr controls Docker on the host. Never expose port 8484 to the internet or through the Cloudflare Tunnel. Reach it remotely through your own VPN (Twingate, Tailscale, WireGuard…).
 
@@ -53,7 +66,8 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 | Variable | Default | Purpose |
 |---|---|---|
 | `DOCKARR_ADDR` | `:8484` | Listen address inside the container |
-| `DOCKARR_CONFIG_DIR` | `/config` | Where `dockarr.db` (and later the generated stack) lives |
+| `DOCKARR_CONFIG_DIR` | `/config` | Where `dockarr.db`, `secret.key`, the generated stack and app data live |
+| `DOCKARR_HOST_DIR` | `DOCKARR_CONFIG_DIR` | The same folder as the Docker host sees it (absolute). The stack's bind mounts use it. `deploy/compose.yaml` sets it from `DOCKARR_HOME` |
 | `DOCKARR_URL` | *(empty)* | The address you open dockarr at, e.g. `https://dockarr.home.example.com`. Required for passkeys |
 | `DOCKARR_TLS_CERT` / `DOCKARR_TLS_KEY` | *(empty)* | PEM certificate and key paths inside the container (e.g. `/config/tls/fullchain.pem`). When both are set, dockarr serves HTTPS on `DOCKARR_ADDR` |
 | `DOCKARR_SECURE_COOKIES` | `true` with HTTPS, else `false` | Override the cookie `Secure` flag |
@@ -100,9 +114,17 @@ Your data in `/opt/dockarr` is kept, and the database is migrated automatically 
 
 ## Uninstall
 
+Remove the media stack first if you no longer want it (this stops and deletes its containers, but not app data or media):
+
+```sh
+cd /opt/dockarr/stack && sudo docker compose down
+```
+
+Then remove dockarr:
+
 ```sh
 cd ~/dockarr && docker compose -f deploy/compose.yaml down
-sudo rm -rf /opt/dockarr   # deletes dockarr's database and settings
+sudo rm -rf /opt/dockarr   # deletes dockarr's database, settings, stack files and app data
 ```
 
 Containers that dockarr didn't create are never touched.

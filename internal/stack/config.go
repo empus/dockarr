@@ -1,0 +1,172 @@
+// Package stack turns the catalog plus the user's settings into the media
+// stack's compose project ("dockarr-stack"), shows what would change, and
+// applies it with docker compose. The stack is deliberately a separate
+// compose project from dockarr itself; see docs/architecture.md.
+package stack
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"strings"
+
+	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/store"
+)
+
+// Project is the compose project name of the media stack.
+const Project = "dockarr-stack"
+
+// Config is the desired state: global values and each service's settings,
+// with defaults applied and secrets in plain text.
+type Config struct {
+	Global   map[string]string
+	Services map[string]*ServiceConfig
+}
+
+// ServiceConfig is one service's desired state.
+type ServiceConfig struct {
+	Enabled bool
+	Values  map[string]string
+	Stored  map[string]bool // keys with a saved (non-default) value
+}
+
+// ValidationError is a bad setting value from the user.
+type ValidationError struct{ Field, Message string }
+
+func (e *ValidationError) Error() string { return e.Field + ": " + e.Message }
+
+// Setting keys in the store.
+func globalKey(k string) string      { return "global." + k }
+func serviceKey(id, k string) string { return "service." + id + "." + k }
+
+const enabledKey = "enabled"
+
+// Config loads the desired state, unsealing secrets.
+func (m *Manager) Config(ctx context.Context) (*Config, error) {
+	rows, err := m.store.Settings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load settings: %w", err)
+	}
+	stored := make(map[string]string, len(rows))
+	for _, r := range rows {
+		v := r.Value
+		if r.Secret {
+			if v, err = m.box.Unseal(r.Key, r.Value); err != nil {
+				return nil, err
+			}
+		}
+		stored[r.Key] = v
+	}
+
+	if err := m.generate(ctx, stored); err != nil {
+		return nil, err
+	}
+	cfg := &Config{Global: map[string]string{}, Services: map[string]*ServiceConfig{}}
+	for _, s := range m.cat.Global {
+		cfg.Global[s.Key] = valueOr(stored, globalKey(s.Key), s.Default)
+	}
+	for _, mf := range m.cat.Services {
+		sc := &ServiceConfig{Values: map[string]string{}, Stored: map[string]bool{}}
+		sc.Enabled = valueOr(stored, serviceKey(mf.ID, enabledKey), fmt.Sprint(mf.Default)) == "true"
+		for _, s := range mf.Settings {
+			k := serviceKey(mf.ID, s.Key)
+			_, sc.Stored[s.Key] = stored[k]
+			sc.Values[s.Key] = valueOr(stored, k, s.Default)
+		}
+		cfg.Services[mf.ID] = sc
+	}
+	return cfg, nil
+}
+
+// UpdateGlobal saves global values. An empty value resets to the default.
+func (m *Manager) UpdateGlobal(ctx context.Context, values map[string]string) error {
+	var put []store.Setting
+	var del []string
+	for k, v := range values {
+		s, ok := m.cat.GlobalSetting(k)
+		if !ok {
+			return &ValidationError{k, "unknown setting"}
+		}
+		if err := m.stage(globalKey(k), s, v, &put, &del); err != nil {
+			return err
+		}
+	}
+	return m.store.SaveSettings(ctx, put, del)
+}
+
+// UpdateService saves a service's enabled flag and values. An empty value
+// resets to the default (for secrets: clears it).
+func (m *Manager) UpdateService(ctx context.Context, id string, enabled *bool, values map[string]string) error {
+	mf, ok := m.cat.Get(id)
+	if !ok {
+		return &ValidationError{"service", "unknown service " + id}
+	}
+	var put []store.Setting
+	var del []string
+	if enabled != nil {
+		put = append(put, store.Setting{Key: serviceKey(id, enabledKey), Value: fmt.Sprint(*enabled)})
+	}
+	for k, v := range values {
+		s, ok := mf.Setting(k)
+		if !ok {
+			return &ValidationError{k, "unknown setting"}
+		}
+		if err := m.stage(serviceKey(id, k), s, v, &put, &del); err != nil {
+			return err
+		}
+	}
+	return m.store.SaveSettings(ctx, put, del)
+}
+
+func (m *Manager) stage(key string, s catalog.Setting, v string, put *[]store.Setting, del *[]string) error {
+	val := strings.TrimSpace(v)
+	if val == "" {
+		*del = append(*del, key)
+		return nil
+	}
+	if err := catalog.Validate(s, val); err != nil {
+		return &ValidationError{s.Key, err.Error()}
+	}
+	if s.Type == catalog.TypeSecret {
+		*put = append(*put, store.Setting{Key: key, Value: m.box.Seal(key, val), Secret: true})
+	} else {
+		*put = append(*put, store.Setting{Key: key, Value: val})
+	}
+	return nil
+}
+
+// generate creates and saves random values for "generate" secrets that have
+// none yet, such as API keys only the containers use.
+func (m *Manager) generate(ctx context.Context, stored map[string]string) error {
+	var put []store.Setting
+	for _, mf := range m.cat.Services {
+		for _, s := range mf.Settings {
+			k := serviceKey(mf.ID, s.Key)
+			if _, ok := stored[k]; s.Generate && !ok {
+				v := randomToken()
+				stored[k] = v
+				put = append(put, store.Setting{Key: k, Value: m.box.Seal(k, v), Secret: true})
+			}
+		}
+	}
+	if len(put) == 0 {
+		return nil
+	}
+	return m.store.SaveSettings(ctx, put, nil)
+}
+
+// randomToken is 32 hex characters (128 bits).
+func randomToken() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func valueOr(m map[string]string, k, def string) string {
+	if v, ok := m[k]; ok {
+		return v
+	}
+	return def
+}

@@ -11,6 +11,7 @@ import (
 type Config struct {
 	Addr          string // HTTP listen address
 	ConfigDir     string // where dockarr.db and generated files live
+	HostDir       string // ConfigDir as the Docker host sees it (for bind mounts in the stack)
 	URL           string // origin users open dockarr at; enables passkeys
 	TLSCert       string // PEM certificate file; with TLSKey, serve HTTPS
 	TLSKey        string // PEM private key file
@@ -28,6 +29,7 @@ func Load() Config {
 		TLSKey:      os.Getenv("DOCKARR_TLS_KEY"),
 		DatabaseURL: os.Getenv("DOCKARR_DATABASE_URL"),
 	}
+	c.HostDir = env("DOCKARR_HOST_DIR", c.ConfigDir)
 	secure := "false"
 	if c.TLS() || strings.HasPrefix(c.URL, "https://") {
 		secure = "true"

@@ -77,6 +77,25 @@ func Run(t *testing.T, s store.Store) {
 		t.Fatalf("UserByID(missing) err = %v, want ErrNotFound", err)
 	}
 	passkeys(t, s, id)
+	settings(t, s)
+}
+
+func settings(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	if got, err := s.Settings(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("Settings on empty store = %v, %v", got, err)
+	}
+	put := []store.Setting{{Key: "b", Value: "2"}, {Key: "a", Value: "sealed", Secret: true}}
+	if err := s.SaveSettings(ctx, put, nil); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if err := s.SaveSettings(ctx, []store.Setting{{Key: "b", Value: "3"}}, []string{"a", "missing"}); err != nil {
+		t.Fatalf("SaveSettings(update+delete): %v", err)
+	}
+	got, err := s.Settings(ctx)
+	if err != nil || len(got) != 1 || got[0] != (store.Setting{Key: "b", Value: "3"}) {
+		t.Fatalf("Settings = %+v, %v", got, err)
+	}
 }
 
 func passkeys(t *testing.T, s store.Store, userID int64) {

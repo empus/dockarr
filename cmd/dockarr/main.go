@@ -16,16 +16,21 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/empus/dockarr/internal/api"
 	"github.com/empus/dockarr/internal/auth"
+	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/secrets"
+	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/store/sqlite"
+	"github.com/empus/dockarr/internal/tasks"
 	"github.com/empus/dockarr/web"
 )
 
@@ -72,6 +77,24 @@ func run() error {
 		}
 	}
 
+	cat, err := catalog.Load()
+	if err != nil {
+		return fmt.Errorf("load catalog: %w", err)
+	}
+	box, err := secrets.Open(filepath.Join(cfg.ConfigDir, "secret.key"))
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(cfg.HostDir) {
+		return fmt.Errorf("DOCKARR_HOST_DIR must be an absolute path, got %q", cfg.HostDir)
+	}
+	stackDir := filepath.Join(cfg.ConfigDir, "stack")
+	stk := stack.NewManager(st, box, cat, stack.Paths{
+		Dir:         stackDir,
+		AppData:     filepath.Join(cfg.ConfigDir, "appdata"),
+		HostAppData: filepath.Join(cfg.HostDir, "appdata"),
+	}, stack.CLI{Dir: stackDir})
+
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
 	go purgeSessions(ctx, st)
@@ -81,8 +104,9 @@ func run() error {
 		return err
 	}
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist, Version: version}).Handler(),
+		Addr: cfg.Addr,
+		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
+			Stack: stk, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}
@@ -102,6 +126,15 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+func composeStatus(ctx context.Context) api.ComposeStatus {
+	v, err := stack.ComposeVersion(ctx)
+	if err != nil {
+		slog.Warn("docker compose unavailable; stack changes can't be applied", "err", err)
+		return api.ComposeStatus{Error: err.Error()}
+	}
+	return api.ComposeStatus{Available: true, Version: v}
 }
 
 // openStore picks the database engine from DOCKARR_DATABASE_URL.

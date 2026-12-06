@@ -50,7 +50,7 @@ func (q *Queries) DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (i
 
 const passkeysByUser = `-- name: PasskeysByUser :many
 SELECT id, user_id, name, credential, created_at, last_used_at
-FROM passkeys WHERE user_id = ? ORDER BY created_at, id
+FROM passkeys WHERE user_id = ? ORDER BY created_at, rowid
 `
 
 func (q *Queries) PasskeysByUser(ctx context.Context, userID int64) ([]Passkey, error) {

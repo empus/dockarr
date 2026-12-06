@@ -1,0 +1,16 @@
+id: cleanuparr
+name: Cleanuparr
+description: Removes stalled, slow and malicious downloads, and blocks them from coming back.
+category: maintenance
+image: ghcr.io/cleanuparr/cleanuparr
+tag: 2.11.3
+default: true
+puid_env: true
+web_port: 11011
+ports:
+  - {container: 11011, host: 11011, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+env:
+  PORT: "11011"
+  UMASK: "022"

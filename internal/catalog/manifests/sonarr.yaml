@@ -1,0 +1,14 @@
+id: sonarr
+name: Sonarr
+description: Finds, downloads and organises TV series.
+category: media
+image: lscr.io/linuxserver/sonarr
+tag: 4.0.20.3014-ls8
+default: true
+puid_env: true
+web_port: 8989
+ports:
+  - {container: 8989, host: 8989, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+  - {source: data, target: /data}

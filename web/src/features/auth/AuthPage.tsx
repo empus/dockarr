@@ -13,17 +13,30 @@ export function AuthPage({ setup }: { setup: boolean }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
   const mismatch = setup && confirm !== '' && confirm !== password
-  const error = mismatch ? 'Passwords do not match.' : (signIn.error ?? passkey.error)?.message
+  const error = problem ?? (mismatch ? 'Passwords do not match.' : (signIn.error ?? passkey.error)?.message)
+
+  // Checked here rather than by the browser, whose validation popups some browsers never show.
+  const check = (): string | null => {
+    if (!/^[A-Za-z0-9._-]{3,}$/.test(username))
+      return 'Username must be at least 3 characters: letters, digits, dot, dash or underscore.'
+    if (setup && password.length < 8) return `Password must be at least 8 characters (it has ${password.length}).`
+    if (!password) return 'Enter your password.'
+    if (setup && confirm !== password) return 'Passwords do not match.'
+    return null
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!mismatch) signIn.mutate({ username, password })
+    const p = check()
+    setProblem(p)
+    if (!p) signIn.mutate({ username, password })
   }
 
   return (
     <main className={styles.page}>
-      <form className={styles.card} onSubmit={submit}>
+      <form className={styles.card} onSubmit={submit} noValidate>
         <div className={styles.logo} aria-hidden="true">
           D
         </div>
@@ -50,12 +63,12 @@ export function AuthPage({ setup }: { setup: boolean }) {
             onChange={(e) => setUsername(e.target.value)}
           />
         </Field>
-        <Field label={<>Password {setup && <span className="muted">· at least 10 characters</span>}</>}>
+        <Field label={<>Password {setup && <span className="muted">· at least 8 characters</span>}</>}>
           <Input
             type="password"
             autoComplete={setup ? 'new-password' : 'current-password'}
             required
-            minLength={setup ? 10 : 1}
+            minLength={setup ? 8 : 1}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

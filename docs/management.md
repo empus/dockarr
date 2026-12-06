@@ -42,7 +42,43 @@ Selecting an app opens its detail page:
 - The **Resources** panel shows live CPU (with a sparkline) and memory against its limit.
 - **Open ↗** (`o`) opens the app's own web UI on its first published port.
 
-> Starting, stopping, restarting and updating apps comes in Phase 2.
+### App actions
+
+| Button | Key | What it does |
+|---|---|---|
+| **Start** / **Stop** | `s` | Starts a stopped container, or stops a running one (after you confirm). dockarr won't stop itself. |
+| **Restart** | `r` | Restarts the container after you confirm. |
+| **Update** | `u` | Stack apps only. Pulls the pinned image and recreates the container, showing the output live. |
+
+Start, stop and restart work on any container. Update is only shown for apps in the `dockarr-stack` project, because dockarr owns their definition. A stack app you stop stays stopped, even across reboots (`restart: unless-stopped`), until you start it or apply the stack.
+
+## Stack
+
+**Stack** (`g t`) is where you choose which apps make up your media stack and how they are set up. dockarr writes the result as a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/` on the host.
+
+### Choosing and configuring apps
+
+- Apps are grouped by role (VPN, download clients, indexers, library, subtitles, requests, remote access, monitoring, automation). Each row shows whether it is deployed, its image and version, and any pending change.
+- The switch on each row turns an app on or off. SABnzbd and the Cloudflare tunnel are off by default; everything else is on.
+- **Settings** on a row opens that app's settings, including its published ports. Fields marked *required* must be filled before the app can be applied (for example gluetun's WireGuard private key).
+- Secret fields (keys, tokens, passwords) are never shown again after saving. They show *saved*; type a new value to replace one, or **Clear** to remove it. Some secrets, such as Recyclarr's API key, are generated for you.
+- **Shared settings** apply to every app: PUID and PGID (the owner of app data and media files), time zone, and the host paths of the media share (`/data`) and scratch disk (`/scratch`).
+
+Changes are saved as you make them, but **nothing happens to running containers until you apply**.
+
+### Review and apply
+
+- The header shows how many changes are pending. **Review & apply** (`a`) shows each change (add, update, remove, or secrets only), anything that needs fixing first, and the exact `compose.yaml` diff. Secret values are never shown in the diff.
+- **Apply all** applies every pending change. An app's own **Apply** button applies just that app, plus any app it depends on that isn't deployed yet (applying qBittorrent also deploys gluetun).
+- The output of `docker compose` streams into a dialog. You can close it; the apply carries on.
+- Compose only recreates containers whose definition changed, so applying one app doesn't restart the others.
+- Turning an app off and applying stops and removes its container. Its app data in `/opt/dockarr/appdata/<app>` is kept.
+- If an apply fails, the previous files are restored and the change stays pending, so you can fix it and try again.
+- Only one apply runs at a time.
+
+### Editing the stack by hand
+
+`/opt/dockarr/stack/compose.yaml` is readable and works with plain `docker compose` from that folder (for example `docker compose ps` or `docker compose logs sonarr`). dockarr overwrites it on the next apply, so make lasting changes through dockarr. Secrets are in `stack/secrets/<app>.env`, readable only by root.
 
 ## Keyboard shortcuts
 
@@ -51,11 +87,13 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g a` / `g s` | Go to Overview / Apps / Settings |
+| `g o` / `g a` / `g t` / `g s` | Go to Overview / Apps / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2` switch tabs) |
 | `/` | Focus the page's filter box |
+| `s` / `r` / `u` | On an app page: start or stop, restart, update |
+| `a` | On the Stack page: review and apply changes |
 | `[` | Collapse or expand the sidebar |
 | `?` | Show all shortcuts |
 | `Esc` | Close a dialog or clear a filter |
@@ -71,7 +109,7 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Settings, Search), and tiles and tables reflow to fit. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Stack, Settings, Search), and tiles and tables reflow to fit. Everything available on desktop works on mobile.
 
 ## Lost the admin password
 

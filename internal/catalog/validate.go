@@ -1,0 +1,50 @@
+package catalog
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Validate checks a value against its setting's type. Empty values are
+// allowed here; required-ness is checked when the stack is planned.
+func Validate(s Setting, v string) error {
+	if v == "" {
+		return nil
+	}
+	if len(v) > 4096 {
+		return errors.New("too long")
+	}
+	switch s.Type {
+	case TypeBool:
+		if v != "true" && v != "false" {
+			return errors.New("must be true or false")
+		}
+	case TypeInt:
+		if _, err := strconv.Atoi(v); err != nil {
+			return errors.New("must be a whole number")
+		}
+	case TypeEnum:
+		if !slices.Contains(s.Options, v) {
+			return fmt.Errorf("must be one of %s", strings.Join(s.Options, ", "))
+		}
+	case TypePath:
+		if !path.IsAbs(v) || path.Clean(v) != v {
+			return errors.New("must be a clean absolute path, like /data")
+		}
+	}
+	// Values end up in compose files and single-quoted env files.
+	if strings.ContainsAny(v, "\n\r'") {
+		return errors.New("must not contain quotes or line breaks")
+	}
+	return nil
+}
+
+func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
+
+func cmpString(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }

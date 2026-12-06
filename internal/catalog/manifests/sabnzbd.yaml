@@ -1,0 +1,15 @@
+id: sabnzbd
+name: SABnzbd
+description: Usenet downloader. Optional; it uses SSL to your provider and does not go through the VPN.
+category: download
+image: lscr.io/linuxserver/sabnzbd
+tag: 5.1.3-ls284
+default: false
+puid_env: true
+web_port: 8080
+ports:
+  - {container: 8080, host: 8085, name: Web UI}
+volumes:
+  - {source: appdata, target: /config}
+  - {source: data, target: /data}
+  - {source: scratch, target: /scratch}

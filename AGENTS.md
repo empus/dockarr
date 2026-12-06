@@ -33,6 +33,8 @@ dockarr must be updatable without disrupting the media stack ([architecture](doc
 - Anything that must keep running belongs in a stack container, not in dockarr's process.
 - Never apply stack changes automatically at startup or after an upgrade. Show a diff, and apply only on request.
 - Keep rendered compose stable: no dockarr version, build info or timestamps in stack labels or env.
+- Services are catalog manifests (`internal/catalog/manifests/<id>.yaml`), not code. Pin every image to an exact tag, never `latest`.
+- Secrets never go into `compose.yaml`, the diff, logs or API responses. They live sealed in the database and in `stack/secrets/<id>.env` (0600).
 
 ## Database
 

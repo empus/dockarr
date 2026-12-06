@@ -1,0 +1,16 @@
+id: cloudflared
+name: Cloudflare Tunnel
+description: Publishes Seerr on your domain without opening any ports. dockarr's admin UI is never published.
+category: edge
+image: cloudflare/cloudflared
+tag: 2026.12.0
+default: false
+command: [tunnel, --no-autoupdate, run]
+env:
+  TUNNEL_TOKEN: '{{ secret "tunnel_token" }}'
+settings:
+  - key: tunnel_token
+    label: Tunnel token
+    type: secret
+    required: true
+    help: From Cloudflare Zero Trust → Networks → Tunnels. Later phases create the tunnel for you.

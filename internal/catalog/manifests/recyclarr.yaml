@@ -1,0 +1,17 @@
+id: recyclarr
+name: Recyclarr
+description: Keeps Sonarr and Radarr quality profiles in line with the TRaSH Guides, on a daily schedule.
+category: maintenance
+image: ghcr.io/recyclarr/recyclarr
+tag: 9.0.0
+default: true
+run_as_user: true
+healthcheck: true
+volumes:
+  - {source: appdata, target: /config}
+env:
+  TZ: '{{ global "tz" }}'
+  RECYCLARR_API_KEY: '{{ secret "api_key" }}'
+settings:
+  - {key: api_key, label: API key, type: secret, generate: true, help: Required by Recyclarr's server. Generated for you.}
+notes: Syncs nothing until profiles are chosen; the wiring step writes its config.

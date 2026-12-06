@@ -1,6 +1,6 @@
 # dockarr — build plan
 
-Status: approved · Phase 0 and 1 complete · updated 2026-12-06
+Status: approved · Phases 0–2 complete · updated 2026-12-06
 
 dockarr is a self-hosted web app that installs, wires together, monitors and manages an *arr media stack on Docker. Plex runs on another machine. Everything is configured from the browser: a setup wizard first, then settings pages.
 
@@ -71,7 +71,7 @@ Browser (SPA) ──HTTP/WS──▶ dockarr (Go, single binary, embeds SPA)
                               └── jobs        scheduler: health checks, updates, backups, guards
 ```
 
-On disk (`/opt/dockarr`): `stack/compose.yaml` (generated, readable) and `stack/.env`, `appdata/<service>/`, `dockarr.db`, `tls/`, `backups/`.
+On disk (`/opt/dockarr`): `stack/compose.yaml` (generated, readable) and `stack/secrets/<service>.env`, `appdata/<service>/`, `dockarr.db`, `secret.key`, `tls/`, `backups/`.
 
 Key ideas:
 - **Desired state → generated compose → apply.** Changes show a diff before applying. The stack keeps running without dockarr.
@@ -147,7 +147,7 @@ Each step is a form plus live checks, and Continue unlocks when all checks pass.
 |---|---|---|---|
 | 0 | **Design system** | Merged B+C mockups (dashboard, wizard step, settings, logs, mobile) approved; tokens and core components defined | ✅ Done |
 | 1 | **Skeleton** | Repo, Go server, auth, SPA shell, design tokens, keyboard layer + palette, read-only Docker views (containers, stats, live logs); storage layer (Store interface, sqlc, golang-migrate, master schema); passkeys and optional built-in TLS | ✅ Done |
-| 2 | **Catalog + apply** | Service manifests, compose rendering into the separate `dockarr-stack` project, diff, per-service apply, start/stop/restart/update | |
+| 2 | **Catalog + apply** | Service manifests, compose rendering into the separate `dockarr-stack` project, diff, per-service apply, start/stop/restart/update | ✅ Done |
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | |
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | |
@@ -165,7 +165,9 @@ dockarr/
 │   ├── api/                huma handlers, websocket hub
 │   ├── auth/
 │   ├── catalog/            manifests/*.yaml (embedded)
-│   ├── compose/
+│   ├── stack/              render, plan/diff, apply via docker compose
+│   ├── secrets/
+│   ├── tasks/
 │   ├── docker/
 │   ├── wiring/
 │   ├── integrations/<app>/
@@ -183,3 +185,6 @@ dockarr/
 - Confirm Seerr's current release status and image before Phase 5.
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - License choice before any open-source release (MIT vs AGPL-3.0).
+- Phase 3: gluetun's control server (port 8000) has no auth configured yet and stays unpublished until the VPN step sets it up. Pre-seed qBittorrent's config (download paths, max 3 active, WebUI auth bypass for the gluetun subnet) so the port-forward up-command can reach its API.
+- Phase 4: dockarr needs to reach stack apps' APIs. Either publish their ports (today) or join dockarr to the stack network without making the stack depend on it.
+- Phase 4–6: qbit_manage and Recyclarr need generated config files in their app data; Cleanuparr and Unpackerr need API keys from the *arr apps once wiring exists.

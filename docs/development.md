@@ -21,6 +21,14 @@ Open <http://localhost:5173>. To try the production build instead, run `make bui
 
 To point at a remote Docker host, set `DOCKER_HOST`, e.g. `DOCKER_HOST=ssh://user@vm make dev`.
 
+The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **Applying in development really deploys containers** on whichever daemon you point at, with app data under `./.dev/appdata`. Without the compose plugin the page still works but applying is disabled.
+
+**Docker Desktop on macOS** may keep its socket at `~/.docker/run/docker.sock` and its CLI in `~/.docker/bin`, neither of which dockarr looks at by default. `make dev` uses them automatically when `DOCKER_HOST` is unset and `/var/run/docker.sock` doesn't exist. Before applying on a Mac:
+
+- Set **Stack → Shared settings** data and scratch paths to folders under your home directory (e.g. `.dev/data`), since Docker Desktop only shares `/Users` and a few others by default.
+- Expect a warning that app data couldn't be chowned to PUID:PGID; Docker Desktop maps file ownership itself, so it's harmless there.
+- gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
+
 ## API changes
 
 1. Add or change a huma operation in `internal/api/`.
@@ -28,6 +36,16 @@ To point at a remote Docker host, set `DOCKER_HOST`, e.g. `DOCKER_HOST=ssh://use
 3. Use the new types through `api` / `unwrap` in `web/src/api/`.
 
 Commit the generated files along with the Go change.
+
+## Adding a service to the catalog
+
+Services are data, not code. To add one:
+
+1. Create `internal/catalog/manifests/<id>.yaml`. The file name must match `id`. Copy a similar manifest as a starting point; the fields are documented on `Manifest` in `internal/catalog/catalog.go`.
+2. **Pin the tag** to an exact version, never `latest`. Updates then happen only when the manifest changes, and they show up as a pending change.
+3. Give host ports that don't clash with other services (a test checks). Use `network: gluetun` for apps that must go through the VPN; their ports are then published on gluetun.
+4. Put secrets in `type: secret` settings and reference them with `{{ secret "key" }}`. They are written to `secrets/<id>.env`, not `compose.yaml`.
+5. Run `go test ./internal/catalog ./internal/stack`. `go test ./internal/stack -run TestRealCatalogRenders -v` prints the full rendered compose file.
 
 ## Passkeys
 

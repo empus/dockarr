@@ -8,6 +8,7 @@ const paths = {
   logs: 'M4 6h16M4 12h10M4 18h13',
   chevron: 'm9 6 6 6-6 6',
   sidebar: 'M3 4h18v16H3zM9 4v16',
+  stack: 'M12 3 3 7.5 12 12l9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5',
 } as const
 
 export type IconName = keyof typeof paths

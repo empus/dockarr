@@ -57,6 +57,11 @@ textarea {
   color: var(--muted);
 }
 
+.error {
+  color: var(--err);
+  font-size: 13px;
+}
+
 .label {
   font: 600 11px var(--font-label);
   letter-spacing: 0.14em;
