@@ -84,10 +84,16 @@
 }
 
 /* Above the row link's click area. */
+/* The last column: links to each app's web UI, at the table's right edge. */
+.table .open {
+  width: 1%;
+  text-align: right;
+}
+
 .openApp {
   position: relative;
   z-index: 1;
-  margin-left: 6px;
+  justify-content: flex-end;
   vertical-align: middle;
 }
 

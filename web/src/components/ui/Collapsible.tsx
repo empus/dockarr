@@ -1,5 +1,7 @@
 import { type ReactNode, useId, useState } from 'react'
+import { useHotkeys } from '../../lib/hotkeys'
 import { Icon } from './Icon'
+import { Kbd } from './Kbd'
 import styles from './Collapsible.module.css'
 
 function remembered(key: string | undefined, fallback: boolean) {
@@ -12,13 +14,15 @@ function remembered(key: string | undefined, fallback: boolean) {
   }
 }
 
-/** A bordered section whose body opens and closes from its header. `storeKey`
- *  remembers the state in this browser. */
+/** A bordered section whose body opens and closes from its header, which
+ *  says Show or Hide. `storeKey` remembers the state in this browser;
+ *  `shortcut` toggles it from the keyboard. */
 export function Collapsible({
   title,
   summary,
   defaultOpen = false,
   storeKey,
+  shortcut,
   children,
 }: {
   title: ReactNode
@@ -26,6 +30,7 @@ export function Collapsible({
   summary?: ReactNode
   defaultOpen?: boolean
   storeKey?: string
+  shortcut?: string
   children: ReactNode
 }) {
   const [open, setOpen] = useState(() => remembered(storeKey, defaultOpen))
@@ -38,14 +43,30 @@ export function Collapsible({
       // private mode: remembered for this page only
     }
   }
+  useHotkeys(
+    shortcut
+      ? [
+          {
+            keys: shortcut,
+            label: `${open ? 'Hide' : 'Show'} ${typeof title === 'string' ? title.toLowerCase() : 'section'}`,
+            group: 'Page',
+            run: toggle,
+          },
+        ]
+      : [],
+  )
   return (
-    <section className={styles.box}>
+    <section className={open ? `${styles.box} ${styles.boxOpen}` : styles.box}>
       <button type="button" className={styles.head} aria-expanded={open} aria-controls={id} onClick={toggle}>
         <span className={open ? `${styles.chevron} ${styles.open}` : styles.chevron}>
           <Icon name="chevron" size={14} />
         </span>
         <span className={styles.title}>{title}</span>
         {!open && summary && <span className={styles.summary}>{summary}</span>}
+        <span className={styles.action}>
+          {open ? 'Hide' : 'Show'}
+          {shortcut && <Kbd keys={shortcut} />}
+        </span>
       </button>
       <div id={id} hidden={!open} className={styles.body}>
         {children}

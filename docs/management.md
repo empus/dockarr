@@ -114,7 +114,7 @@ A test that fails makes Sonarr, Radarr and Prowlarr wait longer before trying ag
 
 ## Apps
 
-- **Apps** lists every container with status, CPU, memory, image and published ports. The icons next to an app's name open its web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
+- **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
 
 Selecting an app opens its detail page:
@@ -150,7 +150,7 @@ Start, stop and restart work on any container. qBittorrent runs inside gluetun's
 - The switch on each row turns an app on or off. SABnzbd, Plex, Traefik and the Cloudflare tunnel are off by default; everything else is on.
 - **Settings** on a row opens that app's settings, including its published ports. Fields marked *required* must be filled before the app can be applied (for example gluetun's WireGuard private key).
 - Secret fields (keys, tokens, passwords) are never shown again after saving. They show *saved*; type a new value to replace one, or **Clear** to remove it. Some secrets, such as Recyclarr's API key, are generated for you.
-- **Shared settings** apply to every app: PUID and PGID (the owner of app data and media files), time zone, the host paths of the media share (`/data`) and scratch disk (`/scratch`), your domain, and the Plex server. Click its header to collapse it to a one-line summary; that's remembered too.
+- **Shared settings** apply to every app: PUID and PGID (the owner of app data and media files), time zone, the host paths of the media share (`/data`) and scratch disk (`/scratch`), your domain, and the Plex server. Its header says **Show** or **Hide**: click it, or press `e`, to open it or fold it to a one-line summary; that's remembered too.
 - Every app with a web UI has a **Subdomain** setting, its name on your domain (default: its ID, e.g. `sonarr`). Run Setup → Domain again after changing one, so its DNS record follows.
 
 Changes are saved as you make them, but **nothing happens to running containers until you apply**.
@@ -185,6 +185,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `s` / `r` / `u` | On an app page: start or stop, restart, update |
 | `a` | On the Stack page: review and apply changes |
 | `.` / `,` | On the Stack page: next / previous group of apps |
+| `e` | On the Stack page: show or hide the shared settings |
 | `x` | On an app's logs: full width or back |
 | `i` / `d` | On the Plex step: sign in with Plex / set up the chosen server |
 | `r` | On the Domain step: replace the selected DNS records (after you confirm) |

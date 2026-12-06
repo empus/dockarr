@@ -63,6 +63,7 @@ export function AppsPage() {
                   <th>Memory</th>
                   <th>Image</th>
                   <th>Ports</th>
+                  <th className={styles.open}>Open</th>
                 </tr>
               </thead>
               <tbody ref={listRef}>
@@ -76,6 +77,13 @@ export function AppsPage() {
                           <Led tone={s.tone} label={s.label} />
                           {c.name}
                         </Link>
+                      </td>
+                      <td className="muted">{c.status}</td>
+                      <td>{st ? formatPercent(st.cpu) : '—'}</td>
+                      <td>{st ? formatBytes(st.memUsed) : '—'}</td>
+                      <td className={`muted ${styles.image}`}>{c.image}</td>
+                      <td className="muted">{c.ports.join(' ') || '—'}</td>
+                      <td className={styles.open}>
                         {c.state === 'running' && (
                           <OpenApp
                             name={c.name}
@@ -85,11 +93,6 @@ export function AppsPage() {
                           />
                         )}
                       </td>
-                      <td className="muted">{c.status}</td>
-                      <td>{st ? formatPercent(st.cpu) : '—'}</td>
-                      <td>{st ? formatBytes(st.memUsed) : '—'}</td>
-                      <td className={`muted ${styles.image}`}>{c.image}</td>
-                      <td className="muted">{c.ports.join(' ') || '—'}</td>
                     </tr>
                   )
                 })}

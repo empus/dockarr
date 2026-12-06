@@ -1,6 +1,13 @@
 .box {
   border: 1px solid var(--line-panel);
   border-radius: var(--radius);
+  background: var(--panel);
+  transition: border-color var(--ease);
+}
+
+.box:hover,
+.boxOpen {
+  border-color: var(--line-hover);
 }
 
 .head {
@@ -27,10 +34,26 @@
   outline: 2px solid var(--focus);
 }
 
+/* The chevron sits in an accent chip, so the header reads as something to open. */
 .chevron {
-  display: inline-flex;
-  color: var(--muted);
-  transition: transform var(--ease);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  transition:
+    transform var(--ease),
+    background var(--ease),
+    color var(--ease);
+}
+
+.head:hover .chevron {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .open {
@@ -38,18 +61,35 @@
 }
 
 .title {
-  color: var(--text-2);
+  flex: none;
+  color: var(--text);
   font: 600 11px / 18px var(--font-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .summary {
+  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   font: 12px var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.head:hover .action {
+  color: var(--accent-hover);
 }
 
 .body {

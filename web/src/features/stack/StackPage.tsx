@@ -105,7 +105,7 @@ export function StackPage() {
         </p>
       )}
 
-      <Collapsible title="Shared settings" summary={sharedSummary} storeKey="dockarr.stack.shared">
+      <Collapsible title="Shared settings" summary={sharedSummary} storeKey="dockarr.stack.shared" shortcut="e">
         <SettingsForm
           settings={stack.global}
           saving={saveGlobal.isPending}
