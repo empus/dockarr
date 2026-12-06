@@ -226,6 +226,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Setup wizard steps, progress and latest check results */
+        get: operations["get-setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/nas/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a NAS's NFS exports and the clients each one allows */
+        get: operations["list-nfs-exports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/steps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a step done (its latest checks must have no failures) or not done */
+        put: operations["update-setup-step"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/steps/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a step's checks (action "check") or one of its actions, then its checks
+         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, downloads/deploy, downloads/syncport.
+         */
+        post: operations["run-setup-action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stack": {
         parameters: {
             query?: never;
@@ -365,6 +436,15 @@ export interface components {
             /** @description Secret values changed (their contents are never shown) */
             secrets: boolean;
             service: string;
+        };
+        Check: {
+            detail?: string;
+            /** @description Action of this step that can fix it */
+            fix?: string;
+            id: string;
+            label: string;
+            /** @enum {string} */
+            status: "ok" | "warn" | "fail" | "skip";
         };
         ComposeStatus: {
             available: boolean;
@@ -508,6 +588,19 @@ export interface components {
              */
             type: string;
         };
+        Export: {
+            allowed: string[];
+            path: string;
+        };
+        ExportsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ExportsOutputBody.json
+             */
+            readonly $schema?: string;
+            exports: components["schemas"]["Export"][];
+        };
         Info: {
             /**
              * Format: uri
@@ -524,6 +617,20 @@ export interface components {
             started: string;
             /** @enum {string} */
             state: "running" | "succeeded" | "failed";
+        };
+        Input: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Input.json
+             */
+            readonly $schema?: string;
+            /** @description NFS export path on the NAS (mount) */
+            export?: string;
+            /** @description NFS mount options (mount); empty uses the defaults */
+            options?: string;
+            /** @description NAS host name or IP (mount) */
+            server?: string;
         };
         Issue: {
             message: string;
@@ -604,6 +711,15 @@ export interface components {
             diff: string;
             issues: components["schemas"]["Issue"][];
         };
+        Running: {
+            /** @description "check" or one of the step's actions */
+            action: string;
+            /** Format: date-time */
+            since: string;
+            step: string;
+            /** @description Follow its output at /api/stream/tasks/{taskId} */
+            taskId?: string;
+        };
         ServiceView: {
             category: string;
             default: boolean;
@@ -632,8 +748,25 @@ export interface components {
             options?: string[];
             required?: boolean;
             /** @enum {string} */
-            type: "string" | "secret" | "bool" | "int" | "enum" | "path";
+            type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath";
             value: string;
+        };
+        SetupOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SetupOutputBody.json
+             */
+            readonly $schema?: string;
+            complete: boolean;
+            /**
+             * @description Where the stack runs: linux, or darwin when dockarr runs natively on a Mac
+             * @enum {string}
+             */
+            os: "linux" | "darwin";
+            /** @description The setup task in progress, if any */
+            running?: components["schemas"]["Running"];
+            steps: components["schemas"]["Step"][];
         };
         StackOutputBody: {
             /**
@@ -695,6 +828,14 @@ export interface components {
             setupRequired: boolean;
             user?: components["schemas"]["UserInfo"];
         };
+        Step: {
+            /** Format: date-time */
+            checkedAt?: string;
+            checks: components["schemas"]["Check"][];
+            done: boolean;
+            id: string;
+            title: string;
+        };
         TaskOutputBody: {
             /**
              * Format: uri
@@ -703,6 +844,15 @@ export interface components {
              */
             readonly $schema?: string;
             taskId: string;
+        };
+        "Update-setup-stepRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Update-setup-stepRequest.json
+             */
+            readonly $schema?: string;
+            done: boolean;
         };
         "Update-stack-globalRequest": {
             /**
@@ -1391,6 +1541,180 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-nfs-exports": {
+        parameters: {
+            query: {
+                server: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportsOutputBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-setup-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Update-setup-stepRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "run-setup-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Input"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOutputBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

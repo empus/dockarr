@@ -17,6 +17,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -26,7 +28,9 @@ import (
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/secrets"
+	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/store/sqlite"
@@ -55,6 +59,7 @@ func main() {
 
 func run() error {
 	cfg := config.Load()
+	host.UseDockerDesktop()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -81,6 +86,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load catalog: %w", err)
 	}
+	if err := macDefaults(cat, cfg); err != nil {
+		return err
+	}
 	box, err := secrets.Open(filepath.Join(cfg.ConfigDir, "secret.key"))
 	if err != nil {
 		return err
@@ -106,7 +114,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: setup.New(st, stk, host.CLI{}, machine()), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}
@@ -162,4 +170,38 @@ func purgeSessions(ctx context.Context, st store.Store) {
 		case <-t.C:
 		}
 	}
+}
+
+// macDefaults replaces Linux-only defaults when dockarr runs natively on a
+// Mac: macOS has no /data or /scratch, NAS shares mount in /Volumes, and
+// Docker Desktop maps file ownership to the Mac user.
+func macDefaults(cat *catalog.Catalog, cfg config.Config) error {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	dir, err := filepath.Abs(cfg.ConfigDir)
+	if err != nil {
+		return err
+	}
+	for k, v := range map[string]string{
+		"data_dir":    "/Volumes/media",
+		"scratch_dir": filepath.Join(dir, "scratch"),
+		"puid":        strconv.Itoa(os.Getuid()),
+		"pgid":        strconv.Itoa(os.Getgid()),
+	} {
+		if err := cat.SetGlobalDefault(k, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// machine is where the stack's folders, mounts and ports live: the Mac itself
+// when dockarr runs natively there (Docker Desktop), otherwise the Linux
+// Docker host, reached through a helper container.
+func machine() host.Machine {
+	if runtime.GOOS == "darwin" {
+		return host.Local{}
+	}
+	return host.DockerHost{Docker: host.CLI{}}
 }

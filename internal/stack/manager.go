@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/aymanbagabas/go-udiff"
@@ -27,7 +28,11 @@ var ErrBusy = errors.New("another stack operation is running")
 type IssuesError struct{ Issues []Issue }
 
 func (e *IssuesError) Error() string {
-	return fmt.Sprintf("%d issue(s) must be fixed first", len(e.Issues))
+	msgs := make([]string, len(e.Issues))
+	for i, is := range e.Issues {
+		msgs[i] = is.Service + ": " + is.Message
+	}
+	return "fix these first: " + strings.Join(msgs, "; ")
 }
 
 // Runner runs docker compose against the stack project.
@@ -195,7 +200,9 @@ func (m *Manager) apply(ctx context.Context, w io.Writer, cfg *Config, r Rendere
 		}
 	}
 	for _, id := range up {
-		m.ensureAppData(w, cfg, id)
+		if err := m.ensureAppData(w, cfg, id); err != nil {
+			return err
+		}
 	}
 	restore, err := m.write(merged, r, d, set)
 	if err != nil {
@@ -254,25 +261,31 @@ func (m *Manager) write(f File, r Rendered, d disk, set []string) (restore func(
 }
 
 // ensureAppData creates a service's app data folder owned by the container
-// user. Docker would otherwise create it as root, which most images can't use.
-func (m *Manager) ensureAppData(w io.Writer, cfg *Config, id string) {
+// user (Docker would otherwise create it as root, which most images can't
+// use) and writes the service's config files.
+func (m *Manager) ensureAppData(w io.Writer, cfg *Config, id string) error {
 	mf, _ := m.cat.Get(id)
 	if !slices.ContainsFunc(mf.Volumes, func(v catalog.Volume) bool { return v.Source == catalog.SourceAppData }) {
-		return
+		return nil
 	}
 	dir := filepath.Join(m.paths.AppData, id)
-	if _, err := os.Stat(dir); err == nil {
-		return
+	if _, err := os.Stat(dir); err != nil {
+		err := os.MkdirAll(dir, 0o755)
+		if err == nil {
+			uid, _ := strconv.Atoi(cfg.Global["puid"])
+			gid, _ := strconv.Atoi(cfg.Global["pgid"])
+			err = os.Chown(dir, uid, gid)
+		}
+		if err != nil {
+			fmt.Fprintf(w, "warning: prepare %s: %v\n", dir, err)
+		}
 	}
-	err := os.MkdirAll(dir, 0o755)
-	if err == nil {
-		uid, _ := strconv.Atoi(cfg.Global["puid"])
-		gid, _ := strconv.Atoi(cfg.Global["pgid"])
-		err = os.Chown(dir, uid, gid)
+	for _, f := range mf.Files {
+		if err := writeAtomic(filepath.Join(dir, filepath.FromSlash(f.Path)), []byte(f.Content), 0o644); err != nil {
+			return fmt.Errorf("write %s config %s: %w", id, f.Path, err)
+		}
 	}
-	if err != nil {
-		fmt.Fprintf(w, "warning: prepare %s: %v\n", dir, err)
-	}
+	return nil
 }
 
 // PrepareUpdate reserves pulling a deployed service's image and recreating it
@@ -296,3 +309,15 @@ func (m *Manager) PrepareUpdate(id string) (func(context.Context, io.Writer) err
 		return m.runner.Run(ctx, w, "up", "--detach", id)
 	}, nil
 }
+
+// Desired renders the stack as it would be applied now, ignoring issues.
+func (m *Manager) Desired(ctx context.Context) (File, error) {
+	cfg, err := m.Config(ctx)
+	if err != nil {
+		return File{}, err
+	}
+	return Render(m.cat, cfg, m.paths).File, nil
+}
+
+// Paths returns where the stack and app data live.
+func (m *Manager) Paths() Paths { return m.paths }

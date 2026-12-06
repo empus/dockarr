@@ -13,6 +13,7 @@ import (
 	"github.com/empus/dockarr/internal/auth"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/tasks"
@@ -28,6 +29,7 @@ type Deps struct {
 	// Passkeys is nil when DOCKARR_URL is unset; passkey routes then return 503.
 	Passkeys *auth.Passkeys
 	Stack    *stack.Manager
+	Setup    *setup.Service
 	Tasks    *tasks.Registry
 	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
@@ -71,6 +73,7 @@ func New(d Deps) *Server {
 	s.registerActions()
 	s.registerStack()
 	s.registerTasks()
+	s.registerSetup()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))

@@ -33,6 +33,8 @@ tag: v1
 default: true
 healthcheck: true
 cap_add: [NET_ADMIN]
+volumes: [{source: appdata, target: /gluetun}]
+files: [{path: auth/config.toml, content: "role = 1\n"}]
 env:
   KEY: '{{ secret "key" }}'
   COUNTRIES: '{{ setting "countries" }}'
@@ -167,10 +169,14 @@ func TestStackLifecycle(t *testing.T) {
 		"user: 1000:1000",
 		"- secrets/vpn.env",
 		"max-size: 10m",
+		"io.dockarr.config: ", // config file fingerprint
 	} {
 		if !strings.Contains(string(compose), want) {
 			t.Errorf("compose.yaml missing %q", want)
 		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(paths.AppData, "vpn", "auth", "config.toml")); string(b) != "role = 1\n" {
+		t.Errorf("config file = %q", b)
 	}
 	if strings.Contains(string(compose), "s3cret") {
 		t.Error("secret leaked into compose.yaml")

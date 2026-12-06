@@ -21,10 +21,58 @@
   type: path
   default: /data
   required: true
-  help: Where the NAS share is mounted on the host. Holds torrents/, usenet/ and media/ so hardlinks work. Mounted at /data in every container.
+  help: Where the NAS share is mounted on the host. Holds the torrents, usenet and library folders below, so hardlinks work. Mounted at /data in every container.
+- key: torrents_dir
+  label: Torrents folder
+  type: relpath
+  default: torrents
+  required: true
+  help: Inside the data share. qBittorrent saves finished downloads here; they are hardlinked into the library.
+- key: tv_category
+  label: TV download category
+  type: relpath
+  default: tv
+  required: true
+  help: The qBittorrent category Sonarr uses. Its downloads go in this folder inside the torrents folder.
+- key: movies_category
+  label: Movies download category
+  type: relpath
+  default: movies
+  required: true
+  help: The qBittorrent category Radarr uses. Its downloads go in this folder inside the torrents folder.
+- key: usenet_dir
+  label: Usenet folder
+  type: relpath
+  default: usenet
+  required: true
+  help: Inside the data share. Used by SABnzbd.
+- key: tv_dir
+  label: TV library folder
+  type: relpath
+  default: tv
+  required: true
+  help: Inside the data share. Sonarr's library.
+- key: movies_dir
+  label: Movies library folder
+  type: relpath
+  default: movies
+  required: true
+  help: Inside the data share. Radarr's library.
 - key: scratch_dir
   label: Scratch disk (host path)
   type: path
   default: /scratch
   required: true
   help: Local fast disk for in-progress downloads only. Mounted at /scratch in download clients.
+- key: scratch_pause_pct
+  label: Pause downloads at (% full)
+  type: int
+  default: "85"
+  required: true
+  help: When the scratch disk is this full, new downloads are paused.
+- key: scratch_resume_pct
+  label: Resume downloads at (% full)
+  type: int
+  default: "70"
+  required: true
+  help: Paused downloads resume once the scratch disk is back below this.

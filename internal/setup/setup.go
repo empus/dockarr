@@ -1,0 +1,303 @@
+// Package setup is the first-run wizard: a fixed list of steps, each with
+// checks against the real host and stack, and actions that fix what the
+// checks find (mount the NAS, deploy the VPN, configure qBittorrent).
+package setup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/stack"
+	"github.com/empus/dockarr/internal/store"
+)
+
+// Check outcomes.
+const (
+	OK   = "ok"
+	Warn = "warn"
+	Fail = "fail"
+	Skip = "skip"
+)
+
+// Check is the result of one test.
+type Check struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Status string `json:"status" enum:"ok,warn,fail,skip"`
+	Detail string `json:"detail,omitempty"`
+	Fix    string `json:"fix,omitempty" doc:"Action of this step that can fix it"`
+}
+
+// Step is one wizard step with its latest check results.
+type Step struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Done      bool       `json:"done"`
+	Checks    []Check    `json:"checks"`
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+}
+
+// Input carries the values some actions need.
+type Input struct {
+	Server  string `json:"server,omitempty" doc:"NAS host name or IP (mount)"`
+	Export  string `json:"export,omitempty" doc:"NFS export path on the NAS (mount)"`
+	Options string `json:"options,omitempty" doc:"NFS mount options (mount); empty uses the defaults"`
+}
+
+// ErrBusy means another setup task is running.
+var ErrBusy = errors.New("another setup task is running")
+
+// Running is the setup task in progress.
+type Running struct {
+	Step   string    `json:"step"`
+	Action string    `json:"action" doc:"\"check\" or one of the step's actions"`
+	Since  time.Time `json:"since"`
+	TaskID string    `json:"taskId,omitempty" doc:"Follow its output at /api/stream/tasks/{taskId}"`
+}
+
+// InputError is a bad request: unknown step or action, or invalid input.
+type InputError struct{ Message string }
+
+func (e *InputError) Error() string { return e.Message }
+
+// env is what a check or action needs, loaded once per task.
+type env struct {
+	cfg  *stack.Config
+	user string // "puid:pgid"
+}
+
+func (e *env) global(k string) string { return e.cfg.Global[k] }
+
+func (e *env) service(id, k string) string { return e.cfg.Services[id].Values[k] }
+
+func (e *env) globalInt(k string) int {
+	n, _ := strconv.Atoi(e.cfg.Global[k])
+	return n
+}
+
+type action func(ctx context.Context, w io.Writer, e *env, in Input) error
+
+type stepDef struct {
+	id, title string
+	check     func(ctx context.Context, w io.Writer, e *env) []Check
+	actions   map[string]action
+}
+
+// Service runs the wizard.
+type Service struct {
+	store   store.Store
+	stack   *stack.Manager
+	docker  host.Docker
+	machine host.Machine // where the stack's folders, mounts and ports are
+	http    *http.Client
+	// TraceURL reports the caller's public IP and the time (Cloudflare's
+	// /cdn-cgi/trace format). Replaceable in tests.
+	TraceURL string
+	// Wait is how long to wait between polls; shortened in tests.
+	Wait time.Duration
+
+	steps      []stepDef
+	busy       sync.Mutex
+	running    *Running // guarded by mu
+	mu         sync.Mutex
+	results    map[string]Step
+	killSwitch Check // last kill switch test
+}
+
+// New wires the wizard.
+func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine) *Service {
+	s := &Service{
+		store: st, stack: stk, docker: d, machine: m,
+		http:     &http.Client{Timeout: 15 * time.Second},
+		TraceURL: "https://www.cloudflare.com/cdn-cgi/trace",
+		Wait:     2 * time.Second,
+		results:  map[string]Step{},
+	}
+	s.steps = []stepDef{
+		{"host", "Host", s.checkHost, nil},
+		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}},
+		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}},
+		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch}},
+		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}},
+	}
+	return s
+}
+
+func doneKey(id string) string { return "setup.done." + id }
+
+// Steps returns every step with its saved progress and latest checks, and
+// whether all of them are done.
+func (s *Service) Steps(ctx context.Context) ([]Step, bool, error) {
+	rows, err := s.store.Settings(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("load setup progress: %w", err)
+	}
+	done := map[string]bool{}
+	for _, r := range rows {
+		done[r.Key] = r.Value == "true"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Step, len(s.steps))
+	complete := true
+	for i, d := range s.steps {
+		st := s.results[d.id]
+		st.ID, st.Title, st.Done = d.id, d.title, done[doneKey(d.id)]
+		if st.Checks == nil {
+			st.Checks = []Check{}
+		}
+		complete = complete && st.Done
+		out[i] = st
+	}
+	return out, complete, nil
+}
+
+// SetDone marks a step done (only when its latest checks have no failures)
+// or not done.
+func (s *Service) SetDone(ctx context.Context, id string, done bool) error {
+	if s.def(id) == nil {
+		return &InputError{"unknown step " + id}
+	}
+	if !done {
+		return s.store.SaveSettings(ctx, nil, []string{doneKey(id)})
+	}
+	s.mu.Lock()
+	st, checked := s.results[id]
+	s.mu.Unlock()
+	if !checked {
+		return &InputError{"run the checks first"}
+	}
+	for _, c := range st.Checks {
+		if c.Status == Fail {
+			return &InputError{c.Label + ": " + c.Detail}
+		}
+	}
+	return s.store.SaveSettings(ctx, []store.Setting{{Key: doneKey(id), Value: "true"}}, nil)
+}
+
+func (s *Service) def(id string) *stepDef {
+	for i := range s.steps {
+		if s.steps[i].id == id {
+			return &s.steps[i]
+		}
+	}
+	return nil
+}
+
+// Prepare validates and reserves a step's action ("check" runs only the
+// checks). The returned function performs it and then re-runs the step's
+// checks; call it once, usually in a background task.
+func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io.Writer) error, error) {
+	d := s.def(step)
+	if d == nil {
+		return nil, &InputError{"unknown step " + step}
+	}
+	act, ok := d.actions[name]
+	if !ok && name != "check" {
+		return nil, &InputError{fmt.Sprintf("step %s has no action %s", step, name)}
+	}
+	if name == "mount" {
+		if err := validateMount(&in); err != nil {
+			return nil, err
+		}
+	}
+	if !s.busy.TryLock() {
+		if r := s.Running(); r != nil {
+			return nil, fmt.Errorf("%w (%s: %s, for %s); wait for it to finish", ErrBusy, r.Step, r.Action, time.Since(r.Since).Round(time.Second))
+		}
+		return nil, ErrBusy
+	}
+	s.mu.Lock()
+	s.running = &Running{Step: step, Action: name, Since: time.Now()}
+	s.mu.Unlock()
+	return func(ctx context.Context, w io.Writer) error {
+		defer func() {
+			s.mu.Lock()
+			s.running = nil
+			s.mu.Unlock()
+			s.busy.Unlock()
+		}()
+		e, err := s.env(ctx)
+		if err != nil {
+			return err
+		}
+		var actErr error
+		if act != nil {
+			if actErr = act(ctx, w, e, in); actErr != nil {
+				fmt.Fprintf(w, "Failed: %v\n", actErr)
+			}
+			if fresh, err := s.env(ctx); err == nil {
+				e = fresh // the action may have changed settings
+			}
+		}
+		fmt.Fprintln(w, "Running checks…")
+		checks := d.check(ctx, w, e)
+		now := time.Now()
+		s.mu.Lock()
+		s.results[step] = Step{Checks: checks, CheckedAt: &now}
+		s.mu.Unlock()
+		for _, c := range checks {
+			fmt.Fprintf(w, "[%s] %s %s\n", c.Status, c.Label, c.Detail)
+		}
+		return actErr
+	}, nil
+}
+
+// Running returns the setup task in progress, or nil.
+func (s *Service) Running() *Running {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running == nil {
+		return nil
+	}
+	r := *s.running
+	return &r
+}
+
+// SetTaskID records the task running the current setup action.
+func (s *Service) SetTaskID(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running != nil {
+		s.running.TaskID = id
+	}
+}
+
+// OS is where the stack's folders and mounts live: "linux" or "darwin".
+func (s *Service) OS() string { return s.machine.OS() }
+
+// mac reports whether dockarr runs natively on macOS next to Docker Desktop.
+func (s *Service) mac() bool { return s.OS() == "darwin" }
+
+func (s *Service) env(ctx context.Context) (*env, error) {
+	cfg, err := s.stack.Config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &env{cfg: cfg, user: cfg.Global["puid"] + ":" + cfg.Global["pgid"]}, nil
+}
+
+// waitFor polls fn until it reports true, the context ends, or timeout passes.
+func (s *Service) waitFor(ctx context.Context, timeout time.Duration, fn func() bool) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		if fn() {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(s.Wait):
+		}
+	}
+}

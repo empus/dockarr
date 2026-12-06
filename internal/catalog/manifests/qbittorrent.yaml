@@ -16,4 +16,21 @@ volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
   - {source: scratch, target: /scratch}
-notes: The first start prints a temporary admin password in its logs.
+settings:
+  - key: web_username
+    label: Web UI username
+    type: string
+    default: admin
+    required: true
+  - key: web_password
+    label: Web UI password
+    type: secret
+    required: true
+    help: dockarr sets it in qBittorrent when it configures it (Setup → qBittorrent).
+  - key: max_active_downloads
+    label: Max active downloads
+    type: int
+    default: "3"
+    required: true
+    help: Keeps the scratch disk from filling; more downloads wait in the queue.
+notes: Setup → qBittorrent configures download folders, the queue limit, the Web UI login and the forwarded port.

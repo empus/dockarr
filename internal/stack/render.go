@@ -1,6 +1,8 @@
 package stack
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"path"
 	"strings"
@@ -85,6 +87,10 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			Environment:   map[string]string{},
 			Labels:        map[string]string{"io.dockarr.service": mf.ID},
 			Logging:       Logging{Driver: "json-file", Options: map[string]string{"max-size": "10m", "max-file": "3"}},
+		}
+		if len(mf.Files) > 0 {
+			// Recreate the container when its config files change.
+			svc.Labels["io.dockarr.config"] = filesHash(mf.Files)
 		}
 		if mf.RunAsUser {
 			svc.User = cfg.Global["puid"] + ":" + cfg.Global["pgid"]
@@ -171,6 +177,15 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 		}
 	}
 	return r
+}
+
+// filesHash is a short, stable fingerprint of a service's config files.
+func filesHash(files []catalog.ConfigFile) string {
+	h := sha256.New()
+	for _, f := range files {
+		fmt.Fprintf(h, "%s\x00%s\x00", f.Path, f.Content)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 // execEnv renders one env template. secret reports whether it used a secret,

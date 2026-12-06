@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -27,11 +28,16 @@ func newTestClient(t *testing.T, h http.Handler) *testClient {
 	return &testClient{t: t, c: &http.Client{Jar: jar}, url: ts.URL}
 }
 
-// call sends body as JSON and fails the test unless the status is want.
+// call sends body as JSON (none when nil) and fails the test unless the
+// status is want.
 func (tc *testClient) call(method, path string, body any, want int) json.RawMessage {
 	tc.t.Helper()
-	b, _ := json.Marshal(body)
-	req, _ := http.NewRequest(method, tc.url+path, bytes.NewReader(b))
+	var r io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		r = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, tc.url+path, r)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := tc.c.Do(req)
 	if err != nil {

@@ -1,4 +1,6 @@
+import { Link } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
+import { useSetup } from '../../api/setup'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Stat } from '../../components/ui/Card'
@@ -17,6 +19,8 @@ export function OverviewPage() {
   const running = containers.filter((c) => c.state === 'running').length
   const attention = containers.filter(needsAttention)
   const listRef = useListNav<HTMLDivElement>()
+  const setup = useSetup().data
+  const stepsLeft = setup ? setup.steps.filter((s) => !s.done).length : 0
 
   const headline = error
     ? { tone: 'err' as const, text: 'Docker is unreachable' }
@@ -35,6 +39,12 @@ export function OverviewPage() {
           </>
         }
       />
+
+      {stepsLeft > 0 && (
+        <p className={styles.setup}>
+          Setup isn't finished: {stepsLeft} of {setup?.steps.length} steps to go. <Link to="/setup">Continue setup</Link>
+        </p>
+      )}
 
       <div className={styles.stats}>
         <Stat label="Running" value={running} unit={`/${containers.length}`} />

@@ -17,6 +17,31 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 - **View:** each passkey shows when it was added and when it was last used.
 - **Remove:** choose **Remove** and confirm. Do this for a lost or retired device. Your password and other passkeys keep working.
 
+## Setup
+
+**Setup** (`g w`) walks through preparing the host and the VPN download path. The Overview page shows a reminder until every step is done. Each step:
+
+1. explains what it does,
+2. shows the settings it needs (saving them re-runs the checks),
+3. runs its checks against the real host and lists each result (green ok, amber warning, red failure),
+4. offers actions that fix what the checks find. The button for an action that would fix a failure is highlighted.
+
+**Continue** (`n`) is enabled once a step has no failed checks. Warnings don't block it. **Run checks** (`c`) works on any step, at any time, so setup also works as a health check later.
+
+| Step | What you do | What dockarr checks or does |
+|---|---|---|
+| **1 Host** | Nothing | Docker and Compose versions, CPU, memory, free space where Docker keeps images, whether another program already uses a port the stack needs, and the clock |
+| **2 Scratch disk** | Mount a fast disk on the host (see [installation](installation.md#scratch-disk)) and enter its path. Set when downloads pause and resume | That the folder exists and is a separate disk, its size, and a write test as the stack user. **Prepare folder** (`p`) creates `incomplete/` if it doesn't exist |
+| **3 Media share** | Enter the NAS address, then use **Find exports** to pick the export (it shows the IPs each one allows; NFS has no password). Set the folder names for torrents, TV, movies and usenet, and the TV and movie download categories, if yours differ from the defaults (`torrents`, `tv`, `movies`, `usenet`; categories `tv` and `movies`, inside the torrents folder) | **Mount and add to fstab** (on a Mac, **Mount**, into `/Volumes`) installs the NFS client if needed, test-mounts, backs up `/etc/fstab`, adds the share and mounts it. Then it lists which folders exist and whether the stack can write to them, and tests writing, reading, **hardlinks**, ownership and free space. **Create folders** (`p`) adds only the missing ones. On a Mac, **Mount** also makes macOS mount the share at startup; **Mount at startup** (`u`) does that for a share you mounted yourself |
+| **4 VPN** | Paste your ProtonVPN WireGuard private key, and optionally countries | **Connect** (`d`) deploys gluetun and waits for the tunnel and a forwarded port. Checks: tunnel up, exit IP and country, no leak of your own IP, forwarded port. **Test kill switch** (`k`) briefly stops the tunnel and confirms nothing gets out |
+| **5 qBittorrent** | Choose the Web UI username and password and the download limit | **Deploy and configure** (`d`) starts qBittorrent inside the VPN and sets its folders, queue, login and listen port, and creates the TV and movie categories, each saving into its folder. **Sync port** (`y`) pushes the forwarded port again if they differ |
+
+**One setup task at a time.** While one runs (checks, mounting, connecting, the kill switch test), a banner at the top of the setup page says what it's doing and for how long; **Show output** opens its live output. Other setup actions wait until it finishes. Connecting and the kill switch test show gluetun's own log as they wait.
+
+**Your existing files are safe.** If the share already has a library, dockarr uses its folders as they are, including different capitalisation (`Movies/` for `movies`). Folders it doesn't use, like `downloads/` or `music/`, are never touched. It only creates folders that are missing, and never changes the owner or permissions of, moves, or deletes anything it didn't create. If an existing folder isn't writable by the stack's user, the check says so: set PUID/PGID to match the folder's owner, or change permissions on the NAS.
+
+After step 5 you can sign in to qBittorrent at `http://<host>:8080` with the username and password you chose. The rest of the apps are deployed from the [Stack](#stack) page; wiring them together comes in the next phase.
+
 ## Overview
 
 The landing page shows:
@@ -87,13 +112,14 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g a` / `g t` / `g s` | Go to Overview / Apps / Stack / Settings |
+| `g o` / `g w` / `g a` / `g t` / `g s` | Go to Overview / Setup / Apps / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2` switch tabs) |
 | `/` | Focus the page's filter box |
 | `s` / `r` / `u` | On an app page: start or stop, restart, update |
 | `a` | On the Stack page: review and apply changes |
+| `c` / `n` | On a setup step: run checks / continue |
 | `[` | Collapse or expand the sidebar |
 | `?` | Show all shortcuts |
 | `Esc` | Close a dialog or clear a filter |
@@ -109,7 +135,7 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Stack, Settings, Search), and tiles and tables reflow to fit. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Stack, Settings, Search), and tiles and tables reflow to fit. Everything available on desktop works on mobile.
 
 ## Lost the admin password
 

@@ -2,7 +2,7 @@
 
 ## Host requirements
 
-dockarr is built for a **dedicated Linux VM**. Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts inside unprivileged LXC containers is fragile.
+dockarr is built for a **dedicated Linux VM**. Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts inside unprivileged LXC containers is fragile. It also runs on a **Mac with Docker Desktop** for trying things out ([On a Mac](#on-a-mac)).
 
 | Resource | Recommended | Notes |
 |---|---|---|
@@ -44,6 +44,49 @@ Open `http://<vm-ip>:8484`. On first visit you create the **admin account**: a u
 
 dockarr runs as its own compose project, `dockarr`. The media stack it deploys is a separate project (`dockarr-stack`), so installing, updating or removing dockarr never stops your media apps.
 
+### On a Mac
+
+On macOS, run dockarr natively rather than in a container. In a container its host checks and mounts would see Docker Desktop's Linux VM, not your Mac. You need Docker Desktop, Go 1.27+ and Node 24+:
+
+```sh
+git clone https://github.com/empus/dockarr.git && cd dockarr
+make build
+DOCKARR_CONFIG_DIR=$HOME/dockarr ./bin/dockarr
+```
+
+Then open <http://localhost:8484>. dockarr finds Docker Desktop's socket and CLI on its own. On a Mac, things work differently in a few places:
+
+- **Defaults:** the data share defaults to `/Volumes/media`, the scratch folder to `scratch/` in dockarr's data folder (**Prepare folder** creates it), and PUID/PGID to your Mac user. Settings you already saved keep their values.
+- **Media share:** allow the Mac's IP for the share on the NAS, as for the VM. **Mount** mounts the NFS share at `/Volumes/<share name>`, makes that folder the data share, and adds a launch daemon (`/Library/LaunchDaemons/io.dockarr.media-share.plist`) that mounts it again at startup, retrying until the network is up. macOS asks for your password once: NAS NFS servers usually accept only privileged ports, which on a Mac need administrator rights. That's also why Finder's *Connect to Server* fails on them with error -5014. You can also mount it in Finder and set the data share to its `/Volumes/…` folder, including over SMB with your NAS username and password (`smb://<nas>/media`), which needs no IP allow list. Whether hardlinks work over SMB depends on the NAS; the wizard tests it. For an NFS share you mounted yourself, **Mount at startup** (`u`) adds the launch daemon. Nothing is written to `/etc/fstab`.
+- **Share tests run on the Mac itself,** not in a container. Docker Desktop's file sharing keeps files open after they're deleted, so on NFS a removed test file would linger as `.nfs.*` until Docker Desktop restarts. The same can happen to files the stack deletes on the share. That's fine for trying dockarr out; it's one more reason to run the real stack on Linux.
+- **Scratch disk:** any folder under `/Users` or `/Volumes`. Docker Desktop shares these with containers by default.
+- **Ownership:** Docker Desktop maps file ownership itself, so dockarr doesn't `chown` the folders it creates.
+
+A Linux VM remains the place for the real stack; the Mac is for trying dockarr out.
+
+## First-time setup
+
+After signing in, open **Setup** and work through its steps ([details](management.md#setup)). Before you start, have these ready:
+
+- **The scratch disk** mounted on the host (next section).
+- **NFS turned on for the share on your NAS**, with this VM's IP allowed. NFS has no username or password: the NAS lets each machine in by its IP. On a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then on the shared drive (e.g. `media`) turn NFS on, choose a squash mode (*Collaborative / All Squash* is recommended) and add the VM's IP. In the wizard, **Find exports** lists the paths the NAS exports and the IPs each one allows. On a UNAS with NFS v4 on, the path is `/var/nfs/shared/<drive name>`. dockarr mounts it and adds it to `/etc/fstab` for you.
+- **The folder names on that share**, if you already have some. By default dockarr uses `torrents/` for finished downloads, with `torrents/tv/` and `torrents/movies/` for qBittorrent's TV and movie categories, `tv/` and `movies/` for the library, and `usenet/` when SABnzbd is on, all at the top of the share. Change them on the setup page to match what you have, e.g. `media/TV Shows`. dockarr uses existing folders as they are, matching names case-insensitively, and leaves any other folders (`downloads/`, `music/`, `torrents/incomplete/`…) alone. Downloads in progress go to the scratch disk, not the share.
+- **A ProtonVPN WireGuard config with port forwarding.** In your Proton account → Downloads → WireGuard configuration: pick a platform, turn on **NAT-PMP (Port Forwarding)**, choose a P2P server, create it, and copy the `PrivateKey` value.
+
+### Scratch disk
+
+dockarr doesn't format disks. Add the second disk in Proxmox (see [host requirements](#host-requirements)), then on the VM:
+
+```sh
+lsblk                                    # find the new, empty disk, e.g. /dev/sdb
+sudo mkfs.ext4 -L scratch /dev/sdb       # erases it
+sudo mkdir -p /scratch
+echo 'LABEL=scratch /scratch ext4 defaults,noatime,discard,nofail 0 2' | sudo tee -a /etc/fstab
+sudo mount /scratch
+```
+
+The setup wizard then creates `incomplete/` and hands it to the stack's user.
+
 ## What's in /opt/dockarr
 
 | Path | Contents |
@@ -52,6 +95,7 @@ dockarr runs as its own compose project, `dockarr`. The media stack it deploys i
 | `secret.key` | The key that encrypts secret settings. **Back it up with the database**: without it, saved secrets can't be read and must be entered again |
 | `stack/compose.yaml` | The media stack as last applied, a normal compose project you can inspect with `docker compose` |
 | `stack/secrets/<app>.env` | Secret environment variables for each app, readable by root only |
+| `appdata/gluetun/auth/config.toml` | gluetun control server access (written by dockarr) |
 | `appdata/<app>/` | Each app's own configuration and database, owned by PUID:PGID |
 | `tls/` | Optional HTTPS certificate (see below) |
 
@@ -118,6 +162,15 @@ Remove the media stack first if you no longer want it (this stops and deletes it
 
 ```sh
 cd /opt/dockarr/stack && sudo docker compose down
+```
+
+The NAS entry dockarr added stays in `/etc/fstab` (marked `# Media share, added by dockarr`), together with `/etc/systemd/system/docker.service.d/dockarr-media-share.conf`. Remove them by hand if you no longer want the share mounted.
+
+On a Mac, remove the startup mount with:
+
+```sh
+sudo launchctl bootout system/io.dockarr.media-share
+sudo rm /Library/LaunchDaemons/io.dockarr.media-share.plist
 ```
 
 Then remove dockarr:

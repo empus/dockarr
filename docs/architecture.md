@@ -43,7 +43,9 @@ dockarr (Go)
    ├── catalog  embedded service manifests (YAML) and shared settings
    ├── stack    settings → compose.yaml render, plan/diff, apply via docker compose
    ├── secrets  AES-256-GCM sealing for secret settings
-   ├── tasks    background jobs (apply, update) with streamed output
+   ├── setup    first-run wizard: host, scratch, NAS, VPN and qBittorrent checks and fixes
+   ├── host     helper containers that run commands on the Docker host
+   ├── tasks    background jobs (apply, update, setup actions) with streamed output
    ├── docker   Docker Engine client: list, inspect, logs, stats, start/stop/restart
    └── config   environment variables
    ▼
@@ -64,6 +66,10 @@ flowchart LR
   stack --> store
   stack --> secrets["secrets<br/>AES-GCM box"]
   api --> tasks["tasks<br/>background jobs"]
+  api --> setup["setup<br/>wizard checks + actions"]
+  setup --> stack
+  setup --> hostpkg["host<br/>helper containers"]
+  hostpkg -->|"docker run / exec"| engine
   stack -->|"docker compose -p dockarr-stack"| engine
 ```
 
@@ -72,12 +78,14 @@ flowchart LR
 ```
 cmd/dockarr/           entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth, passkeys, containers, actions, stack, tasks, stream, spa
+  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, tasks, stream, spa
   auth/                password hashing, passkey ceremonies, tokens, rate limiter
   catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml
   config/              env-based configuration
   docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
+  host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), runner.go (compose CLI)
   tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
@@ -94,7 +102,7 @@ web/                   React app (Vite); embed.go embeds web/dist
     components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
                        Tooltip, Modal, ConfirmDialog, Sparkline, Icon)
     components/layout/ AppShell, Sidebar, BottomNav, PageHeader
-    features/<name>/   pages and feature components (auth, overview, apps, stack, tasks, palette, settings, shortcuts)
+    features/<name>/   pages and feature components (auth, overview, apps, setup, stack, tasks, palette, settings, shortcuts)
     lib/               hotkeys, prefs, list navigation, SSE hook, passkey ceremonies, formatting
     styles/            tokens.css (design tokens), global.css
 deploy/compose.yaml    runs dockarr itself (compose project "dockarr")
@@ -183,8 +191,84 @@ sequenceDiagram
 ```
 
 - **Tasks** (`internal/tasks`): long operations (apply, image update) run in the background with their output kept in memory (last 20 tasks). The browser follows one over `GET /api/stream/tasks/{id}`, which replays earlier lines and closes with an `end` event. Closing the dialog doesn't stop the task.
+- **Config files:** a manifest can list `files` that dockarr writes into the service's app data folder on every apply of that service, e.g. gluetun's control server access file. A fingerprint of their content goes in the `io.dockarr.config` label, so a changed file shows up as a pending change and recreates the container.
 - **Container actions:** start, stop and restart go straight to the Docker API and work on any container, except that dockarr refuses to stop itself. **Update** (`compose pull` then `up` for one service) is only offered for stack services, because only they have a compose definition dockarr owns.
 - **Compose CLI:** the image bundles the static `docker` CLI and the compose plugin. dockarr runs `docker compose --project-name dockarr-stack --project-directory /config/stack`. Bind mounts use host paths (`DOCKARR_HOST_DIR`), because the Docker daemon resolves them on the host, not inside dockarr's container.
+
+## Setup wizard
+
+The wizard (`internal/setup`) is a fixed list of steps: **host**, **scratch disk**, **media share**, **VPN** and **qBittorrent**. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
+
+**Reaching the host.** On Linux dockarr runs in a container, so anything that must happen on the host runs in a short-lived helper container (`internal/host`, image `alpine:3.23.2`):
+
+- **Host shell:** `docker run --privileged --pid=host --net=host … nsenter -t 1 -m -u -i -n -- sh -c '<script>'`. It runs as root in the host's namespaces, so it sees and changes the host's files, mounts and listening ports. Values are shell-quoted and validated before they reach a script. This is no more power than the Docker socket already gives dockarr.
+- **User test:** `docker run --user PUID:PGID --volume <host path>:<path> …`. The share and scratch tests run exactly as the stack's containers will, so ownership and permission problems show up here first.
+- **Machine:** `host.Machine` is where the stack's folders, mounts and ports live. On Linux it's `host.DockerHost`, the host shell above. On macOS dockarr runs natively next to Docker Desktop, and it's `host.Local`, a plain `/bin/sh`. Steps branch on `Machine.OS()` only where the platforms really differ: listening ports (`/proc/net/tcp` or `lsof`), the share's mount (`/proc/self/mounts` or `mount`), and mounting it (`/etc/fstab`, or `mount -o resvport` into `/Volumes` behind an administrator prompt). User tests and execs run in containers on both, except the share tests on a Mac, which run directly as the Mac user: Docker Desktop's file sharing keeps deleted files open, so NFS would keep them as `.nfs.*` files.
+- **Exec:** `docker exec gluetun wget …`. gluetun's control server (`:8000`) and qBittorrent's API (`:8080`) listen only inside gluetun's network namespace and are never published. dockarr reaches both from inside that namespace.
+
+| Step | Checks | Actions |
+|---|---|---|
+| Host | Platform, Docker ≥ 24, Compose ≥ 2, CPU, memory, free space where Docker keeps images, stack host ports not used by other programs (`/proc/net/tcp`, or `lsof` on a Mac), clock skew against Cloudflare's trace endpoint | — |
+| Scratch disk | Folder exists, on its own disk, size, 256 MB write test as PUID:PGID inside `incomplete/`, guard thresholds sane | **Prepare**: create `incomplete/` if it doesn't exist |
+| Media share | Mounted (NFS/SMB), mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), existing folders writable by PUID:PGID, 64 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount**, **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way) |
+| VPN | gluetun running and healthy with its current settings applied, tunnel up, exit IP and country, leak test (exit IP ≠ your IP), forwarded port, kill switch (when tested) | **Connect** (apply gluetun), **Test kill switch** |
+| qBittorrent | Running inside gluetun's network, API reachable from localhost, folders and queue, categories saving to their folders, listen port = forwarded port | **Deploy and configure**, **Sync port** |
+
+**Existing data is never changed.** Shares usually already hold a library, so:
+
+- **Folders are settings.** The shared settings `torrents_dir`, `tv_dir`, `movies_dir` and `usenet_dir` (type `relpath`: a clean path inside the share) default to `torrents`, `tv`, `movies` and `usenet`. The download categories `tv_category` and `movies_category` (default `tv` and `movies`) add `<torrents>/<category>` folders. dockarr looks only at these; other folders on the share are ignored.
+- **Checks only read.** They report which of those folders exist (`usenet` only when SABnzbd is on) and whether the stack user can write to them.
+- **Names are matched case-insensitively,** one path part at a time. An existing `Movies/` is used as it is, never duplicated as `movies/`. qBittorrent's save path follows the existing torrents folder's name. Paths are shell-quoted and may contain spaces.
+- **Create folders** runs as PUID:PGID and makes only the missing folders, with a plain `mkdir`.
+- **dockarr never runs `chown`, `chmod`, `mv` or `rm` on existing files or folders.** If an existing folder isn't writable, the check fails and explains how to fix it (match PUID/PGID to the owner, or change permissions on the NAS). It offers no button for that.
+- **Write tests** create a new folder with a random name (`.dockarr-check-<hex>`) with a plain `mkdir`, so they can't collide with anything. They remove only the two files they wrote, then the empty folder.
+
+`setup_test.go` checks every script that touches the share against a list of forbidden commands.
+
+**Finding exports.** dockarr asks the NAS's portmapper and mountd directly over ONC RPC (`nfs_exports.go`), as `showmount -e` does, so it works on any platform without an NFS client. Each export comes with the clients the NAS allows.
+
+**Mounting the NAS.** The mount action:
+
+1. Installs the NFS client if it's missing (`apt-get` or `dnf`).
+2. Refuses if the folder already has an fstab entry or a mount, or isn't empty.
+3. Test-mounts the share and unmounts it.
+4. Backs up `/etc/fstab` to `/etc/fstab.dockarr-<timestamp>`, then appends the entry with `_netdev,nofail,noatime`.
+5. Adds a systemd drop-in so Docker starts after network filesystems. Otherwise containers could start against an empty folder at boot.
+6. Mounts the share.
+
+On macOS it instead mounts the share at `/Volumes/<share name>` with `mount -t nfs -o resvport,nfc`, and installs a launch daemon (`/Library/LaunchDaemons/io.dockarr.media-share.plist`) that runs the same command at startup, retrying every 5 seconds for up to 5 minutes. Both happen in one `osascript … with administrator privileges` call, so macOS asks for an administrator password once. The mount refuses a non-empty folder. Root is needed because NAS NFS servers usually accept only privileged source ports (Linux's default `secure` export option). Finder's *Connect to Server* can't use those ports, so it fails with error -5014. If the share is already mounted, dockarr just uses its folder. Either way it saves the folder as `data_dir`.
+
+**VPN checks.** gluetun's control server gets an access file (`auth/config.toml`, written by the manifest's `files`). The file allows only the four routes dockarr uses: public IP, forwarded port, and VPN status (read and set). The kill switch test does three things:
+
+1. Stops the tunnel through the control server. It refuses to run while gluetun has unapplied changes. If stopping fails, it still starts the tunnel again before reporting.
+2. Tries to reach `1.1.1.1` from gluetun's namespace right away; the attempt must fail.
+3. Starts the tunnel again and waits for an exit IP.
+
+**Configuring qBittorrent.** dockarr deploys qBittorrent once so it writes its own config (and runs its own migrations). Then it stops qBittorrent, sets keys in `qBittorrent.conf` in place, and starts it again:
+
+- **`[BitTorrent]`:** save path `/data/<torrents folder>`, incomplete path `/scratch/incomplete`, automatic torrent management on (so a category picks the folder), queueing, max active downloads.
+- **`[WebUI]`:** localhost auth bypass (for gluetun's port-forward command and dockarr), the username and a PBKDF2-SHA512 password hash, and host header validation off (so a changed host port still works). CSRF protection stays on.
+
+Once it's running again, dockarr creates the TV and movie categories through the API (or edits them if they exist), each saving to its existing folder on the share in whatever case it has. Other categories are left alone. Sonarr and Radarr add torrents with these categories.
+
+After that, gluetun's `VPN_PORT_FORWARDING_UP_COMMAND` keeps the listen port in sync whenever the forwarded port changes. The up and down commands try three times over about two seconds and always exit 0. gluetun waits for them (stopping the tunnel blocks on the down command), and it restarts port forwarding when they fail. So while qBittorrent isn't running they give up quickly, and dockarr syncs the port when it deploys qBittorrent. dockarr's own calls into gluetun use `wget -t 1`, because gluetun's GNU wget otherwise retries 20 times.
+
+```mermaid
+sequenceDiagram
+  participant UI as Setup page
+  participant S as setup.Service
+  participant H as helper container (host ns)
+  participant G as gluetun (exec)
+  UI->>S: POST /api/setup/steps/nas/mount {server, export}
+  S->>H: install NFS client · test mount · back up + edit /etc/fstab · mount
+  S->>H: (as PUID:PGID) write · read · hardlink · df
+  S-->>UI: task output, then checks
+  UI->>S: POST /api/setup/steps/vpn/deploy
+  S->>S: stack apply gluetun
+  S->>G: wget :8000/v1/publicip/ip, /v1/portforward
+  UI->>S: POST /api/setup/steps/vpn/killswitch
+  S->>G: PUT /v1/vpn/status stopped → wget 1.1.1.1 must fail → running
+```
 
 ## Backend
 

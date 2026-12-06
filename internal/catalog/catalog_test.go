@@ -43,6 +43,8 @@ func TestLoadRejectsBadManifests(t *testing.T) {
 		"unknown dep":   "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nrequires: [ghost]\n",
 		"bad template":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nenv: {A: '{{ nope }}'}\n",
 		"bad volume":    "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nvolumes: [{source: relative, target: /c}]\n",
+		"file escapes":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nvolumes: [{source: appdata, target: /c}]\nfiles: [{path: ../x, content: y}]\n",
+		"file no data":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nfiles: [{path: x, content: y}]\n",
 		"enum default":  "id: x\nname: X\ncategory: media\nimage: i\ntag: t\nsettings: [{key: a, label: A, type: enum, options: [b], default: c}]\n",
 	} {
 		_, err := LoadFS(fsWith(manifest))

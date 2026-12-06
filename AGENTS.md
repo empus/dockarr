@@ -32,6 +32,8 @@ dockarr must be updatable without disrupting the media stack ([architecture](doc
 - dockarr and the stack are separate compose projects (`dockarr`, `dockarr-stack`). Never put stack services in dockarr's project or make them depend on dockarr.
 - Anything that must keep running belongs in a stack container, not in dockarr's process.
 - Never apply stack changes automatically at startup or after an upgrade. Show a diff, and apply only on request.
+- Change the host (packages, `/etc/fstab`, mounts) only from an explicit user action, through `internal/host`, with validated and quoted input, and back up any file before editing it.
+- **Never change, move or delete existing user data** (the media share, scratch disk, any folder the user points at). Checks only read. Create only what's missing, matching existing names case-insensitively. Never `chown`, `chmod`, `mv` or `rm` anything dockarr didn't create. Test writes go in a freshly created, uniquely named folder, and only those files are removed.
 - Keep rendered compose stable: no dockarr version, build info or timestamps in stack labels or env.
 - Services are catalog manifests (`internal/catalog/manifests/<id>.yaml`), not code. Pin every image to an exact tag, never `latest`.
 - Secrets never go into `compose.yaml`, the diff, logs or API responses. They live sealed in the database and in `stack/secrets/<id>.env` (0600).

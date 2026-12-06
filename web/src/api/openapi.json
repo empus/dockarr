@@ -49,6 +49,39 @@
         ],
         "type": "object"
       },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "fix": {
+            "description": "Action of this step that can fix it",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail",
+              "skip"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status"
+        ],
+        "type": "object"
+      },
       "ComposeStatus": {
         "additionalProperties": false,
         "properties": {
@@ -426,6 +459,49 @@
         },
         "type": "object"
       },
+      "Export": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "allowed"
+        ],
+        "type": "object"
+      },
+      "ExportsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/ExportsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "exports": {
+            "items": {
+              "$ref": "#/components/schemas/Export"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "exports"
+        ],
+        "type": "object"
+      },
       "Info": {
         "additionalProperties": false,
         "properties": {
@@ -470,6 +546,33 @@
           "state",
           "started"
         ],
+        "type": "object"
+      },
+      "Input": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Input.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "export": {
+            "description": "NFS export path on the NAS (mount)",
+            "type": "string"
+          },
+          "options": {
+            "description": "NFS mount options (mount); empty uses the defaults",
+            "type": "string"
+          },
+          "server": {
+            "description": "NAS host name or IP (mount)",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Issue": {
@@ -681,6 +784,32 @@
         ],
         "type": "object"
       },
+      "Running": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "\"check\" or one of the step's actions",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "taskId": {
+            "description": "Follow its output at /api/stream/tasks/{taskId}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "action",
+          "since"
+        ],
+        "type": "object"
+      },
       "ServiceView": {
         "additionalProperties": false,
         "properties": {
@@ -781,7 +910,8 @@
               "bool",
               "int",
               "enum",
-              "path"
+              "path",
+              "relpath"
             ],
             "type": "string"
           },
@@ -795,6 +925,47 @@
           "key",
           "label",
           "type"
+        ],
+        "type": "object"
+      },
+      "SetupOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/SetupOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "os": {
+            "description": "Where the stack runs: linux, or darwin when dockarr runs natively on a Mac",
+            "enum": [
+              "linux",
+              "darwin"
+            ],
+            "type": "string"
+          },
+          "running": {
+            "$ref": "#/components/schemas/Running",
+            "description": "The setup task in progress, if any"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "complete",
+          "os"
         ],
         "type": "object"
       },
@@ -943,6 +1114,37 @@
         ],
         "type": "object"
       },
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "done",
+          "checks"
+        ],
+        "type": "object"
+      },
       "TaskOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -961,6 +1163,27 @@
         },
         "required": [
           "taskId"
+        ],
+        "type": "object"
+      },
+      "Update-setup-stepRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Update-setup-stepRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
         ],
         "type": "object"
       },
@@ -1908,6 +2131,252 @@
         "summary": "Remove a passkey",
         "tags": [
           "passkeys"
+        ]
+      }
+    },
+    "/api/setup": {
+      "get": {
+        "operationId": "get-setup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Setup wizard steps, progress and latest check results",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/nas/exports": {
+      "get": {
+        "operationId": "list-nfs-exports",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "server",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List a NAS's NFS exports and the clients each one allows",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/steps/{id}": {
+      "put": {
+        "operationId": "update-setup-step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update-setup-stepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Mark a step done (its latest checks must have no failures) or not done",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/setup/steps/{id}/{action}": {
+      "post": {
+        "description": "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, downloads/deploy, downloads/syncport.",
+        "operationId": "run-setup-action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Run a step's checks (action \"check\") or one of its actions, then its checks",
+        "tags": [
+          "setup"
         ]
       }
     },

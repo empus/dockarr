@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"text/template"
 
 	"go.yaml.in/yaml/v3"
@@ -21,12 +22,13 @@ var files embed.FS
 
 // Setting types.
 const (
-	TypeString = "string"
-	TypeSecret = "secret" // sealed at rest, never sent to the browser, written to a 0600 env file
-	TypeBool   = "bool"
-	TypeInt    = "int"
-	TypeEnum   = "enum"
-	TypePath   = "path" // absolute host path
+	TypeString  = "string"
+	TypeSecret  = "secret" // sealed at rest, never sent to the browser, written to a 0600 env file
+	TypeBool    = "bool"
+	TypeInt     = "int"
+	TypeEnum    = "enum"
+	TypePath    = "path"    // absolute host path
+	TypeRelPath = "relpath" // folder inside the data share, e.g. "tv"
 )
 
 // Volume sources other than an absolute host path.
@@ -41,7 +43,7 @@ type Setting struct {
 	Key      string   `yaml:"key" json:"key"`
 	Label    string   `yaml:"label" json:"label"`
 	Help     string   `yaml:"help" json:"help,omitempty"`
-	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,path"`
+	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,path,relpath"`
 	Default  string   `yaml:"default" json:"default,omitempty"`
 	Options  []string `yaml:"options" json:"options,omitempty"`
 	Required bool     `yaml:"required" json:"required,omitempty"`
@@ -62,6 +64,13 @@ type Volume struct {
 	Source   string `yaml:"source"`
 	Target   string `yaml:"target"`
 	ReadOnly bool   `yaml:"read_only"`
+}
+
+// ConfigFile is a file dockarr writes into a service's app data folder on
+// every apply of that service, e.g. an access policy the image reads at start.
+type ConfigFile struct {
+	Path    string `yaml:"path"` // relative to the app data folder
+	Content string `yaml:"content"`
 }
 
 // Manifest describes one deployable service.
@@ -91,6 +100,7 @@ type Manifest struct {
 	Sysctls     map[string]string `yaml:"sysctls" json:"-"`
 	Volumes     []Volume          `yaml:"volumes" json:"-"`
 	Env         map[string]string `yaml:"env" json:"-"` // values are text/template; see stack.Render
+	Files       []ConfigFile      `yaml:"files" json:"-"`
 
 	templates map[string]*template.Template
 }
@@ -213,6 +223,12 @@ func (c *Catalog) prepare(m *Manifest) error {
 			return fmt.Errorf("invalid volume %+v", v)
 		}
 	}
+	for _, f := range m.Files {
+		hasAppData := slices.ContainsFunc(m.Volumes, func(v Volume) bool { return v.Source == SourceAppData })
+		if p := path.Clean(f.Path); !hasAppData || path.IsAbs(p) || p != f.Path || p == "." || strings.HasPrefix(p, "..") {
+			return fmt.Errorf("invalid file %q (needs a clean relative path and an appdata volume)", f.Path)
+		}
+	}
 	if err := checkSettings(m.ID, m.Settings); err != nil {
 		return err
 	}
@@ -230,7 +246,7 @@ func (c *Catalog) prepare(m *Manifest) error {
 func checkSettings(owner string, settings []Setting) error {
 	seen := map[string]bool{}
 	for _, s := range settings {
-		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypePath}
+		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypePath, TypeRelPath}
 		switch {
 		case !idPattern.MatchString(s.Key) || seen[s.Key]:
 			return fmt.Errorf("%s: invalid or duplicate setting %q", owner, s.Key)
@@ -258,3 +274,17 @@ func findSetting(settings []Setting, key string) (Setting, bool) {
 
 // GlobalSetting returns one of the global settings.
 func (c *Catalog) GlobalSetting(key string) (Setting, bool) { return findSetting(c.Global, key) }
+
+// SetGlobalDefault changes a global setting's default, for platforms where
+// the built-in one doesn't fit (e.g. no /data on a Mac).
+func (c *Catalog) SetGlobalDefault(key, value string) error {
+	i := slices.IndexFunc(c.Global, func(s Setting) bool { return s.Key == key })
+	if i < 0 {
+		return fmt.Errorf("no global setting %q", key)
+	}
+	if err := Validate(c.Global[i], value); err != nil {
+		return fmt.Errorf("default for %s: %w", key, err)
+	}
+	c.Global[i].Default = value
+	return nil
+}

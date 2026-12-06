@@ -37,6 +37,10 @@ func Validate(s Setting, v string) error {
 		if !path.IsAbs(v) || path.Clean(v) != v {
 			return errors.New("must be a clean absolute path, like /data")
 		}
+	case TypeRelPath:
+		if path.IsAbs(v) || path.Clean(v) != v || v == "." || v == ".." || strings.HasPrefix(v, "../") || strings.ContainsAny(v, "\\\t") {
+			return errors.New("must be a folder inside the share, like tv or media/tv")
+		}
 	}
 	// Values end up in compose files and single-quoted env files.
 	if strings.ContainsAny(v, "\n\r'") {

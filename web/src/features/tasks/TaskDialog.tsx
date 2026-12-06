@@ -4,6 +4,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { useEventSource } from '../../lib/useEventSource'
+import { formatElapsed, useElapsed } from '../../lib/useElapsed'
 import dialog from '../../components/ui/Dialog.module.css'
 import styles from './TaskDialog.module.css'
 
@@ -11,11 +12,14 @@ import styles from './TaskDialog.module.css'
 export function TaskDialog({
   taskId,
   title,
+  since,
   onClose,
   onDone,
 }: {
   taskId: string | null
   title: string
+  /** When the task started (Date.now() timestamp), if it began before the dialog opened. */
+  since?: number
   onClose: () => void
   onDone?: (info: TaskInfo) => void
 }) {
@@ -27,6 +31,12 @@ export function TaskDialog({
     setLines([])
     setInfo(null)
   }, [taskId])
+
+  // Elapsed time, so a long step (like a write test) visibly keeps working.
+  const running = !!taskId && !info
+  const [opened, setOpened] = useState<number | null>(null)
+  useEffect(() => setOpened(running ? (since ?? Date.now()) : null), [running, since])
+  const seconds = useElapsed(opened)
 
   useEventSource(taskId && !info ? `/api/stream/tasks/${taskId}` : null, {
     line: (l) => setLines((prev) => [...prev, String(l)]),
@@ -48,9 +58,11 @@ export function TaskDialog({
         <div className={styles.head}>
           <h2 className={dialog.title}>{title}</h2>
           <Badge tone={state === 'succeeded' ? 'ok' : state === 'failed' ? 'err' : 'info'}>{state}</Badge>
+          {running && <span className={styles.elapsed}>{formatElapsed(seconds)}</span>}
         </div>
         <pre ref={pre} className={styles.output} aria-live="polite">
           {lines.join('\n') || 'Starting…'}
+          {running && <span className={styles.working} aria-hidden="true" />}
         </pre>
         {info?.error && (
           <p role="alert" className={styles.error}>

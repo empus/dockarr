@@ -20,10 +20,11 @@ func TestRealCatalogRenders(t *testing.T) {
 	m.cat = cat
 	ctx := context.Background()
 	p := plan(t, m)
-	if len(p.Issues) != 1 || p.Issues[0].Service != "gluetun" {
-		t.Fatalf("default issues = %+v (want only the missing WireGuard key)", p.Issues)
+	if len(p.Issues) != 2 || p.Issues[0].Service != "gluetun" || p.Issues[1].Service != "qbittorrent" {
+		t.Fatalf("default issues = %+v (want the missing WireGuard key and qBittorrent password)", p.Issues)
 	}
 	m.UpdateService(ctx, "gluetun", nil, map[string]string{"wireguard_private_key": "wgkey="})
+	m.UpdateService(ctx, "qbittorrent", nil, map[string]string{"web_password": "pw"})
 	cfg, _ := m.Config(ctx)
 	r := Render(cat, cfg, m.paths)
 	if len(r.Issues) != 0 {

@@ -6,6 +6,7 @@ import { AppsPage } from '../features/apps/AppsPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { SetupPage } from '../features/setup/SetupPage'
 import { StackPage } from '../features/stack/StackPage'
 
 /** Auth gate: first-run setup, sign-in, or the app. */
@@ -28,6 +29,13 @@ const routes = [
     path: '/apps/$name',
     component: AppDetailPage,
     validateSearch: (s: Record<string, unknown>): { tab?: 'info' } => (s.tab === 'info' ? { tab: 'info' } : {}),
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setup',
+    component: SetupPage,
+    validateSearch: (s: Record<string, unknown>): { step?: string } =>
+      typeof s.step === 'string' ? { step: s.step } : {},
   }),
   createRoute({ getParentRoute: () => root, path: '/stack', component: StackPage }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),

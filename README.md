@@ -4,15 +4,17 @@
 
 A self-hosted web console that sets up, wires together, monitors, and manages an *arr media stack on Docker: Sonarr, Radarr, Prowlarr, qBittorrent behind a ProtonVPN gluetun tunnel, Seerr behind a Cloudflare Tunnel, and their supporting apps. Plex runs on a separate machine.
 
-> **Status: early development (Phase 2 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host (live status, stats and logs) that can also deploy and manage the media stack: choose apps, configure them, review the compose diff and apply. The setup wizard and app-to-app wiring land in later phases. See the [roadmap](docs/PLAN.md).
+> **Status: early development (Phase 3 of 8).** Today dockarr is a secure, keyboard-friendly dashboard for the containers on a Docker host (live status, stats and logs). It can also deploy and manage the media stack: choose apps, configure them, review the compose diff and apply. A setup wizard checks the host, mounts the NAS, and brings up the VPN and qBittorrent. App-to-app wiring lands in the next phase. See the [roadmap](docs/PLAN.md).
 
 ## Features (so far)
 
 - **Overview dashboard:** running count, CPU, memory, network throughput, and a live tile for every container.
 - **Apps:** a filterable list, plus a detail page with live logs (filter, level chips, follow, wrap, download), container info, and start, stop, restart and update.
+- **Setup wizard:** host checks; scratch disk checks; NAS mount with `/etc/fstab` setup, configurable folder names (existing folders are used as they are), and write, read, hardlink and ownership tests; ProtonVPN via gluetun with exit IP, leak, port-forward and kill-switch tests; qBittorrent deployed inside the VPN and configured (folders, queue, login, forwarded port).
 - **Stack:** a catalog of 15 pinned services (gluetun, qBittorrent, SABnzbd, Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr, Recyclarr, Unpackerr, Seerr, cloudflared, Tautulli, Cleanuparr, qbit_manage). Turn them on or off, edit their settings, review a diff of the generated `compose.yaml`, and apply everything or one app at a time, with live output. Secrets are encrypted at rest and kept out of the compose file.
 - **Keyboard first, mouse friendly:** `⌘K`/`Ctrl K` command palette, `g`-key navigation, `j`/`k` lists, and `?` for every shortcut. Every action also works by click, and tooltips show its key.
 - **Comfortable or compact density,** and a collapsible sidebar.
+- **Linux and macOS:** a Linux VM for the real stack, or a Mac with Docker Desktop for trying it out.
 - **Responsive:** a bottom tab bar and touch-sized controls on phones.
 - **Secure by default:** a first-run admin account, argon2id password hashing, **passkeys** (one per device, each viewable and removable), HttpOnly SameSite sessions, and login throttling.
 - **Updates without downtime for your media:** dockarr is a separate compose project from the stack it manages, so updating dockarr never restarts the *arr apps.
@@ -20,7 +22,7 @@ A self-hosted web console that sets up, wires together, monitors, and manages an
 
 ## Quick start
 
-On a Linux host with Docker:
+On a Linux host with Docker (on a Mac, run it natively instead; see [installation](docs/installation.md#on-a-mac)):
 
 ```sh
 git clone https://github.com/empus/dockarr.git && cd dockarr
