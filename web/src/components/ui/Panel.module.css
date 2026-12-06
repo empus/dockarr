@@ -1,0 +1,39 @@
+.panel {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: calc(var(--pad) + 8px) var(--pad) var(--pad);
+  border: 1px solid var(--line-panel);
+  border-radius: var(--radius);
+}
+
+.panel:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.accent {
+  border-color: var(--accent-line);
+}
+
+.title {
+  position: absolute;
+  top: -9px;
+  left: 12px;
+  margin: 0;
+  padding: 0 6px;
+  background: var(--bg);
+  color: var(--text-2);
+  font: 600 11px / 18px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.accent .title {
+  color: var(--accent-text);
+}
+
+.title b {
+  margin-right: 6px;
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+}

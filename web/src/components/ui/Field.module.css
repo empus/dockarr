@@ -1,0 +1,33 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.input {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--inset);
+  font-family: var(--font-mono);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
+}
+
+.input:hover {
+  border-color: var(--line-hover);
+}
+
+.input:focus {
+  border-color: var(--focus);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 15%, transparent);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--err);
+}

@@ -1,0 +1,17 @@
+.kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--light);
+  font: 500 11px / 1.5 var(--font-mono);
+  white-space: nowrap;
+}
+
+.onAccent {
+  background: rgb(0 0 0 / 0.15);
+  border-color: rgb(0 0 0 / 0.2);
+  color: var(--bg);
+}

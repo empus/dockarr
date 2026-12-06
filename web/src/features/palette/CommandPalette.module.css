@@ -1,0 +1,69 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  max-height: 76vh;
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prompt {
+  color: var(--accent-text);
+  font: 700 16px var(--font-mono);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--on-accent);
+  font: 400 16px var(--font-mono);
+}
+
+.list {
+  overflow-y: auto;
+  padding-bottom: 6px;
+}
+
+.empty {
+  padding: 24px 16px;
+  color: var(--muted);
+}
+
+.group [cmdk-group-heading] {
+  padding: 10px 14px 4px;
+  color: var(--muted);
+  font: 600 11px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0 6px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.item[data-selected='true'] {
+  background: var(--chip);
+  box-shadow: inset 2px 0 0 var(--focus);
+}
+
+.hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}

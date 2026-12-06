@@ -1,0 +1,30 @@
+.card {
+  min-width: 0;
+  padding: 14px var(--pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  transition:
+    border-color var(--ease),
+    background var(--ease);
+}
+
+.card:hover {
+  border-color: var(--line-hover);
+  background: var(--panel-hover);
+}
+
+.value {
+  margin-top: 6px;
+  font: 400 28px / 1.2 var(--font-mono);
+}
+
+[data-density='compact'] .value {
+  font-size: 22px;
+}
+
+.unit {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 15px;
+}

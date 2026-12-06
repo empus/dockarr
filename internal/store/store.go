@@ -1,0 +1,69 @@
+// Package store defines dockarr's persistence interface. Each database engine
+// lives in its own subpackage (store/sqlite, later store/postgres) with its own
+// master schema, migrations and sqlc-generated queries.
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var (
+	// ErrNotFound is returned when a row does not exist.
+	ErrNotFound = errors.New("not found")
+	// ErrSetupDone is returned when creating the first admin after one exists.
+	ErrSetupDone = errors.New("setup already completed")
+)
+
+// User is a dockarr account.
+type User struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	Role         string
+}
+
+// Passkey is a registered WebAuthn credential. Credential is an opaque record
+// produced and read by the auth package; stores keep it as bytes.
+type Passkey struct {
+	ID         []byte
+	UserID     int64
+	Name       string
+	Credential []byte
+	CreatedAt  time.Time
+	LastUsedAt time.Time // zero if never used
+}
+
+// Store is implemented by every supported database engine.
+type Store interface {
+	// CountUsers returns how many accounts exist (0 means first-run setup).
+	CountUsers(ctx context.Context) (int, error)
+	// CreateFirstAdmin atomically creates the initial admin, or returns
+	// ErrSetupDone if any user already exists.
+	CreateFirstAdmin(ctx context.Context, username, passwordHash string) (int64, error)
+	// UserByUsername looks up an account case-insensitively.
+	UserByUsername(ctx context.Context, username string) (User, error)
+	// UserByID looks up an account by ID.
+	UserByID(ctx context.Context, id int64) (User, error)
+
+	// CreateSession stores a hashed session token.
+	CreateSession(ctx context.Context, tokenHash string, userID int64, expires time.Time) error
+	// SessionUser returns the owner of an unexpired session.
+	SessionUser(ctx context.Context, tokenHash string) (User, error)
+	// DeleteSession removes a session (logout).
+	DeleteSession(ctx context.Context, tokenHash string) error
+	// PurgeExpiredSessions deletes sessions past their expiry.
+	PurgeExpiredSessions(ctx context.Context) error
+
+	// CreatePasskey stores a new credential for p.UserID.
+	CreatePasskey(ctx context.Context, p Passkey) error
+	// PasskeysByUser lists a user's credentials, oldest first.
+	PasskeysByUser(ctx context.Context, userID int64) ([]Passkey, error)
+	// TouchPasskey saves the updated credential record after a sign-in.
+	TouchPasskey(ctx context.Context, id, credential []byte, used time.Time) error
+	// DeletePasskey removes one of a user's credentials, or returns ErrNotFound.
+	DeletePasskey(ctx context.Context, userID int64, id []byte) error
+
+	Close() error
+}

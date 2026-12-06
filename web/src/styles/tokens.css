@@ -1,0 +1,62 @@
+/* Design tokens. Components use these variables only — never raw colours. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0d10;
+  --bg-sunken: #07080a;
+  --panel: #12161b;
+  --panel-hover: #151a20;
+  --raised: #171c22;
+  --chip: #1c222a;
+  --inset: #0e1115; /* inputs, log and code wells */
+
+  --line: #242b34;
+  --line-soft: #1f252d;
+  --line-strong: #343b48;
+  --line-hover: #4a5462;
+  --line-panel: #2a313b;
+
+  --text: #e7eaee;
+  --text-2: #aab2c0;
+  --muted: #8d97a5;
+  --idle: #56606d;
+  --light: #c9cfd8; /* tooltip surface, key caps */
+  --on-accent: #fff;
+
+  --brand: #ea580c;
+  --accent: #f26a1b;
+  --accent-hover: #ff7d33;
+  --accent-text: #f2843f;
+  --accent-line: #5a3418;
+  --focus: #5fd7ff;
+  --ok: #46c28e;
+  --warn: #f2c14e;
+  --err: #ff8a8a;
+  --warn-line: #4a3d1a;
+  --net: #c3a6ff;
+
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-label: 'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 24px 80px rgb(0 0 0 / 0.55);
+  --backdrop: rgb(5 6 8 / 0.6);
+  --ease: 150ms ease;
+
+  /* Density-dependent */
+  --fs: 14px;
+  --space: 24px;
+  --gap: 12px;
+  --pad: 16px;
+  --control-h: 36px;
+}
+
+[data-density='compact'] {
+  --fs: 13px;
+  --space: 16px;
+  --gap: 8px;
+  --pad: 12px;
+  --control-h: 30px;
+}

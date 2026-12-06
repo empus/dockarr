@@ -1,0 +1,166 @@
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
+import { Kbd } from '../../components/ui/Kbd'
+import { formatClock } from '../../lib/format'
+import { useHotkeys } from '../../lib/hotkeys'
+import { useEventSource } from '../../lib/useEventSource'
+import { type Level, levelOf, levels } from './logLevel'
+import styles from './LogViewer.module.css'
+
+type Line = { t: string; l: string; level: Level }
+
+const MAX_LINES = 5000
+
+/** Live, filterable log tail for one container over SSE. */
+export function LogViewer({ name }: { name: string }) {
+  const [lines, setLines] = useState<Line[]>([])
+  const [ended, setEnded] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [level, setLevel] = useState<Level | 'all'>('all')
+  const [follow, setFollow] = useState(true)
+  const [wrap, setWrap] = useState(false)
+  const pending = useRef<Line[]>([])
+  const boxRef = useRef<HTMLDivElement>(null)
+  const filterRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setLines([])
+    setEnded(false)
+    pending.current = []
+  }, [name])
+
+  // Batch incoming lines so a burst of history renders once.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!pending.current.length) return
+      const batch = pending.current
+      pending.current = []
+      setLines((prev) => [...prev, ...batch].slice(-MAX_LINES))
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [])
+
+  useEventSource(`/api/stream/logs/${encodeURIComponent(name)}?tail=500`, {
+    log: (d) => {
+      const { t, l } = d as { t: string; l: string }
+      pending.current.push({ t, l, level: levelOf(l) })
+    },
+    end: () => setEnded(true),
+  })
+
+  useEffect(() => {
+    if (follow && boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight
+  }, [lines, follow])
+
+  useHotkeys([
+    { keys: '/', label: 'Filter logs', group: 'Logs', run: () => filterRef.current?.focus() },
+    { keys: 'f', label: 'Toggle follow', group: 'Logs', run: () => setFollow((f) => !f) },
+    { keys: 'w', label: 'Toggle line wrap', group: 'Logs', run: () => setWrap((w) => !w) },
+  ])
+
+  const q = filter.trim().toLowerCase()
+  const shown = useMemo(
+    () => lines.filter((x) => (level === 'all' || x.level === level) && (!q || x.l.toLowerCase().includes(q))),
+    [lines, level, q],
+  )
+  const counts = useMemo(() => {
+    const c: Record<Level, number> = { info: 0, warn: 0, error: 0, debug: 0 }
+    lines.forEach((x) => c[x.level]++)
+    return c
+  }, [lines])
+
+  const download = () => {
+    const blob = new Blob([lines.map((x) => `${x.t} ${x.l}`).join('\n')], { type: 'text/plain' })
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${name}.log` })
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  return (
+    <section aria-label="Logs" className={styles.viewer}>
+      <div className={styles.toolbar}>
+        <label className={styles.filter}>
+          <Icon name="search" size={14} />
+          <span className="sr-only">Filter logs</span>
+          <input
+            ref={filterRef}
+            value={filter}
+            placeholder="Filter…"
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && (setFilter(''), e.currentTarget.blur())}
+          />
+          {q && <span className="muted">{shown.length} matches</span>}
+        </label>
+        <div role="radiogroup" aria-label="Level" className={styles.chips}>
+          {(['all', ...levels] as const).map((lv) => (
+            <button
+              key={lv}
+              type="button"
+              role="radio"
+              aria-checked={level === lv}
+              className={`${styles.chip} ${styles[lv]}`}
+              onClick={() => setLevel(lv)}
+            >
+              {lv}
+              {lv !== 'all' && counts[lv] > 0 && ` ${counts[lv]}`}
+            </button>
+          ))}
+        </div>
+        <Button size="sm" aria-pressed={follow} onClick={() => setFollow(!follow)} tip="Follow new lines" shortcut="f">
+          {follow ? '● Following' : 'Paused'}
+        </Button>
+        <Button size="sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} tip="Wrap long lines" shortcut="w">
+          Wrap
+        </Button>
+        <Button size="sm" onClick={download} tip="Download logs" aria-label="Download logs">
+          <Icon name="download" size={14} />
+        </Button>
+      </div>
+
+      <div
+        ref={boxRef}
+        className={wrap ? `${styles.box} ${styles.wrap}` : styles.box}
+        tabIndex={0}
+        role="log"
+        aria-live="off"
+        onWheel={(e) => e.deltaY < 0 && setFollow(false)}
+      >
+        {shown.map((x, i) => (
+          <div key={i} className={styles.line}>
+            <span className="muted">{formatClock(x.t)}</span>
+            <span className={styles[x.level]}>{x.level.slice(0, 3).toUpperCase()}</span>
+            <span>{highlight(x.l, q)}</span>
+          </div>
+        ))}
+        {ended && <div className={`${styles.line} muted`}>— container stopped —</div>}
+        {!lines.length && !ended && <div className={`${styles.line} muted`}>Waiting for output…</div>}
+      </div>
+
+      <div className={styles.hints}>
+        <span>
+          <Kbd keys="/" /> filter
+        </span>
+        <span>
+          <Kbd keys="f" /> follow
+        </span>
+        <span>
+          <Kbd keys="w" /> wrap
+        </span>
+      </div>
+    </section>
+  )
+}
+
+function highlight(text: string, q: string) {
+  if (!q) return text
+  const parts: ReactNode[] = []
+  const lower = text.toLowerCase()
+  let from = 0
+  for (let i = lower.indexOf(q); i >= 0; i = lower.indexOf(q, from)) {
+    parts.push(text.slice(from, i), <mark key={i}>{text.slice(i, i + q.length)}</mark>)
+    from = i + q.length
+  }
+  parts.push(text.slice(from))
+  return parts
+}

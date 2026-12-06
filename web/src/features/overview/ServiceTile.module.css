@@ -1,0 +1,61 @@
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color var(--ease),
+    background var(--ease);
+}
+
+.tile:hover,
+.tile:focus-visible {
+  border-color: var(--focus);
+  background: var(--panel-hover);
+  outline: none;
+}
+
+.off {
+  opacity: 0.7;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  color: var(--muted);
+  font: 12px var(--font-mono);
+}
+
+.open {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: var(--focus);
+  font: 11px var(--font-mono);
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+
+.tile:hover .open,
+.tile:focus-visible .open {
+  opacity: 1;
+}

@@ -1,0 +1,90 @@
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+}
+
+.filter:focus-within {
+  border-color: var(--focus);
+}
+
+.filter input {
+  width: 180px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-mono);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 13px var(--font-mono);
+}
+
+.table th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 600 11px var(--font-label);
+  letter-spacing: 0.14em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.table td {
+  padding: 0 10px;
+  height: 44px;
+  border-bottom: 1px solid var(--chip);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  position: relative;
+  transition: background var(--ease);
+}
+
+.table tbody tr:hover,
+.table tbody tr:focus-within {
+  background: var(--panel);
+}
+
+/* The name link stretches over the whole row so any cell is clickable. */
+.rowLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.rowLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.rowLink:focus-visible {
+  outline: none;
+}
+
+.rowLink:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.image {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

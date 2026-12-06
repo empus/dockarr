@@ -1,0 +1,19 @@
+# Build output
+/bin/
+web/dist/*
+!web/dist/.gitkeep
+
+# Local data and logs
+/.dev/
+*.db
+*.log
+
+# Dependencies
+web/node_modules/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+.env
+*.tsbuildinfo

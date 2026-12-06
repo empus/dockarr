@@ -1,0 +1,25 @@
+# Runs dockarr itself, as its own compose project ("dockarr"). The media stack
+# it manages is a separate project, so updating or restarting dockarr never
+# recreates or stops the *arr containers. See docs/architecture.md.
+#
+#   docker compose -f deploy/compose.yaml up -d --build
+#
+name: dockarr
+
+services:
+  dockarr:
+    build:
+      context: ..
+    image: dockarr:local
+    container_name: dockarr
+    restart: unless-stopped
+    ports:
+      - "8484:8484"
+    environment:
+      # Set these in deploy/.env (see docs/installation.md). Passkeys need DOCKARR_URL.
+      DOCKARR_URL: ${DOCKARR_URL:-}
+      DOCKARR_TLS_CERT: ${DOCKARR_TLS_CERT:-}
+      DOCKARR_TLS_KEY: ${DOCKARR_TLS_KEY:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKARR_HOME:-/opt/dockarr}:/config

@@ -1,0 +1,12 @@
+# Generates type-safe Go from SQL. Run `make sqlc` after changing a schema or query.
+# Each engine gets its own schema, queries and generated package; the master
+# schema.sql is the source of truth for types.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/store/sqlite/schema.sql
+    queries: internal/store/sqlite/queries
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/store/sqlite/sqlitedb

@@ -1,0 +1,78 @@
+// Package api exposes dockarr's HTTP API (REST via huma, plus SSE streams)
+// and serves the embedded web UI.
+package api
+
+import (
+	"io/fs"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+
+	"github.com/empus/dockarr/internal/auth"
+	"github.com/empus/dockarr/internal/config"
+	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/store"
+)
+
+// Deps are the services the API needs. Any may be nil when only the OpenAPI
+// spec is being generated.
+type Deps struct {
+	Config config.Config
+	Store  store.Store
+	Docker *docker.Client
+	Stats  *docker.Collector
+	// Passkeys is nil when DOCKARR_URL is unset; passkey routes then return 503.
+	Passkeys *auth.Passkeys
+	Web      fs.FS // built SPA (index.html + assets)
+	Version  string
+}
+
+// Server holds the router and dependencies.
+type Server struct {
+	Deps
+	api     huma.API
+	mux     *http.ServeMux
+	limiter *auth.Limiter
+}
+
+const securityScheme = "session"
+
+var secured = []map[string][]string{{securityScheme: {}}}
+
+func init() {
+	// Handlers always return initialised slices, so arrays are never null.
+	huma.DefaultArrayNullable = false
+}
+
+// New builds the router and registers every route.
+func New(d Deps) *Server {
+	s := &Server{Deps: d, mux: http.NewServeMux(), limiter: auth.NewLimiter(5, 15*time.Minute)}
+
+	cfg := huma.DefaultConfig("dockarr API", d.Version)
+	cfg.OpenAPIPath = "/api/openapi"
+	cfg.DocsPath = "/api/docs"
+	cfg.SchemasPath = "/api/schemas"
+	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		securityScheme: {Type: "apiKey", In: "cookie", Name: sessionCookie},
+	}
+	s.api = humago.New(s.mux, cfg)
+	s.api.UseMiddleware(s.sessionMiddleware)
+
+	s.registerAuth()
+	s.registerPasskeys()
+	s.registerContainers()
+	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
+	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))
+	if d.Web != nil {
+		s.mux.Handle("/", spaHandler(d.Web))
+	}
+	return s
+}
+
+// Handler returns the root HTTP handler.
+func (s *Server) Handler() http.Handler { return s.mux }
+
+// OpenAPI returns the generated OpenAPI document.
+func (s *Server) OpenAPI() *huma.OpenAPI { return s.api.OpenAPI() }
