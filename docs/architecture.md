@@ -256,7 +256,7 @@ Once it's running again, dockarr creates the TV and movie categories through the
 
 The Web UI login is the shared **app login** (`app_username`, `app_password`), the same one dockarr sets in the other apps.
 
-After that, gluetun's `VPN_PORT_FORWARDING_UP_COMMAND` keeps the listen port in sync whenever the forwarded port changes. The up and down commands try three times over about two seconds and always exit 0. gluetun waits for them (stopping the tunnel blocks on the down command), and it restarts port forwarding when they fail. So while qBittorrent isn't running they give up quickly, and dockarr syncs the port when it deploys qBittorrent. dockarr's own calls into gluetun use `wget -t 1`, because gluetun's GNU wget otherwise retries 20 times.
+After that, gluetun's `VPN_PORT_FORWARDING_UP_COMMAND` keeps the listen port in sync whenever the forwarded port changes. The up and down commands try three times over about two seconds and always exit 0. They run wget quietly, because gluetun logs anything a command prints at error level, even a success line. gluetun waits for them (stopping the tunnel blocks on the down command), and it restarts port forwarding when they fail. So while qBittorrent isn't running they give up quickly, and dockarr syncs the port when it deploys qBittorrent. dockarr's own calls into gluetun use `wget -t 1`, because gluetun's GNU wget otherwise retries 20 times.
 
 ```mermaid
 sequenceDiagram
