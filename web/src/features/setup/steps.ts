@@ -89,8 +89,13 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Connect', 'starts the tunnel and waits for a forwarded port, so peers can reach you.'],
       ['The checks', "confirm your traffic leaves with the VPN's IP, not your own."],
       ['Test kill switch', 'drops the tunnel for a moment to prove nothing gets out without it.'],
+      [
+        'One pinned server:',
+        'dockarr pins the server the VPN connects to, so your exit IP stays the same across restarts. Private trackers can refuse a torrent whose IP changes mid-download. It moves to another server only if this one keeps failing for 5 minutes, or no longer fits your countries.',
+      ],
+      ['Switch server', 'moves to another server now, in the same city or country where it can.'],
     ],
-    service: { id: 'gluetun', keys: ['wireguard_private_key', 'server_countries'] },
+    service: { id: 'gluetun', keys: ['wireguard_private_key', 'server_countries', 'server_hostname'] },
     panel: 'vpn',
     actions: [
       { action: 'deploy', label: 'Connect', keys: 'd' },
@@ -100,6 +105,13 @@ export const stepConfig: Record<string, StepConfig> = {
         keys: 'k',
         confirm:
           'This stops the tunnel for a few seconds to prove nothing leaks, then reconnects. Torrents pause meanwhile.',
+      },
+      {
+        action: 'switch',
+        label: 'Switch server',
+        keys: 's',
+        confirm:
+          "This moves the VPN to another server and pins it. Your exit IP changes, and private trackers may refuse torrents started on the old IP until they're restarted.",
       },
     ],
   },

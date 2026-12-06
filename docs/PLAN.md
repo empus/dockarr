@@ -151,7 +151,7 @@ Each step is a form plus live checks, and Continue unlocks when all checks pass.
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Built: shared app login, wizard steps 6 (apps) and 7 (private indexers, added from dockarr), English subtitles in Bazarr, wiring after every apply, open-app links. Recyclarr moved to Day-2 *Quality profiles*, SABnzbd to open items. Needs a run on the VM |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | |
-| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | |
+| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview. Notifications for what it can't fix are still to do |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
 
 Each phase ends with something running on the VM.
@@ -185,5 +185,5 @@ dockarr/
 - Confirm Seerr's current release status and image before Phase 5.
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - License choice before any open-source release (MIT vs AGPL-3.0).
-- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard); dockarr re-syncing the qBittorrent port on drift is a Phase 6 job (gluetun's up-command handles it today); SABnzbd setup is still to do.
+- Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard); SABnzbd setup is still to do.
 - Phase 4 left for later: SABnzbd wiring (server settings, then a usenet download client in Sonarr and Radarr); Recyclarr's config (with *Quality profiles*); qbit_manage's and Cleanuparr's config and keys (Phase 6, with seeding rules); Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.

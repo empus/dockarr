@@ -265,8 +265,14 @@ func (w *Wirer) TestIndexer(ctx context.Context, id int) error {
 	if err := a.get(ctx, fmt.Sprintf("/indexer/%d", id), &p); err != nil {
 		return err
 	}
+	return testIndexer(ctx, a, p)
+}
+
+// testIndexer has Prowlarr test an indexer; a failure is Rejected with the
+// site's own words where Prowlarr logged them.
+func testIndexer(ctx context.Context, a api, p provider) error {
 	start := time.Now()
-	err = a.do(ctx, http.MethodPost, "/indexer/test", jsonBody(p), "application/json", nil)
+	err := a.do(ctx, http.MethodPost, "/indexer/test", jsonBody(p), "application/json", nil)
 	var se *statusError
 	if errors.As(err, &se) && se.code == http.StatusBadRequest {
 		return &Rejected{siteError(se.body) + siteAnswer(ctx, a, start)}

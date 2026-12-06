@@ -51,6 +51,7 @@ type Wirer struct {
 	HostAddr  string
 	schema    schemaCache
 	onNetwork atomic.Bool // joined the stack network once; it stays joined
+	healed    healState   // what the self-heal job last tested (heal.go)
 	// Ready is how long to wait for an app's API after it starts; Wait is
 	// the pause between tries. Shortened in tests.
 	Ready, Wait time.Duration

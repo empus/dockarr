@@ -13,6 +13,7 @@ import (
 	"github.com/empus/dockarr/internal/auth"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/heal"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
@@ -33,6 +34,7 @@ type Deps struct {
 	Setup    *setup.Service
 	Wirer    *wiring.Wirer
 	Tasks    *tasks.Registry
+	Heal     *heal.Job
 	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
 	Version  string
@@ -77,6 +79,7 @@ func New(d Deps) *Server {
 	s.registerTasks()
 	s.registerSetup()
 	s.registerIndexers()
+	s.registerHeal()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))

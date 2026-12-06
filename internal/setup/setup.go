@@ -111,6 +111,16 @@ type Service struct {
 	mu         sync.Mutex
 	results    map[string]Step
 	killSwitch Check // last kill switch test
+
+	// Self-heal state (heal.go, vpn_pin.go). healMu serialises heal rounds and
+	// server switches; the fields below it are guarded by mu.
+	healMu        sync.Mutex
+	serverList    serverList
+	failedServers map[string]time.Time // servers moved away from
+	vpnBadSince   time.Time            // when the VPN stopped working, zero while it works
+	lastMove      time.Time            // last automatic server move
+	vpnSeen       VPNStatus            // the VPN at the last heal round
+	announced     map[string]time.Time // torrent hash → last re-announce by dockarr
 }
 
 // New wires the wizard.
@@ -126,7 +136,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"host", "Host", s.checkHost, nil},
 		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}},
 		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}},
-		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch}},
+		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}},
 		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}},

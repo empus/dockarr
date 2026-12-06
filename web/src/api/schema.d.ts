@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/heal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the self-heal job did recently, and what it couldn't fix */
+        get: operations["get-heal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/indexers": {
         parameters: {
             query?: never;
@@ -690,6 +707,22 @@ export interface components {
              */
             type: string;
         };
+        Event: {
+            app: string;
+            /**
+             * Format: int64
+             * @description How many times it happened (repeats within 6 hours are merged)
+             */
+            count: number;
+            message: string;
+            /** @description False when the fix didn't work and it needs you */
+            ok: boolean;
+            /**
+             * Format: date-time
+             * @description When it last happened
+             */
+            time: string;
+        };
         Export: {
             allowed: string[];
             path: string;
@@ -702,6 +735,21 @@ export interface components {
              */
             readonly $schema?: string;
             exports: components["schemas"]["Export"][];
+        };
+        HealOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/HealOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Newest first */
+            events: components["schemas"]["Event"][];
+            /**
+             * Format: date-time
+             * @description When the job last ran; absent before its first round
+             */
+            lastRun?: string;
         };
         Indexer: {
             /**
@@ -1062,6 +1110,8 @@ export interface components {
              * @description The forwarded port, 0 if none
              */
             port?: number;
+            /** @description The pinned server, e.g. "AU#354 · Brisbane, Australia" */
+            server?: string;
             /** @description The tunnel's state from gluetun: running, stopped, … */
             tunnel?: string;
         };
@@ -1559,6 +1609,35 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-heal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

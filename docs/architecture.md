@@ -79,16 +79,17 @@ flowchart LR
 ```
 cmd/dockarr/           entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, indexers, tasks, stream, spa
+  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, indexers, heal, tasks, stream, spa
   auth/                password hashing, passkey ceremonies, tokens, rate limiter
   catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml
   config/              env-based configuration
   docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
+  heal/                the self-heal job: runs every minute, keeps recent events in memory
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, qbit_step, apps_step (apps and indexers)
-  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, indexers.go + indexer_form.go (Prowlarr indexers)
-  stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), runner.go (compose CLI)
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), qbit_step, apps_step (apps and indexers), heal (VPN and qBittorrent repairs)
+  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, indexers.go + indexer_form.go (Prowlarr indexers), heal.go (clearing backoff)
+  stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
   tasks/               in-memory background tasks with line output
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
@@ -118,6 +119,7 @@ dockarr is a **control plane**, not part of the data path. You can update, resta
 1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`). Compose only recreates containers in the project it is run against, so `up -d --build` on dockarr never touches the stack.
 2. **The stack never depends on dockarr at runtime.** Stack services have no `depends_on` on dockarr and don't share its network namespace. dockarr joins the stack's network to call the apps, never the other way round. The Docker daemon handles restarts (`restart: unless-stopped`), not dockarr. Anything that must run continuously lives in a stack container, never in dockarr's process:
    - VPN port forwarding: gluetun's up-command
+   - the self-heal job is a repair layer on top: dockarr's process runs it, and the stack never depends on it (see [Self-heal](#self-heal))
    - seeding rules: qbit_manage
    - stalled-download cleanup: Cleanuparr
    - unpacking: Unpackerr
@@ -313,6 +315,22 @@ sequenceDiagram
   P->>S: test http://sonarr:8989 with Sonarr's key
   D->>B: POST system/settings (login, sonarr, radarr)
 ```
+
+## Self-heal
+
+`internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs. A round calls `setup.Service.Heal` (VPN and qBittorrent) and then `wiring.Wirer.Heal` (the apps' backoff), and keeps the last 50 events in memory (`GET /api/heal`), merging repeats within 6 hours. Each repair acts only after confirming its cause is gone, because a failed test lengthens the apps' backoff, and trackers lock accounts after failed logins.
+
+**Pinned VPN server** (`setup/vpn_pin.go`). gluetun picks a random server whenever it (re)connects, so the exit IP changes, and private trackers refuse a torrent whose IP changes mid-download. gluetun's `SERVER_HOSTNAMES` is rendered from the gluetun setting `server_hostname`; while it is set, `SERVER_COUNTRIES` is left out and the countries only guide dockarr's choice. dockarr reads gluetun's server list from its app data (`servers.json`, ProtonVPN WireGuard servers with port forwarding) and finds the connected server from gluetun's last `[wireguard] Connecting to <ip>` log line.
+
+- No pin and the VPN works: pin the connected server.
+- The pinned server failed (no tunnel or forwarded port) for 5 minutes, left the list, or isn't in the countries setting: move. At most once per 15 minutes, only if dockarr's own internet works, preferring the same city, then the same country (or the countries setting, which is never left), never a server moved away from in the last 24 hours.
+- gluetun's live setting differs from the pin (it restarted with an older environment): put it back.
+
+Moving uses the control server's `PUT /v1/vpn/settings` (`{"provider":{"server_selection":{"hostnames":[…],"countries":[]}}}`), allowed in gluetun's `auth/config.toml` along with `GET /v1/vpn/settings`. gluetun reconnects without being recreated, so qBittorrent keeps its network, and its port command passes on the new forwarded port. dockarr then saves the setting and calls `stack.Manager.Record`, which writes those env vars into the applied `compose.yaml` without running compose, so the next recreate keeps the server and the plan doesn't show it as pending. Other pending changes of the service stay pending. **Switch server** on the VPN step does the same on request.
+
+**qBittorrent** (`setup/heal.go`). Recreated when its network container isn't gluetun's current one (and it's running, or failed to start), or when it has no `eth0` (gluetun restarted under it). Synced (port and `tun0`) when either differs. Torrents in an active state with no working tracker are re-announced: all of them when the VPN's port or exit IP changed since the last round (or the port had to be synced), otherwise each at most every 30 minutes.
+
+**Apps' backoff** (`wiring/heal.go`). Sonarr and Radarr have no status endpoints, so their `/health` is read: `DownloadClientStatusCheck`, `IndexerStatusCheck` and `IndexerLongTermStatusCheck` name the providers on backoff. A named qBittorrent client is tested (`POST /downloadclient/test`) when qBittorrent's API answers, at most every 10 minutes. A named indexer that points at Prowlarr (`baseUrl` `http://prowlarr:9696/<id>/`) is tested when Prowlarr doesn't list that indexer as failing, at most hourly. Prowlarr's own `/indexerstatus` entries with `disabledTill` are tested at most every 6 hours; a failure whose message looks like a login problem (pass key, password, forbidden, locked, captcha, cookie…) stops further tests of that tracker until Prowlarr reports it working again. A successful test calls `RecordSuccess` in the app, which clears the backoff. After testing, dockarr asks the app to re-run its health checks.
 
 ## Backend
 

@@ -56,3 +56,30 @@ func TestSharersFollowTheirNetwork(t *testing.T) {
 		t.Fatalf("recreate torrent: compose call = %q", got)
 	}
 }
+
+// Record writes a change the service already made live into compose.yaml,
+// so it's no longer pending, while other pending changes stay pending.
+func TestRecord(t *testing.T) {
+	ctx := context.Background()
+	m, runner, _ := setup(t)
+	m.UpdateService(ctx, "vpn", nil, map[string]string{"key": "s3cret"})
+	if err := apply(t, m); err != nil {
+		t.Fatal(err)
+	}
+	calls := len(runner.calls)
+	m.UpdateService(ctx, "vpn", nil, map[string]string{"countries": "Netherlands"})
+	if err := m.Record(ctx, "vpn", "COUNTRIES"); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := m.Plan(ctx)
+	if len(p.Changes) != 0 || len(runner.calls) != calls {
+		t.Fatalf("after Record: changes %+v, compose calls %d (want none)", p.Changes, len(runner.calls)-calls)
+	}
+	m.UpdateService(ctx, "vpn", nil, map[string]string{"countries": "Spain"})
+	if err := m.Record(ctx, "vpn", "TZ"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := m.Plan(ctx); len(p.Changes) != 1 {
+		t.Fatalf("an unrecorded change must stay pending: %+v", p.Changes)
+	}
+}

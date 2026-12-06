@@ -137,6 +137,7 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 	ip := Check{ID: "exitip", Label: "Exit IP"}
 	leak := Check{ID: "leak", Label: "No IP leak (exit IP differs from your own)"}
 	pf := Check{ID: "portforward", Label: "Port forwarded"}
+	srv := Check{ID: "server", Label: "Pinned server", Fix: "switch"}
 	ks := s.killSwitchResult()
 
 	status, health, err := s.containerState(ctx, gluetun)
@@ -153,10 +154,10 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 		}
 	}
 	if run.Status != OK {
-		for _, c := range []*Check{&tunnel, &ip, &leak, &pf} {
+		for _, c := range []*Check{&tunnel, &ip, &leak, &pf, &srv} {
 			c.Status, c.Fix = Skip, ""
 		}
-		return []Check{run, tunnel, ip, leak, pf, ks}
+		return []Check{run, tunnel, ip, leak, pf, srv, ks}
 	}
 
 	var st struct{ Status string }
@@ -189,7 +190,12 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 	} else {
 		pf.Status, pf.Detail = Fail, "none. Use a ProtonVPN WireGuard config created with NAT-PMP (port forwarding) on; P2P servers only."
 	}
-	return []Check{run, tunnel, ip, leak, pf, ks}
+	if name := s.pinnedServer(ctx); name != "" {
+		srv.Status, srv.Detail = OK, name+"; your exit IP stays the same across restarts. dockarr moves to another server only if this one keeps failing."
+	} else {
+		srv.Status, srv.Detail, srv.Fix = Warn, "none yet. dockarr pins the server within a minute or two of the VPN connecting.", ""
+	}
+	return []Check{run, tunnel, ip, leak, pf, srv, ks}
 }
 
 func (s *Service) killSwitchResult() Check {
@@ -295,6 +301,20 @@ type VPNStatus struct {
 	ExitIP    string `json:"exitIp,omitempty"`
 	Location  string `json:"location,omitempty" doc:"The exit IP's city and country"`
 	Port      int    `json:"port,omitempty" doc:"The forwarded port, 0 if none"`
+	Server    string `json:"server,omitempty" doc:"The pinned server, e.g. \"AU#354 · Brisbane, Australia\""`
+}
+
+// pinnedServer describes the pinned server, or "" when none is pinned.
+func (s *Service) pinnedServer(ctx context.Context) string {
+	pinned, _ := s.pinSettings(ctx)
+	if pinned == "" {
+		return ""
+	}
+	list, _ := s.servers()
+	if v, ok := findServer(list, byHostname(pinned)); ok {
+		return v.String()
+	}
+	return pinned
 }
 
 // VPN reads gluetun's state. It only asks gluetun (no outside lookups), so
@@ -304,7 +324,7 @@ func (s *Service) VPN(ctx context.Context) VPNStatus {
 	if err != nil {
 		return VPNStatus{Container: "not deployed"}
 	}
-	v := VPNStatus{Container: strings.TrimSpace(status + " " + health)}
+	v := VPNStatus{Container: strings.TrimSpace(status + " " + health), Server: s.pinnedServer(ctx)}
 	if status != "running" {
 		return v
 	}

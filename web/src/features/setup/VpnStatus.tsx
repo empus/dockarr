@@ -50,6 +50,7 @@ export function VpnStatus({ busy, onChange }: { busy: boolean; onChange: () => v
         </span>
       )}
       {data.tunnel === 'running' && <span>{data.port ? `port ${data.port}` : 'no forwarded port'}</span>}
+      {data.server && <span>pinned to {data.server}</span>}
       <span className={styles.live}>live</span>
     </div>
   )

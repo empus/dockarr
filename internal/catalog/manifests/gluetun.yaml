@@ -15,7 +15,12 @@ env:
   VPN_SERVICE_PROVIDER: protonvpn
   VPN_TYPE: wireguard
   WIREGUARD_PRIVATE_KEY: '{{ secret "wireguard_private_key" }}'
-  SERVER_COUNTRIES: '{{ setting "server_countries" }}'
+  # One pinned server, so the exit IP stays the same across restarts (private
+  # trackers dislike an IP change mid-download). dockarr pins the first server
+  # the VPN connects to, and moves to another only when it keeps failing.
+  # While pinned, the countries only guide that choice.
+  SERVER_HOSTNAMES: '{{ setting "server_hostname" }}'
+  SERVER_COUNTRIES: '{{ if not (setting "server_hostname") }}{{ setting "server_countries" }}{{ end }}'
   VPN_PORT_FORWARDING: "on"
   PORT_FORWARD_ONLY: "on"
   # Push the forwarded port to qBittorrent (needs "bypass auth for localhost" in qBittorrent).
@@ -41,7 +46,8 @@ files:
     content: |
       [[roles]]
       name = "dockarr"
-      routes = ["GET /v1/publicip/ip", "GET /v1/portforward", "GET /v1/vpn/status", "PUT /v1/vpn/status"]
+      routes = ["GET /v1/publicip/ip", "GET /v1/portforward", "GET /v1/vpn/status", "PUT /v1/vpn/status",
+        "GET /v1/vpn/settings", "PUT /v1/vpn/settings"]
       auth = "none"
 settings:
   - key: wireguard_private_key
@@ -52,5 +58,12 @@ settings:
   - key: server_countries
     label: Server countries
     type: string
-    help: Comma-separated, e.g. "Netherlands,Switzerland". Leave empty for any port-forwarding server.
-notes: The control server (port 8000) is not published. dockarr reaches it from inside the container for the VPN checks.
+    help: Comma-separated, e.g. "Netherlands,Switzerland". Leave empty for any port-forwarding server. dockarr picks a new server in these when they change.
+  - key: server_hostname
+    label: Pinned server
+    type: string
+    help: >-
+      The server the VPN stays on, e.g. node-au-30.protonvpn.net. dockarr fills it in once the VPN connects, and
+      moves to another server (in the countries above, or the same country) only when this one keeps failing.
+      Clear it to let dockarr pick again.
+notes: The control server (port 8000) is not published. dockarr reaches it from inside the container for the VPN checks, and to move the VPN to another server without recreating gluetun.

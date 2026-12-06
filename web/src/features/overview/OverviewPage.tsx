@@ -11,6 +11,7 @@ import { Panel } from '../../components/ui/Panel'
 import { formatBytes, formatPercent, formatRate } from '../../lib/format'
 import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
+import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
 import styles from './OverviewPage.module.css'
 
@@ -69,7 +70,8 @@ export function OverviewPage() {
 
       {stepsLeft > 0 && (
         <p className={styles.setup}>
-          Setup isn't finished: {stepsLeft} of {setup?.steps.length} steps to go. <Link to="/setup">Continue setup</Link>
+          Setup isn't finished: {stepsLeft} of {setup?.steps.length} steps to go.{' '}
+          <Link to="/setup">Continue setup</Link>
         </p>
       )}
 
@@ -91,6 +93,8 @@ export function OverviewPage() {
           </div>
         )}
       </Panel>
+
+      <HealPanel />
     </>
   )
 }

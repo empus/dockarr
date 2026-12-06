@@ -487,6 +487,39 @@
         },
         "type": "object"
       },
+      "Event": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "count": {
+            "description": "How many times it happened (repeats within 6 hours are merged)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "description": "False when the fix didn't work and it needs you",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "When it last happened",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "app",
+          "message",
+          "ok",
+          "count"
+        ],
+        "type": "object"
+      },
       "Export": {
         "additionalProperties": false,
         "properties": {
@@ -527,6 +560,36 @@
         },
         "required": [
           "exports"
+        ],
+        "type": "object"
+      },
+      "HealOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/HealOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "events": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array"
+          },
+          "lastRun": {
+            "description": "When the job last ran; absent before its first round",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "events"
         ],
         "type": "object"
       },
@@ -1486,6 +1549,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "server": {
+            "description": "The pinned server, e.g. \"AU#354 · Brisbane, Australia\"",
+            "type": "string"
+          },
           "tunnel": {
             "description": "The tunnel's state from gluetun: running, stopped, …",
             "type": "string"
@@ -2145,6 +2212,42 @@
         "summary": "Start, stop or restart a container",
         "tags": [
           "containers"
+        ]
+      }
+    },
+    "/api/heal": {
+      "get": {
+        "operationId": "get-heal",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What the self-heal job did recently, and what it couldn't fix",
+        "tags": [
+          "heal"
         ]
       }
     },
