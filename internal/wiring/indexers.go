@@ -15,9 +15,10 @@ import (
 
 // Indexers are added in Prowlarr, which syncs them to Sonarr and Radarr.
 // dockarr offers Prowlarr's own definitions (private torrent trackers, and
-// Usenet indexers: Prowlarr's Newznab presets such as NZBgeek, or any other
-// Newznab address) and shows the fields each one needs; credentials go
-// straight to Prowlarr and are never stored by dockarr.
+// Usenet indexers such as NZBgeek), plus a custom Newznab or Torznab
+// indexer for any other site, by its address and API key. It shows the
+// fields each one needs; credentials go straight to Prowlarr and are never
+// stored by dockarr.
 
 // IndexerDef is one indexer Prowlarr knows.
 type IndexerDef struct {
@@ -26,6 +27,7 @@ type IndexerDef struct {
 	Description string `json:"description"`
 	Language    string `json:"language"`
 	Protocol    string `json:"protocol" enum:"torrent,usenet"`
+	Custom      bool   `json:"custom" doc:"Any other site, added by its address and API key"`
 }
 
 // Indexer is one indexer in Prowlarr.
@@ -44,15 +46,16 @@ type Rejected struct{ Message string }
 
 func (e *Rejected) Error() string { return e.Message }
 
-// Prowlarr's generic indexers need a feed URL rather than a login; they're
-// not trackers to pick from a list. Newznab is offered for Usenet, through
-// its presets and as "another Newznab indexer".
-var generic = []string{"Newznab", "Torznab", "Torrent RSS Feed"}
+// feeds are Prowlarr's API-based indexers. Prowlarr lists each site it
+// knows (NZBgeek, Anthelion…) as its own entry of one of these, all with
+// the same definition name, plus a generic one with no address, which
+// dockarr offers as the custom indexer.
+var feeds = map[string]string{"Newznab": "usenet", "Torznab": "torrent"}
 
 const (
-	newznab   = "Newznab"
-	idKey     = "_dockarr_id" // a preset's definition ID; removed before saving
-	nameField = "_name"       // the form field that names a generic indexer
+	idKey     = "_dockarr_id"     // a definition's ID when Prowlarr's isn't unique; removed before saving
+	customKey = "_dockarr_custom" // the custom indexer; removed before saving
+	nameField = "_name"           // the form field that names the indexer
 )
 
 // schemaCache holds Prowlarr's definitions (6 MB) for an hour.
@@ -89,9 +92,9 @@ func (w *Wirer) definitions(ctx context.Context, a api) ([]provider, error) {
 	for _, p := range all {
 		impl := str(p["implementation"])
 		switch {
-		case impl == newznab:
-			defs = append(defs, newznabDefs(p)...)
-		case slices.Contains(generic, impl):
+		case feeds[impl] != "":
+			defs = append(defs, feed(p, impl))
+		case impl == "Torrent RSS Feed":
 		case str(p["protocol"]) == "usenet", p["privacy"] == "private":
 			defs = append(defs, p)
 		}
@@ -103,28 +106,23 @@ func (w *Wirer) definitions(ctx context.Context, a api) ([]provider, error) {
 	return defs, nil
 }
 
-// newznabDefs turns Prowlarr's Newznab definition into one definition per
-// preset (NZBgeek, DrunkenSlug…), filled in from the generic one, plus the
-// generic one for any other Newznab indexer.
-func newznabDefs(p provider) []provider {
-	presets, _ := p["presets"].([]any)
-	delete(p, "presets")
-	var out []provider
-	for _, x := range presets {
-		pm, ok := x.(map[string]any)
-		if !ok {
-			continue
+// feed gives a Newznab or Torznab entry its own ID. The one without an
+// address becomes the custom indexer; a known site whose description is
+// only the protocol's gets its address instead.
+func feed(p provider, impl string) provider {
+	addr := str(p.field("baseUrl"))
+	switch {
+	case addr == "":
+		p[idKey], p[customKey] = "custom:"+feeds[impl], true
+		p["name"] = "Custom " + impl + " indexer"
+		p["description"] = "Any other site that offers a " + impl + " API: enter its name, address and your API key"
+	default:
+		p[idKey] = impl + ":" + str(p["name"])
+		if d := str(p["description"]); strings.Contains(d, "Newznab is an API") || strings.Contains(d, "Newznab-like api") {
+			p["description"] = impl + " API at " + strings.TrimPrefix(strings.TrimPrefix(addr, "https://"), "http://")
 		}
-		for k, v := range p {
-			if _, set := pm[k]; !set {
-				pm[k] = v
-			}
-		}
-		pm[idKey] = "newznab:" + str(pm["name"])
-		out = append(out, pm)
 	}
-	p["name"], p["description"] = "Another Newznab indexer", "Any Usenet indexer that speaks Newznab: its address and your API key"
-	return append(out, p)
+	return p
 }
 
 func defID(p provider) string {
@@ -136,14 +134,8 @@ func defID(p provider) string {
 	return str(p["implementation"])
 }
 
-// isGeneric is an indexer defined by its address, not a site Prowlarr knows.
-func isGeneric(p provider) bool {
-	impl, def := str(p["implementation"]), str(p["definitionName"])
-	return slices.Contains(generic, impl) && p[idKey] == nil && (def == "" || strings.EqualFold(def, impl))
-}
-
 func def(p provider) IndexerDef {
-	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]), Protocol: protocol(p)}
+	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]), Protocol: protocol(p), Custom: p[customKey] == true}
 }
 
 func protocol(p provider) string {
@@ -229,6 +221,7 @@ func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any
 		return Indexer{}, err
 	}
 	delete(p, idKey)
+	delete(p, customKey)
 	var profiles []struct{ ID int }
 	if err := a.get(ctx, "/appprofile", &profiles); err != nil || len(profiles) == 0 {
 		return Indexer{}, errors.Join(errors.New("Prowlarr has no sync profile"), err)

@@ -764,6 +764,10 @@
       "IndexerDef": {
         "additionalProperties": false,
         "properties": {
+          "custom": {
+            "description": "Any other site, added by its address and API key",
+            "type": "boolean"
+          },
           "description": {
             "type": "string"
           },
@@ -790,7 +794,8 @@
           "name",
           "description",
           "language",
-          "protocol"
+          "protocol",
+          "custom"
         ],
         "type": "object"
       },
@@ -852,6 +857,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "custom": {
+            "description": "Any other site, added by its address and API key",
+            "type": "boolean"
+          },
           "description": {
             "type": "string"
           },
@@ -889,7 +898,8 @@
           "name",
           "description",
           "language",
-          "protocol"
+          "protocol",
+          "custom"
         ],
         "type": "object"
       },

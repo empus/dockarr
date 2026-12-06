@@ -40,12 +40,18 @@ const schemaJSON = `[
    {"name":"info_flaresolverr","label":"FlareSolverr Info","type":"info","value":"May use <b>Cloudflare</b> &amp; friends"},
    {"name":"baseSettings.queryLimit","label":"Query Limit","type":"number","advanced":true}]},
  {"name":"Public","definitionName":"public","implementation":"Cardigann","privacy":"public","fields":[]},
- {"name":"Torznab","implementation":"Torznab","privacy":"private","fields":[]},
+ {"name":"Torrent RSS Feed","implementation":"Torrent RSS Feed","privacy":"private","fields":[]},
+ {"name":"Anthelion","implementation":"Torznab","definitionName":"Torznab","protocol":"torrent","privacy":"private","indexerUrls":[""],"description":"Anthelion (ANT) is a Private Torrent Tracker for MOVIES",
+  "fields":[{"name":"baseUrl","label":"Url","type":"textbox","value":"https://anthelion.me"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"}]},
+ {"name":"Generic Torznab","implementation":"Torznab","definitionName":"Torznab","protocol":"torrent","privacy":"private","indexerUrls":[""],"description":"A Newznab-like api for torrents.",
+  "fields":[{"name":"baseUrl","label":"Url","type":"textbox","value":""},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"}]},
  {"name":"Captcha","definitionName":"captcha","implementation":"Cardigann","privacy":"private","fields":[{"name":"c","type":"cardigannCaptcha"}]},
- {"name":"Newznab","implementation":"Newznab","definitionName":"Newznab","protocol":"usenet","privacy":"private",
-  "fields":[{"name":"baseUrl","label":"URL","type":"textbox"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"},
-   {"name":"categories","label":"Categories","type":"select","value":[]}],
-  "presets":[{"name":"NZBgeek","fields":[{"name":"baseUrl","label":"URL","type":"textbox","value":"https://api.nzbgeek.info"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"}]}]}
+ {"name":"NZBgeek","implementation":"Newznab","definitionName":"Newznab","protocol":"usenet","privacy":"private","indexerUrls":[""],"description":"Newznab is an API search specification for Usenet",
+  "fields":[{"name":"baseUrl","label":"Url","type":"textbox","value":"https://api.nzbgeek.info"},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"},
+   {"name":"categories","label":"Categories","type":"select","value":[]}]},
+ {"name":"Generic Newznab","implementation":"Newznab","definitionName":"Newznab","protocol":"usenet","privacy":"private","indexerUrls":[""],"description":"Newznab is an API search specification for Usenet",
+  "fields":[{"name":"baseUrl","label":"Url","type":"textbox","value":""},{"name":"apiKey","label":"API Key","type":"textbox","privacy":"apiKey"},
+   {"name":"categories","label":"Categories","type":"select","value":[]}]}
 ]`
 
 func (f *fakeProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -151,25 +157,32 @@ func TestIndexers(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name+"/"+d.Protocol)
 	}
-	if err != nil || strings.Join(names, ",") != "Another Newznab indexer/usenet,Captcha/torrent,NZBgeek/usenet,Tracker/torrent" {
-		t.Fatalf("defs = %v, %v (private trackers and Usenet indexers, no generic torrent feeds)", names, err)
+	if err != nil || strings.Join(names, ",") != "Anthelion/torrent,Captcha/torrent,Custom Newznab indexer/usenet,Custom Torznab indexer/torrent,NZBgeek/usenet,Tracker/torrent" {
+		t.Fatalf("defs = %v, %v (private trackers, Usenet indexers and a custom one of each, no RSS feeds)", names, err)
 	}
-	geek, _ := w.IndexerForm(ctx, "newznab:NZBgeek")
-	if len(geek.Fields) != 2 || geek.Fields[0].Value != "https://api.nzbgeek.info" || geek.Fields[1].Type != "secret" || geek.Protocol != "usenet" {
-		t.Errorf("NZBgeek form = %+v", geek)
+	if !defs[2].Custom || defs[2].ID != "custom:usenet" || defs[4].ID != "Newznab:NZBgeek" || defs[4].Description != "Newznab API at api.nzbgeek.info" {
+		t.Errorf("defs = %+v", defs)
 	}
-	if other, _ := w.IndexerForm(ctx, "Newznab"); len(other.Fields) != 3 || other.Fields[0].Name != nameField || other.Fields[1].Type != "text" {
-		t.Errorf("generic Newznab form = %+v (a name, its address and an API key)", other.Fields)
+	geek, _ := w.IndexerForm(ctx, "Newznab:NZBgeek")
+	if len(geek.Fields) != 3 || geek.Fields[0].Value != "NZBgeek" || geek.Fields[1].Value != "https://api.nzbgeek.info" ||
+		geek.Fields[1].Type != "text" || geek.Fields[1].Label != "URL" || geek.Fields[2].Type != "secret" || geek.Protocol != "usenet" {
+		t.Errorf("NZBgeek form = %+v (its name, its address filled in, an API key)", geek)
 	}
-	if _, err := w.AddIndexer(ctx, "Newznab", map[string]any{"baseUrl": "https://nzb.example"}); err == nil || !strings.Contains(err.Error(), "name") {
-		t.Errorf("a generic indexer needs a name: %v", err)
+	if other, _ := w.IndexerForm(ctx, "custom:usenet"); len(other.Fields) != 3 || other.Fields[0].Name != nameField || other.Fields[0].Value != "" || other.Fields[1].Value != "" {
+		t.Errorf("custom Newznab form = %+v (a name, its address and an API key)", other.Fields)
+	}
+	if _, err := w.AddIndexer(ctx, "custom:torrent", map[string]any{"baseUrl": "https://t.example"}); err == nil || !strings.Contains(err.Error(), "name") {
+		t.Errorf("a custom indexer needs a name: %v", err)
+	}
+	if _, err := w.AddIndexer(ctx, "custom:usenet", map[string]any{nameField: "My NZB", "baseUrl": "https://nzb.example", "apiKey": "k", "password": "right"}); err == nil {
+		t.Error("accepted a field the indexer doesn't have")
 	}
 	f, _ := w.IndexerForm(ctx, "tracker")
 	types := map[string]string{}
 	for _, fd := range f.Fields {
 		types[fd.Name] = fd.Type
 	}
-	if len(f.Fields) != 6 || types["password"] != "secret" || types["cookie"] != "secret" || types["baseUrl"] != "select" || f.Fields[5].Value != "May use Cloudflare & friends" {
+	if len(f.Fields) != 7 || types["password"] != "secret" || types["cookie"] != "secret" || types["baseUrl"] != "select" || f.Fields[6].Value != "May use Cloudflare & friends" || f.Fields[0].Value != "Tracker" {
 		t.Errorf("form = %+v", f.Fields)
 	}
 	if f, _ := w.IndexerForm(ctx, "captcha"); f.Unsupported == "" {
@@ -203,10 +216,10 @@ func TestIndexers(t *testing.T) {
 			t.Errorf("password field = %+v, %v", fd, err)
 		}
 	}
-	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{"username": "me2", "password": ""}); err != nil {
+	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{nameField: " My tracker ", "username": "me2", "password": ""}); err != nil {
 		t.Fatal(err)
 	}
-	if p := fp.added[0]; p.field("username") != "me2" || p.field("password") != "********" {
+	if p := fp.added[0]; p.field("username") != "me2" || p.field("password") != "********" || p["name"] != "My tracker" {
 		t.Errorf("updated = %v", p)
 	}
 	if _, err := w.UpdateIndexer(ctx, 1, map[string]any{"password": "bad"}); !errors.As(err, &rj) {

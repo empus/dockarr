@@ -32,23 +32,28 @@ type IndexerForm struct {
 	Unsupported string         `json:"unsupported,omitempty" doc:"Why it can't be added from dockarr (add it in Prowlarr)"`
 }
 
-var tags = regexp.MustCompile(`<[^>]*>`)
+var (
+	tags     = regexp.MustCompile(`<[^>]*>`)
+	acronyms = regexp.MustCompile(`\b(Url|Api)\b`)
+)
 
+// form is an indexer's fields, starting with its name in Prowlarr (the
+// site's own by default; the custom indexer's is the user's to choose).
 func form(p provider) IndexerForm {
 	f := IndexerForm{IndexerDef: def(p), Fields: []IndexerField{}}
-	if isGeneric(p) {
-		name := str(p["name"])
-		if p["id"] == nil {
-			name = "" // a new one: the user names it
-		}
-		f.Fields = append(f.Fields, IndexerField{Name: nameField, Label: "Name", Type: "text", Value: name, original: map[string]any{}})
+	name := str(p["name"])
+	if p[customKey] == true {
+		name = ""
 	}
+	f.Fields = append(f.Fields, IndexerField{Name: nameField, Label: "Name", Type: "text", Value: name,
+		Help: "How it's listed in Prowlarr, Sonarr and Radarr", original: map[string]any{}})
 	for _, raw := range p.fields() {
 		m, _ := raw.(map[string]any)
 		if m == nil || m["advanced"] == true || m["hidden"] == "hidden" {
 			continue
 		}
-		fd := IndexerField{Name: str(m["name"]), Label: str(m["label"]), Help: str(m["helpText"]), Value: m["value"], original: m}
+		label := acronyms.ReplaceAllStringFunc(str(m["label"]), strings.ToUpper)
+		fd := IndexerField{Name: str(m["name"]), Label: label, Help: str(m["helpText"]), Value: m["value"], original: m}
 		switch t := str(m["type"]); {
 		case t == "cardigannCaptcha":
 			f.Unsupported = "It asks for a captcha when it signs in. Add it in Prowlarr instead."
@@ -58,7 +63,10 @@ func form(p provider) IndexerForm {
 		case t == "checkbox", t == "number":
 			fd.Type = t
 		case fd.Name == "baseUrl" && len(urls(p)) == 0:
-			fd.Type = "text" // a generic indexer: the user's address
+			fd.Type = "text" // an API indexer: its address, the user's for a custom one
+			if p[customKey] == true {
+				fd.Help = "The site's address, e.g. https://api.example.com"
+			}
 		case fd.Name == "baseUrl":
 			fd.Type = "select"
 			urls := urls(p)
@@ -92,7 +100,12 @@ func form(p provider) IndexerForm {
 	return f
 }
 
-func urls(p provider) []any { u, _ := p["indexerUrls"].([]any); return u }
+// urls are a site's addresses to choose from. Prowlarr's API indexers list
+// one empty address: theirs is typed in.
+func urls(p provider) []any {
+	u, _ := p["indexerUrls"].([]any)
+	return slices.DeleteFunc(slices.Clone(u), func(x any) bool { return str(x) == "" })
+}
 
 // apply validates submitted values against an indexer's form and sets them
 // on it. When editing, an empty secret keeps the saved one.
@@ -114,12 +127,14 @@ func apply(p provider, values map[string]any, editing bool) error {
 			return err
 		}
 		if name == nameField {
-			if s := strings.TrimSpace(str(v)); s != "" {
-				p["name"] = s
+			s := strings.TrimSpace(str(v))
+			if s == "" || len(s) > 100 {
+				return &Rejected{"give it a name"}
 			}
+			p["name"] = s
 		}
 	}
-	if isGeneric(p) && str(p["name"]) == str(p["implementation"]) || p["name"] == "Another Newznab indexer" {
+	if p[customKey] == true && values[nameField] == nil {
 		return &Rejected{"give it a name"}
 	}
 	return nil

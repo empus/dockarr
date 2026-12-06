@@ -936,6 +936,8 @@ export interface components {
             protocol: "torrent" | "usenet";
         };
         IndexerDef: {
+            /** @description Any other site, added by its address and API key */
+            custom: boolean;
             description: string;
             /** @description Definition to pass when adding it */
             id: string;
@@ -963,6 +965,8 @@ export interface components {
              * @example https://example.com/api/schemas/IndexerForm.json
              */
             readonly $schema?: string;
+            /** @description Any other site, added by its address and API key */
+            custom: boolean;
             description: string;
             fields: components["schemas"]["IndexerField"][];
             /** @description Definition to pass when adding it */

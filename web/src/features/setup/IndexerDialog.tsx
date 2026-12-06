@@ -78,11 +78,14 @@ function Picker({
 }) {
   const { data: defs = [], error, isLoading } = useIndexerDefs(true)
   const [q, setQ] = useState('')
+  const custom = defs.find((d) => d.custom && d.protocol === protocol)
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     return defs.filter(
       (d) =>
-        d.protocol === protocol && (!s || d.name.toLowerCase().includes(s) || d.description.toLowerCase().includes(s)),
+        !d.custom &&
+        d.protocol === protocol &&
+        (!s || d.name.toLowerCase().includes(s) || d.description.toLowerCase().includes(s)),
     )
   }, [defs, q, protocol])
 
@@ -95,7 +98,16 @@ function Picker({
           ? 'Private trackers you have an account with. Downloads go through qBittorrent, behind the VPN.'
           : 'Usenet indexers you have an account with. Downloads go through SABnzbd and your Usenet provider.'}
       </p>
-      <Field label={protocol === 'torrent' ? "Search Prowlarr's trackers" : "Search Prowlarr's Usenet indexers"}>
+      {custom && (
+        <button type="button" className={styles.custom} onClick={() => onPick(custom.id)}>
+          <span className={styles.name}>+ Add your own {protocol === 'torrent' ? 'tracker' : 'Usenet indexer'}</span>
+          <span className={styles.desc}>
+            Not in Prowlarr's list? Add any site with a {protocol === 'torrent' ? 'Torznab' : 'Newznab'} API by its
+            name, address and API key.
+          </span>
+        </button>
+      )}
+      <Field label={protocol === 'torrent' ? "Or search Prowlarr's trackers" : "Or search Prowlarr's Usenet indexers"}>
         <Input
           autoFocus
           value={q}
