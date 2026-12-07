@@ -1,0 +1,32 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, unwrap } from './client'
+import type { components } from './schema'
+
+export type SeerrRequest = components['schemas']['Request']
+export type RequestFilter = 'pending' | 'all' | 'processing' | 'available' | 'failed'
+
+const key = ['requests'] as const
+
+/** A page (from 1) of Seerr's requests, newest first. */
+export function useRequests(filter: RequestFilter, page: number) {
+  return useQuery({
+    queryKey: [...key, filter, page],
+    queryFn: () => unwrap(api.GET('/api/requests', { params: { query: { filter, page } } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Approves or declines a pending request, then reloads the list. */
+export function useDecideRequest() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, approve }: { id: number; approve: boolean }) =>
+      unwrap(
+        approve
+          ? api.POST('/api/requests/{id}/approve', { params: { path: { id } } })
+          : api.POST('/api/requests/{id}/decline', { params: { path: { id } } }),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  })
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/plex"
+	"github.com/empus/dockarr/internal/registry"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
@@ -113,6 +114,9 @@ type Service struct {
 	http    *http.Client
 	// notifier sends alerts; its URLs are replaceable in tests.
 	notifier notify.Client
+	// registry lists images' tags, for updates.
+	registry registry.Client
+	upd      updateState
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
 	// /cdn-cgi/trace format). These URLs are replaceable in tests.
 	TraceURL      string
@@ -154,6 +158,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		results:       map[string]Step{},
 	}
 	s.notifier = notify.Client{HTTP: s.http, DiscordAPI: notify.DiscordAPI, PushoverAPI: notify.PushoverAPI}
+	s.registry = registry.Client{HTTP: &http.Client{Timeout: 30 * time.Second}}
 	s.steps = []stepDef{
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},
@@ -168,7 +173,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
-		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify}, nil},
+		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify, "seerr": s.seerrNotify}, nil},
 	}
 	return s
 }
@@ -259,22 +264,12 @@ func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io
 			return nil, err
 		}
 	}
-	if !s.busy.TryLock() {
-		if r := s.Running(); r != nil {
-			return nil, fmt.Errorf("%w (%s: %s, for %s); wait for it to finish", ErrBusy, r.Step, r.Action, time.Since(r.Since).Round(time.Second))
-		}
-		return nil, ErrBusy
+	release, err := s.reserve(step, name)
+	if err != nil {
+		return nil, err
 	}
-	s.mu.Lock()
-	s.running = &Running{Step: step, Action: name, Since: time.Now()}
-	s.mu.Unlock()
 	return func(ctx context.Context, w io.Writer) error {
-		defer func() {
-			s.mu.Lock()
-			s.running = nil
-			s.mu.Unlock()
-			s.busy.Unlock()
-		}()
+		defer release()
 		e, err := s.env(ctx)
 		if err != nil {
 			return err
@@ -298,6 +293,26 @@ func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io
 			fmt.Fprintf(w, "[%s] %s %s\n", c.Status, c.Label, c.Detail)
 		}
 		return actErr
+	}, nil
+}
+
+// reserve marks a setup task as running, or fails with ErrBusy while
+// another one is. Call release when it's done.
+func (s *Service) reserve(step, action string) (release func(), err error) {
+	if !s.busy.TryLock() {
+		if r := s.Running(); r != nil {
+			return nil, fmt.Errorf("%w (%s: %s, for %s); wait for it to finish", ErrBusy, r.Step, r.Action, time.Since(r.Since).Round(time.Second))
+		}
+		return nil, ErrBusy
+	}
+	s.mu.Lock()
+	s.running = &Running{Step: step, Action: action, Since: time.Now()}
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.running = nil
+		s.mu.Unlock()
+		s.busy.Unlock()
 	}, nil
 }
 

@@ -308,6 +308,8 @@ export const stepConfig: Record<string, StepConfig> = {
       { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
       { title: 'Quality and file size', service: 'recyclarr', keys: ['quality', 'movie_size_gb', 'episode_size_gb'] },
+      { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
+      { title: 'Stalled downloads', service: 'cleanuparr', keys: ['replace_stalled'] },
     ],
     actions: [
       { action: 'deploy', label: 'Deploy and connect', keys: 'd' },
@@ -474,7 +476,10 @@ export const stepConfig: Record<string, StepConfig> = {
       },
       { title: 'What to send', global: ['notify_repairs'] },
     ],
-    actions: [{ action: 'test', label: 'Send a test', keys: 't' }],
+    actions: [
+      { action: 'test', label: 'Send a test', keys: 't' },
+      { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
+    ],
   },
 }
 

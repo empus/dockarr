@@ -12,6 +12,11 @@ ports:
 volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
+backup_exclude:
+  - "Backups"
+  - "MediaCover"
+  - "Sentry"
+  - "logs"
 needs_global: [app_password]
 env:
   # Fixed here, so they can't drift: dockarr wires the apps with this key.

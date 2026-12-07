@@ -2,14 +2,17 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { useContainers } from '../../api/queries'
 import { useAppPorts, useAppRoutes } from '../../api/stack'
+import { useCheckUpdates, useUpdates } from '../../api/updates'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
 import { Panel } from '../../components/ui/Panel'
 import { Segmented } from '../../components/ui/Segmented'
-import { formatBytes, formatPercent } from '../../lib/format'
+import { formatAgo, formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
 import { appsViewPref } from '../../lib/prefs'
 import { useListNav } from '../../lib/useListNav'
@@ -26,10 +29,16 @@ export function AppsPage() {
   const filterRef = useRef<HTMLInputElement>(null)
   const listRef = useListNav<HTMLDivElement>()
   const [view, setView] = appsViewPref.use()
+  const { data: updates } = useUpdates()
+  const check = useCheckUpdates()
+  const newer = new Set(updates?.updates.map((u) => u.app))
+  const checkError =
+    check.error?.message ?? (updates?.errors.length ? `Couldn't check ${updates.errors.join('; ')}` : '')
 
   useHotkeys([
     { keys: '/', label: 'Filter apps', group: 'Apps', run: () => filterRef.current?.focus() },
     { keys: 'v', label: 'Table or cards', group: 'Apps', run: () => setView(view === 'table' ? 'cards' : 'table') },
+    { keys: 'c', label: 'Check for updates', group: 'Apps', run: () => check.mutate() },
   ])
 
   const q = filter.trim().toLowerCase()
@@ -69,6 +78,24 @@ export function AppsPage() {
           </>
         }
       />
+      <p className={styles.updates}>
+        <Button size="sm" shortcut="c" onClick={() => check.mutate()} disabled={check.isPending}>
+          {check.isPending ? 'Checking…' : 'Check for updates'}
+        </Button>
+        <span className="muted">
+          {updates?.updates.length
+            ? `${updates.updates.length} with a newer version: open one to update it. dockarr backs it up first.`
+            : updates?.checkedAt
+              ? 'Every app is on its newest version.'
+              : 'dockarr checks every 12 hours.'}
+          {updates?.checkedAt && ` Checked ${formatAgo(Date.parse(updates.checkedAt) / 1000)}.`}
+        </span>
+        {checkError && (
+          <span role="alert" className="error">
+            {checkError}
+          </span>
+        )}
+      </p>
       <Panel index={1} title="Containers">
         {error ? (
           <p className="muted">{error.message}</p>
@@ -112,6 +139,7 @@ export function AppsPage() {
                           <Link to="/apps/$name" params={{ name: c.name }} className={styles.rowLink} data-nav-item>
                             <Led tone={s.tone} label={s.label} />
                             {c.name}
+                            {newer.has(c.name) && <Badge tone="accent">update</Badge>}
                           </Link>
                         </td>
                         <td className={`muted ${styles.status}`}>{c.status}</td>

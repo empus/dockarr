@@ -78,7 +78,7 @@ func newService(t *testing.T, d *fakeDocker) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata"), HostAppData: "/opt/dockarr/appdata"}, nopRunner{})
+	mgr := stack.NewManager(st, box, cat, stack.Paths{Dir: filepath.Join(dir, "stack"), AppData: filepath.Join(dir, "appdata"), HostAppData: "/opt/dockarr/appdata", Backups: filepath.Join(dir, "backups"), HostBackups: "/opt/dockarr/backups"}, nopRunner{})
 	s := New(st, mgr, d, host.DockerHost{Docker: d}, wiring.New(mgr, d))
 	s.Wait = 0
 	return s

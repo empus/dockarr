@@ -9,10 +9,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/version"
 )
 
 // Project is the compose project name of the media stack.
@@ -30,6 +32,9 @@ type ServiceConfig struct {
 	Enabled bool
 	Values  map[string]string
 	Stored  map[string]bool // keys with a saved (non-default) value
+	// Tag is the image tag an update moved it to; empty for the catalog's.
+	// It's used only while it's newer than the catalog's (see ImageOf).
+	Tag string
 }
 
 // ValidationError is a bad setting value from the user.
@@ -40,6 +45,7 @@ func (e *ValidationError) Error() string { return e.Field + ": " + e.Message }
 // Setting keys in the store.
 func globalKey(k string) string      { return "global." + k }
 func serviceKey(id, k string) string { return "service." + id + "." + k }
+func tagKey(id string) string        { return "image." + id }
 
 const enabledKey = "enabled"
 
@@ -75,6 +81,7 @@ func (m *Manager) Config(ctx context.Context) (*Config, error) {
 			_, sc.Stored[s.Key] = stored[k]
 			sc.Values[s.Key] = valueOr(stored, k, s.Default)
 		}
+		sc.Tag = stored[tagKey(mf.ID)]
 		cfg.Services[mf.ID] = sc
 	}
 	return cfg, nil
@@ -169,4 +176,33 @@ func valueOr(m map[string]string, k, def string) string {
 		return v
 	}
 	return def
+}
+
+// tagPattern is what a Docker image tag may be.
+var tagPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+
+// SetTag moves a service to another tag of its image (an update or a
+// rollback); empty goes back to the catalog's. It takes effect when the
+// service is applied.
+func (m *Manager) SetTag(ctx context.Context, id, tag string) error {
+	if _, ok := m.cat.Get(id); !ok {
+		return &ValidationError{"service", "unknown service " + id}
+	}
+	if tag == "" {
+		return m.store.SaveSettings(ctx, nil, []string{tagKey(id)})
+	}
+	if !tagPattern.MatchString(tag) {
+		return &ValidationError{"tag", "not an image tag: " + tag}
+	}
+	return m.store.SaveSettings(ctx, []store.Setting{{Key: tagKey(id), Value: tag}}, nil)
+}
+
+// TagOf is the tag a service runs: the one an update moved it to while
+// that's newer than the catalog's for this architecture, else the catalog's.
+func TagOf(mf *catalog.Manifest, sc *ServiceConfig, arch string) string {
+	tag := mf.TagFor(arch)
+	if sc != nil && sc.Tag != "" && version.Newer(sc.Tag, tag) {
+		return sc.Tag
+	}
+	return tag
 }

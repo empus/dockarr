@@ -5,6 +5,8 @@ package storetest
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -95,6 +97,14 @@ func settings(t *testing.T, s store.Store) {
 	got, err := s.Settings(ctx)
 	if err != nil || len(got) != 1 || got[0] != (store.Setting{Key: "b", Value: "3"}) {
 		t.Fatalf("Settings = %+v, %v", got, err)
+	}
+
+	path := filepath.Join(t.TempDir(), "backup")
+	if err := s.Backup(ctx, path); err != nil {
+		t.Fatalf("Backup: %v", err)
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Size() == 0 {
+		t.Fatalf("Backup wrote %v, %v", fi, err)
 	}
 }
 

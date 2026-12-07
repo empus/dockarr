@@ -30,7 +30,7 @@ func (s *Server) registerDownloads() {
 		Description: "The same snapshot /api/stream/downloads sends live.",
 		Security:    secured,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body downloads.Snapshot }, error) {
-		return &struct{ Body downloads.Snapshot }{s.downloads.Snapshot(ctx)}, nil
+		return &struct{ Body downloads.Snapshot }{s.Downloads.Snapshot(ctx)}, nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -43,7 +43,7 @@ func (s *Server) registerDownloads() {
 		Page int    `query:"page" minimum:"1" default:"1"`
 		Size int    `query:"size" minimum:"1" maximum:"100" default:"25"`
 	}) (*struct{ Body downloads.WantedPage }, error) {
-		p, err := s.downloads.Wanted(ctx, in.App, in.Kind, in.Page, in.Size)
+		p, err := s.Downloads.Wanted(ctx, in.App, in.Kind, in.Page, in.Size)
 		return &struct{ Body downloads.WantedPage }{p}, downloadsErr(err)
 	})
 
@@ -51,7 +51,7 @@ func (s *Server) registerDownloads() {
 		OperationID: "list-recent-downloads", Method: http.MethodGet, Path: "/api/downloads/recent", Tags: tags,
 		Summary: "The latest imports and failed downloads from Sonarr and Radarr", Security: secured, Errors: errs,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []downloads.Finished }, error) {
-		ev, err := s.downloads.Recent(ctx, 50)
+		ev, err := s.Downloads.Recent(ctx, 50)
 		return &struct{ Body []downloads.Finished }{ev}, downloadsErr(err)
 	})
 
@@ -67,7 +67,7 @@ func (s *Server) registerDownloads() {
 			IDs  []int  `json:"ids,omitempty" maxItems:"100" doc:"Episode or film IDs; none for all"`
 		}
 	}) (*ok, error) {
-		return &ok{}, downloadsErr(s.downloads.Search(ctx, in.Body.App, in.Body.Kind, in.Body.IDs))
+		return &ok{}, downloadsErr(s.Downloads.Search(ctx, in.Body.App, in.Body.Kind, in.Body.IDs))
 	})
 
 	for _, op := range []struct {
@@ -78,7 +78,7 @@ func (s *Server) registerDownloads() {
 			OperationID: op.verb + "-download", Method: http.MethodPost, Path: "/api/downloads/" + op.verb, Tags: tags,
 			Summary: "Pause or resume a download in its client", Security: secured, Errors: errs,
 		}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
-			return &ok{}, downloadsErr(s.downloads.Pause(ctx, in.Body.Client, in.Body.ID, op.pause))
+			return &ok{}, downloadsErr(s.Downloads.Pause(ctx, in.Body.Client, in.Body.ID, op.pause))
 		})
 	}
 
@@ -94,7 +94,7 @@ func (s *Server) registerDownloads() {
 			Blocklist bool `json:"blocklist,omitempty" doc:"Don't grab this release again, and search for another"`
 		}
 	}) (*ok, error) {
-		return &ok{}, downloadsErr(s.downloads.Remove(ctx, in.Body.Client, in.Body.ID, in.Body.Blocklist))
+		return &ok{}, downloadsErr(s.Downloads.Remove(ctx, in.Body.Client, in.Body.ID, in.Body.Blocklist))
 	})
 }
 
@@ -115,7 +115,7 @@ func downloadsErr(err error) error {
 // streamDownloads pushes a "downloads" event with every snapshot, about
 // every two seconds, which also keeps proxies from closing it. The clients are read only while someone is watching.
 func (s *Server) streamDownloads(w http.ResponseWriter, r *http.Request) {
-	ch, cancel := s.downloads.Subscribe()
+	ch, cancel := s.Downloads.Subscribe()
 	defer cancel()
 	send := sse(w)
 	for {

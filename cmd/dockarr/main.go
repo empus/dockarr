@@ -29,8 +29,10 @@ import (
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/requests"
 	"github.com/empus/dockarr/internal/secrets"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
@@ -104,6 +106,8 @@ func run() error {
 		Dir:         stackDir,
 		AppData:     filepath.Join(cfg.ConfigDir, "appdata"),
 		HostAppData: filepath.Join(cfg.HostDir, "appdata"),
+		Backups:     filepath.Join(cfg.ConfigDir, "backups"),
+		HostBackups: filepath.Join(cfg.HostDir, "backups"),
 		Self:        selfURL(cfg),
 		// On a Mac, Docker's "host" network is Docker Desktop's VM.
 		NoHostNetwork: runtime.GOOS == "darwin",
@@ -112,8 +116,11 @@ func run() error {
 
 	wirer := wiring.New(stk, host.CLI{})
 	wizard := setup.New(st, stk, host.CLI{}, machine(), wirer)
-	healer := heal.New(wizard, wirer)
+	hub := downloads.New(wirer.Access)
+	healer := heal.New(wizard, wirer, hub)
 	go healer.Run(ctx)
+	go wizard.RunBackups(ctx)
+	go wizard.RunUpdateChecks(ctx)
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
 	go purgeSessions(ctx, st)
@@ -125,7 +132,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: requests.New(wirer.Access), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}

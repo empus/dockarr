@@ -16,6 +16,7 @@ import (
 	"github.com/empus/dockarr/internal/docker"
 	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
+	"github.com/empus/dockarr/internal/requests"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
@@ -38,6 +39,10 @@ type Deps struct {
 	Wirer    *wiring.Wirer
 	Tasks    *tasks.Registry
 	Heal     *heal.Job
+	// Downloads reads the Downloads page's data.
+	Downloads *downloads.Hub
+	// Requests reads and decides Seerr's requests.
+	Requests *requests.Client
 	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
 	Version  string
@@ -51,8 +56,6 @@ type Server struct {
 	limiter *auth.Limiter
 	// tautulli reads the Statistics page's data.
 	tautulli *tautulli.Client
-	// downloads reads the Downloads page's data.
-	downloads *downloads.Hub
 }
 
 const securityScheme = "session"
@@ -79,9 +82,6 @@ func New(d Deps) *Server {
 	s.tautulli = tautulli.New(func(ctx context.Context) (string, string, error) {
 		return s.Wirer.Endpoint(ctx, "tautulli")
 	})
-	s.downloads = downloads.New(func(ctx context.Context, id string) (wiring.Access, error) {
-		return s.Wirer.Access(ctx, id)
-	})
 	s.api.UseMiddleware(s.sessionMiddleware)
 
 	s.registerAuth()
@@ -98,6 +98,9 @@ func New(d Deps) *Server {
 	s.registerHeal()
 	s.registerStats()
 	s.registerDownloads()
+	s.registerRequests()
+	s.registerBackups()
+	s.registerUpdates()
 	s.registerLiveTV()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireUser(s.streamDownloads))

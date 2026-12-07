@@ -12,7 +12,16 @@ ports:
 volumes:
   - {source: appdata, target: /config}
 needs_global: [app_password]
+settings:
+  - key: replace_stalled
+    label: Replace stalled downloads
+    type: bool
+    default: "false"
+    help: >-
+      A download with no progress for an hour is removed through Sonarr or Radarr, which blocklist the release and
+      search for another. Private torrents stay in qBittorrent, so their seeding isn't cut short. Cleanuparr's other
+      cleaners stay as you set them. Connect apps sends it.
 env:
   PORT: "11011"
   UMASK: "022"
-notes: Setup → Apps creates its login (the app login) and connects it to Sonarr, Radarr and qBittorrent. Its cleaners stay off until you turn them on in Cleanuparr.
+notes: Setup → Apps creates its login (the app login) and connects it to Sonarr, Radarr and qBittorrent. Its cleaners stay off until you turn them on in Cleanuparr, except the stalled-download rule its setting adds.

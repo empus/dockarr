@@ -9,6 +9,8 @@ run_as_user: true
 healthcheck: true
 volumes:
   - {source: appdata, target: /config}
+backup_exclude:
+  - "resources"
 env:
   TZ: '{{ global "tz" }}'
   RECYCLARR_API_KEY: '{{ secret "api_key" }}'

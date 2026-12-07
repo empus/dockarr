@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -60,6 +62,9 @@ func (s *Service) checkScratch(ctx context.Context, w io.Writer, e *env) []Check
 	guard.Status, guard.Detail = OK, fmt.Sprintf("pause at %d%%, resume below %d%%", pause, resume)
 	if resume >= pause || pause > 98 || resume < 10 {
 		guard.Status, guard.Detail = Fail, "the resume level must be below the pause level (and pause at most 98%)"
+	} else if n := len(slices.Concat(slices.Collect(maps.Values(s.guardPaused(ctx)))...)); n > 0 {
+		guard.Status = Warn
+		guard.Detail += fmt.Sprintf(" · downloads paused now: %d, until the disk is below %d%%", n, resume)
 	}
 
 	raw, err := s.machine.Shell(ctx, w, probeScript(dir))

@@ -4,7 +4,8 @@
 // qBittorrent on gluetun's network and the VPN's port, asks trackers again
 // for stalled torrents, clears the backoff Sonarr, Radarr and Prowlarr put
 // on download clients and indexers once their dependency works again, and
-// turns on new Live TV channels in Plex. It watches the apps' health, and
+// turns on new Live TV channels in Plex. It pauses downloads while the
+// scratch disk is too full (setup/guard.go). It watches the apps' health, and
 // sends what it can't fix to Discord and Pushover (notify.go).
 //
 // It's a repair layer, not something the stack depends on: while dockarr is
@@ -44,6 +45,7 @@ type Job struct {
 	setup  *setup.Service
 	wirer  *wiring.Wirer
 	notify func(context.Context, notify.Message) error // nil sends nothing
+	dl     setup.Downloads
 
 	mu      sync.Mutex
 	events  []Event // newest first
@@ -52,7 +54,9 @@ type Job struct {
 }
 
 // New returns the job; start it with Run.
-func New(s *setup.Service, w *wiring.Wirer) *Job { return &Job{setup: s, wirer: w, notify: s.Notify} }
+func New(s *setup.Service, w *wiring.Wirer, d setup.Downloads) *Job {
+	return &Job{setup: s, wirer: w, notify: s.Notify, dl: d}
+}
 
 // Run runs a round every minute until ctx ends.
 func (j *Job) Run(ctx context.Context) {
@@ -76,6 +80,7 @@ func (j *Job) Once(ctx context.Context) {
 		return
 	}
 	j.setup.WatchApps(ctx, j.note)
+	j.setup.Guard(ctx, j.dl, j.note)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
 	j.mu.Lock()

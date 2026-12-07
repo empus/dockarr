@@ -154,9 +154,13 @@ type Manifest struct {
 	Devices     []string          `yaml:"devices" json:"-"`
 	Sysctls     map[string]string `yaml:"sysctls" json:"-"`
 	Volumes     []Volume          `yaml:"volumes" json:"-"`
-	Env         map[string]string `yaml:"env" json:"-"` // values are text/template; see stack.Render
-	Files       []ConfigFile      `yaml:"files" json:"-"`
-	INI         *INIPatch         `yaml:"ini" json:"-"`
+	// BackupExclude are paths in the app data folder left out of backups
+	// (caches, logs, artwork the app downloads again) and kept as they are
+	// on restore.
+	BackupExclude []string          `yaml:"backup_exclude" json:"-"`
+	Env           map[string]string `yaml:"env" json:"-"` // values are text/template; see stack.Render
+	Files         []ConfigFile      `yaml:"files" json:"-"`
+	INI           *INIPatch         `yaml:"ini" json:"-"`
 
 	templates map[string]*template.Template
 	files     map[string]*template.Template
@@ -264,13 +268,13 @@ func (c *Catalog) Get(id string) (*Manifest, bool) {
 	return m, ok
 }
 
-// ImageFor is the image to run on a Docker host of this CPU architecture
+// TagFor is the catalog's tag for a Docker host of this CPU architecture
 // (as Go names it, e.g. "amd64" or "arm64").
-func (m *Manifest) ImageFor(arch string) string {
+func (m *Manifest) TagFor(arch string) string {
 	if arch == "arm64" && m.ARM64Tag != "" {
-		return m.Image + ":" + m.ARM64Tag
+		return m.ARM64Tag
 	}
-	return m.Image + ":" + m.Tag
+	return m.Tag
 }
 
 // Template returns the parsed template for an env var.
@@ -350,6 +354,11 @@ func (c *Catalog) prepare(m *Manifest) error {
 	for _, v := range m.Volumes {
 		if !path.IsAbs(v.Target) || (v.Source != SourceAppData && v.Source != SourceData && v.Source != SourceScratch && !path.IsAbs(v.Source)) {
 			return fmt.Errorf("invalid volume %+v", v)
+		}
+	}
+	for _, p := range m.BackupExclude {
+		if c := path.Clean(p); c != p || path.IsAbs(p) || p == "." || strings.HasPrefix(p, "..") || strings.ContainsAny(p, "'\n") {
+			return fmt.Errorf("invalid backup_exclude %q (needs a clean relative path)", p)
 		}
 	}
 	for _, f := range m.Files {

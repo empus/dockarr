@@ -37,13 +37,13 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 | **5 VPN** | Choose your provider (ProtonVPN by default, Private Internet Access, AirVPN, Mullvad, NordVPN, Surfshark, Windscribe, IVPN, or **Custom** for your own WireGuard server) and the connection (WireGuard by default, or OpenVPN), then fill in what it asks for: only the fields that provider needs are shown, with a note on where to get them and how it forwards ports. Optionally choose server locations (countries, or regions for PIA and Windscribe), and for AirVPN, Windscribe or a custom server the port you reserved for incoming connections. **Which apps use it** has a switch for qBittorrent and SABnzbd (below) | **Connect** (`d`) deploys gluetun and waits for the tunnel, and for a forwarded port with ProtonVPN and PIA. A live status line shows the tunnel, exit IP, location and forwarded port, refreshed every 5 seconds; when it changes, the checks run again by themselves. Checks: tunnel up (and which provider), exit IP and country, no leak of your own IP, forwarded port (skipped for providers without port forwarding). dockarr pins the server the VPN connects to (shown as *Pinned server*), so your exit IP stays the same across restarts, and moves to another only when it keeps failing; **Switch server** (`s`) moves now. **Test kill switch** (`k`) briefly stops the tunnel and confirms nothing gets out |
 | **6 qBittorrent** | Choose the **app login**, one username and password for every app's web UI, the download limit, and whether it goes through the VPN | **Deploy and configure** (`d`) starts qBittorrent inside the VPN (or not, if you turned that off) and sets its folders, queue, login and listen port, and creates the TV and movie categories, each saving into its folder. **Sync port** (`y`) sets the forwarded port again, on the VPN's interface. It's offered when they differ, or when qBittorrent is bound to `lo`, which gluetun does while its tunnel is down and leaves qBittorrent unable to reach peers or trackers. dockarr also syncs it by itself after anything it does that restarts gluetun or qBittorrent. The check fails if qBittorrent's login isn't the current app login, e.g. after you change the password; **Deploy and configure** sets it again |
 | **7 Usenet** | Only with SABnzbd on. Your provider's news server, port (563 for SSL), username, password and connections | **Deploy and connect** (`d`) starts SABnzbd, adds your server over SSL, sets downloads in progress to `/scratch/usenet` and finished ones to the share's usenet folder with a folder per category, and adds SABnzbd to Sonarr and Radarr |
-| **8 Apps** | The app login, if you didn't set it in step 6 (it's the same setting). Optionally an OpenSubtitles.com login for Bazarr; run **Deploy and connect** again after adding it. The [quality profile](#quality-profile) and file sizes (Recyclarr's settings) | **Deploy and connect** (`d`) deploys Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr, Unpackerr, Recyclarr, qbit_manage and Cleanuparr (applying pending changes, starting stopped ones), then connects them; see [App wiring](#app-wiring). Its checks try each app's login and its own connection tests, and pass on the app's health warnings, one per line; FlareSolverr, Unpackerr, Recyclarr, qbit_manage and Cleanuparr must be running. With Recyclarr on, a check per app says how many shows or movies use another profile, and offers **Move shows to the profile** (`m`) or **Move movies to the profile** (`v`) |
+| **8 Apps** | The app login, if you didn't set it in step 6 (it's the same setting). Optionally an OpenSubtitles.com login for Bazarr; run **Deploy and connect** again after adding it. The [quality profile](#quality-profile) and file sizes (Recyclarr's settings). [Seeding limits](#seeding-limits) (qbit_manage) and whether to replace stalled downloads (Cleanuparr) | **Deploy and connect** (`d`) deploys Sonarr, Radarr, Prowlarr, Bazarr, FlareSolverr, Unpackerr, Recyclarr, qbit_manage and Cleanuparr (applying pending changes, starting stopped ones), then connects them; see [App wiring](#app-wiring). Its checks try each app's login and its own connection tests, and pass on the app's health warnings, one per line; FlareSolverr, Unpackerr, Recyclarr, qbit_manage and Cleanuparr must be running. With Recyclarr on, a check per app says how many shows or movies use another profile, and offers **Move shows to the profile** (`m`) or **Move movies to the profile** (`v`) |
 | **9 Indexers** | Add the private trackers and Usenet indexers you have accounts with: **Add indexer** (`a`), choose *Torrent trackers* or *Usenet indexers (NZB)* (arrow keys switch between them), search Prowlarr's list, fill in what it asks for (usually a username and password, an API key, or a cookie), then **Add and test**. Usenet indexers are Prowlarr's Newznab sites (NZBgeek, DrunkenSlug…), with their address filled in. Not in the list? **Add your own** takes a name, the site's address and API key, for any Newznab (Usenet) or Torznab (torrent) site. You can rename any indexer; the name is what Sonarr and Radarr show. **Priority** (1 to 25, 1 highest) decides which indexer Sonarr and Radarr prefer when releases are otherwise equal: Usenet indexers start at 1 and torrent trackers at 10, so Usenet wins ties. Each indexer in the list shows its priority. **Edit** changes an indexer's settings (saved passwords and keys aren't shown: leave them empty to keep them), and **Remove** deletes it after you confirm | Prowlarr signs in to the tracker to test it before adding it, then syncs it to Sonarr and Radarr straight away, so the checks go green without a manual sync; a wrong login shows the site's own reply, e.g. *Invalid passkey/username!*. A pass key or API key isn't your password: copy it from your account on the site. Check the values before adding: every try signs in to the site, and trackers lock you out after a few failed logins (FileList for an hour). A tracker behind Cloudflare is sent through FlareSolverr and tried again. **Test** on each indexer has Prowlarr test it now. Every add, edit and removal syncs to Sonarr and Radarr (a removed indexer disappears from them too). The checks list the indexers and any Prowlarr has seen failing, warn about a Usenet indexer while SABnzbd is off (or a tracker while qBittorrent is off), and whether Sonarr and Radarr have received them; if one hasn't, **Sync now** (`s`) is offered as its fix |
 | **10 Plex** | Three parts: **Sign in with Plex** (`i`) in the plex.tv window that opens; choose one of your Plex servers or *A new Plex Media Server in the stack* (chosen already if you turned Plex on in the Services step); then **Set up Plex** (`d`) | dockarr keeps the Plex token encrypted. For your own server it uses the address on your network that Plex reports. For a new one, **Set up Plex** starts Plex on the host's network (with port 32400 published instead on a Mac), signs it in to your account with a claim token, tells it its LAN address, and adds *TV Shows* and *Movies* libraries for your library folders (read-only). Then it starts Tautulli, connected to the server with the app login, and adds a Plex connection to Sonarr and Radarr so Plex rescans what they import. When your own Plex sees the share at another path, dockarr maps the paths by matching the library folder's name. Checks: the account, the server (claimed, reachable), its TV and Movies libraries, and Tautulli (running, and answering dockarr's API key) |
 | **11 Live TV** | Only with Tunarr, Dispatcharr or MediaMTX on. With MediaMTX, a **streaming password** for OBS and your cameras, and the names of your **live streams**. Optionally, whether Dispatcharr goes **through the VPN** | **Deploy and connect** (`d`) finds this server's LAN address, deploys the Live TV apps, sets each up (see [Live TV](#live-tv)) and adds them to Plex. **Register in Plex** (`r`) adds them to Plex again, or turns on new channels. Below the checks, **Your channels** lists Dispatcharr's IPTV sources (**Add source**, `i`) and MediaMTX's streams with what to enter in OBS. Checks: each app (running, connected to Plex's libraries, signed in, limited to your network, its sources and channels, which streams are live), and for Tunarr and Dispatcharr, that Plex has the tuner, reaches it, and has its channels on |
 | **12 Domain** | Only with Traefik or the Cloudflare tunnel on. Your domain (on Cloudflare) first, then a Cloudflare API token: **Create the token in Cloudflare** opens Cloudflare's token page pre-filled, and the step lists what to add there, naming your domain as the zone to allow. Under **Options**, this server's LAN IP and dockarr's own subdomain. For public access, Seerr's subdomain and **Other names** (`request` by default) | Two stages. **Names on your network: Set up names** (`d`) finds this server's LAN address, then creates a DNS record for each app's name (its *Subdomain* setting, e.g. `sonarr.example.com`) pointing to it, and starts Traefik, which serves them over HTTPS with one wildcard Let's Encrypt certificate. **Public access to Seerr (optional):** the **Publish Seerr on the internet** switch turns the Cloudflare tunnel on; **Set up public access** (`p`) creates a tunnel named `dockarr`, points Seerr's names at it (e.g. `seerr.example.com` and `request.example.com`), starts cloudflared and waits for it to connect. A live status line shows the tunnel's connection, and the checks re-run when it changes. Turning the switch off leaves Seerr published until **Stop public access** (`p`) removes cloudflared and points its names back at the server. Each stage has a folded **DNS records** table (open when a record is in the way): each name's record now, what dockarr sets, and its status. Both actions also remove dockarr's own records for names no app uses any more (see [Names and DNS](#names-and-dns)). Checks: the token, the records, the certificate, whether your network resolves the names (see below), and with public access on, the tunnel's connection and Seerr's public records |
 | **13 Requests** | Only with Seerr on. Nothing to enter | **Set up Seerr** (`d`) starts Seerr and signs it in with your Plex account, which becomes its admin. It connects your Plex server and turns on its TV and Movies libraries, adds Sonarr and Radarr with the [quality profile](#quality-profile) and your library folders, and sets its public address. Your Plex users sign in with their own Plex accounts |
-| **14 Notifications** | Optional: a Discord webhook URL, Pushover's user key and application token, or both. Whether to hear about repairs too | Checks the webhook and the keys without sending anything (the webhook's name, Pushover's devices); warns if neither is set up. **Send a test** (`t`) sends one to each. See [Notifications](#notifications). **Finish setup** marks the wizard done and opens the Overview with a *Setup complete* message |
+| **14 Notifications** | Optional: a Discord webhook URL, Pushover's user key and application token, or both. Whether to hear about repairs too | Checks the webhook and the keys without sending anything (the webhook's name, Pushover's devices); warns if neither is set up. **Send a test** (`t`) sends one to each. With Seerr on, it also checks that Seerr sends new requests to the same places; **Send Seerr’s requests here** (`s`) sets that up when it doesn't (the wiring keeps it so). See [Notifications](#notifications). **Finish setup** marks the wizard done and opens the Overview with a *Setup complete* message |
 
 **Steps for services you turned off are skipped.** They show *skipped* in the list, and **Continue** and **Back** pass over them. Turning a service on in step 1 brings its step back.
 
@@ -78,10 +78,26 @@ Some settings only reach the apps this way and change nothing in `compose.yaml`:
 | **SABnzbd** | Your Usenet server over SSL. Downloads in progress in `/scratch/usenet`, finished ones in the share's usenet folder, in `tv` and `movies` folders (your categories) |
 | **Unpackerr** | Sonarr's and Radarr's addresses, keys and download folder, through its environment. It keeps the downloaded archives (they may still be seeding) |
 | **Recyclarr** | The [quality profile](#quality-profile) and its file sizes in Sonarr and Radarr, synced on every wiring pass and every night. It never deletes custom formats or profiles |
-| **qbit_manage** | A `config.yml` that only tags torrents (by tracker, tracker errors, no hardlinks). Orphan and unregistered clean-up, the recycle bin, share-limit clean-up and category moves are all off, so it never deletes or moves anything. Its web UI uses the app login |
-| **Cleanuparr** | Its login (the app login), created on its first start, and Sonarr, Radarr and qBittorrent. Its cleaners keep their defaults, off: they remove downloads, so turn on only what you want in Cleanuparr itself |
+| **qbit_manage** | A `config.yml` that tags torrents (by tracker, private, tracker errors, no hardlinks) and applies your [seeding limits](#seeding-limits). Orphan and unregistered clean-up, the recycle bin, share-limit clean-up and category moves are all off, so it never deletes or moves anything. Its web UI uses the app login |
+| **Cleanuparr** | Its login (the app login), created on its first start, and Sonarr, Radarr and qBittorrent. Its cleaners keep their defaults, off: they remove downloads, so turn on only what you want in Cleanuparr itself. The one exception is its **Replace stalled downloads** setting (see [Seeding limits](#seeding-limits)) |
 | **Tautulli** | Your Plex server and token, the app login, and an API key dockarr generates for the [Statistics](#statistics) page, through its environment |
 | **Seerr** | Set up in step 13: your Plex account as admin, the Plex server and libraries, Sonarr and Radarr with the quality profile, its public address. Until Recyclarr has added the profile, Seerr keeps the one it has. Once it's set up, every wiring pass keeps its Plex server, Sonarr, Radarr and public address current. It never turns libraries back on that you turned off in Seerr |
+
+### Seeding limits
+
+qbit_manage's **Seeding limits** setting (in step 8, and on qbit_manage's page and the Stack page) decides how long Sonarr's and Radarr's torrents seed. Torrents in other categories, such as ones you add yourself, are never touched.
+
+| Preset | Private torrents | Public torrents |
+|---|---|---|
+| **Seed until you remove them** (default) | No limit | No limit |
+| **Balanced** | At least 14 days, then stop at ratio 2 or 30 days | Stop at ratio 1 or 7 days |
+| **Light** | Stop at 14 days | Stop at ratio 1 or 2 days |
+
+Fourteen days meets the hit-and-run rules of most private trackers; check yours if it asks for longer. qbit_manage tags private torrents `private` and sets each torrent's limits in qBittorrent, which stops it when it reaches them. A stopped torrent stays in qBittorrent with its files, and nothing is deleted: since Sonarr and Radarr import with hardlinks, a finished torrent takes no extra space while its files are in your library. Remove torrents yourself in qBittorrent when you want.
+
+Cleanuparr's **Replace stalled downloads** (off by default) adds a stall rule to Cleanuparr and turns its queue cleaner on: a download that makes no progress for an hour (12 checks, 5 minutes apart) is removed through Sonarr or Radarr, which blocklist that release and search for another. Private torrents stay in qBittorrent, so they still count as seeding. Turning it off turns only that rule off.
+
+A changed setting reaches the apps with **Connect apps** (the Stack page offers it) or **Deploy and connect**; it's sent in the output, e.g. *writing config.yml: balanced seeding limits*.
 
 ### Quality profile
 
@@ -159,6 +175,25 @@ Every chart has a **Table** button that shows its numbers as a table. Hover a ch
 
 The charts are built from up to 100,000 plays per range; a longer history shows a note and leaves the oldest out. Tautulli's top lists and the History tab filter by date in Tautulli's own time zone, so with the browser in another one their edges can differ from the charts' by a few hours.
 
+## Requests
+
+**Requests** (`g r`, shown while Seerr is on) lists what your Plex users asked for in Seerr, newest first, with each title's poster, who asked and when, and for a series which seasons. It opens on the ones **Waiting** for approval; **All**, **Downloading**, **Available** and **Failed** show the rest. **Approve** sends one to Sonarr or Radarr as Seerr does; **Decline** asks first. Made for a phone: it's on the bottom bar.
+
+New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Setup → Notifications), along with when one is approved automatically, becomes available or fails.
+
+## Backups
+
+**Backups** (`g b`; on a phone, through Search) keeps a copy of every app's data and dockarr's own database.
+
+- **Daily**, at 4am by default: each app is stopped for the moment its folder is read, so its databases are consistent, then started again. An app other apps share the network of (gluetun) is read while it runs. dockarr's database is copied while it runs.
+- **What's left out:** caches, logs and artwork the apps download again (Plex's *Metadata* and *Media*, Sonarr's and Radarr's *MediaCover*, the apps' own *Backups* folders).
+- **Where:** on this server in `/opt/dockarr/backups/<app>/`, and a copy in `backups/dockarr/` on the data share (change or turn off the copy in *Schedule*). The newest 7 of each app's are kept in both places; older ones are removed. dockarr never touches other files in those folders.
+- **Back up now** (`b`) backs up everything; **Back up** on a row backs up that app only.
+- **Restore…** lists an app's backups. Restoring one backs up the app's current data first (so you can go back), stops it, puts its folder back as it was, keeps what backups leave out, and starts it again. Anything the app did since that backup is undone.
+- A backup that fails is sent as a [notification](#notifications).
+
+**dockarr's own database** isn't restored from the page, since dockarr is using it. To restore it, stop dockarr, copy `dockarr-<time>.db` over `/opt/dockarr/dockarr.db`, and start it. Its secrets are sealed with `/opt/dockarr/secret.key`, which isn't backed up (a copy next to the database would unseal them): keep your own copy of it somewhere safe.
+
 ## Self-heal
 
 Every minute dockarr repairs what commonly breaks a running stack after a VPN blip or a restart. It only acts once it has confirmed the cause is gone, and the Overview lists what it did.
@@ -174,6 +209,7 @@ Every minute dockarr repairs what commonly breaks a running stack after a VPN bl
 | | A Prowlarr indexer is on backoff, but Prowlarr has it working | Tests it (at most hourly) |
 | Prowlarr | A tracker is on backoff | Tests it at most every 6 hours. If it fails to sign in, dockarr stops testing it, because more failed logins could lock the account, and shows it in red: check its login in Setup → Indexers |
 | Live TV channels | Tunarr or Dispatcharr has a channel Plex hasn't seen before, and its guide has it | Turns it on in Plex and reloads the guide. Channels you turned off in Plex stay off. A new channel the guide lacks is looked at again within the hour, or as soon as the channels change |
+| Scratch disk | The scratch disk is at the *pause* level (85% by default) | Pauses every unfinished download in qBittorrent and SABnzbd (downloading, stalled or queued), and any that arrive while it stays that full, and [tells you](#notifications). Seeding isn't touched. Below the *resume* level (70%) it resumes exactly the ones it paused; ones you paused stay paused. It remembers them across restarts, and never deletes anything. Setup → Scratch disk shows how many are paused |
 | Apps' health | An app that's on has been unhealthy (its health check fails) or kept restarting for 2 minutes. An app you stopped isn't counted | Nothing: it [tells you](#notifications), and again when the app works again. If it's Gluetun, the VPN is down |
 
 A test that fails makes Sonarr, Radarr and Prowlarr wait longer before trying again, which is why dockarr tests only when the dependency works. Self-heal never applies stack changes. When it moves the VPN, gluetun switches live and the new server is written into `compose.yaml`, so a restart keeps it. While dockarr is stopped the stack keeps running; it just isn't repaired. It pauses while a setup task runs.
@@ -186,6 +222,8 @@ dockarr sends what it can't fix to Discord, Pushover or both (Setup → Notifica
 - an app that stays unhealthy or keeps restarting, and the VPN going down,
 - and, once something of that app works again, that it's over.
 
+With Seerr on, Seerr sends new requests (and when they're approved automatically, available or failed) to the same Discord webhook and Pushover keys; dockarr sets up its Discord and Pushover agents. Request types you change in Seerr are kept.
+
 Each problem is sent once while it lasts, not every minute. Turn on **Also tell me what dockarr fixes by itself** to hear about each repair too; on Pushover those are quiet. A message that can't be delivered is logged, and the event is on the Overview anyway. The webhook and keys are secrets: encrypted, never shown again, and the webhook must be one of Discord's.
 
 ## Apps
@@ -193,6 +231,13 @@ Each problem is sent once while it lasts, not every minute. Turn on **Also tell 
 - **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
 - **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text too (the light still shows it). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
+- **Check for updates** (`c`) looks for newer versions now; apps with one are marked *update*.
+
+### Updates
+
+dockarr pins every app to an exact version. Every 12 hours (and with **Check for updates**) it reads each app's versions from its image registry and finds the newest of the same kind: `4.0.20.3014-ls8` can become `4.0.21.3020-ls9`, never `latest`, `develop` or a beta. A [notification](#notifications) lists new ones, once each. LinuxServer's images also get weekly rebuilds of the same app version (the `-ls` number), which count as updates.
+
+Nothing updates by itself. On the app's page, **Update to …** (`u`) backs up its data, moves it to the new version and recreates it; a version whose first number changes is flagged, since that usually means bigger changes. **Roll back** (`b`) undoes the last update. When a later dockarr pins a newer version than the one you updated to, dockarr's wins.
 
 Selecting an app opens its detail page:
 
@@ -213,7 +258,8 @@ Selecting an app opens its detail page:
 |---|---|---|
 | **Start** / **Stop** | `s` | Starts a stopped container, or stops a running one (after you confirm). dockarr won't stop itself. |
 | **Restart** | `r` | Restarts the container after you confirm. |
-| **Update** | `u` | Stack apps only. Pulls the pinned image and recreates the container, showing the output live. |
+| **Update to …** / **Pull image** | `u` | Stack apps only. With a newer version found (see [Updates](#updates)), updates to it: dockarr backs up the app's data, switches it to the new version and recreates it, showing the output live. Otherwise pulls the pinned image again and recreates the container. |
+| **Roll back** | `b` | After an update: puts the app's data back as it was just before (backing up the current data first) and returns it to the version it had. |
 
 Start, stop and restart work on any container. qBittorrent (and SABnzbd, when you route it through the VPN) runs inside gluetun's network, which Docker ties to one gluetun container. So restarting or starting gluetun recreates gluetun and qBittorrent together, and if qBittorrent won't start because gluetun was replaced, dockarr recreates it so it joins the current gluetun. Update is only shown for apps in the `dockarr-stack` project, because dockarr owns their definition. A stack app you stop stays stopped, even across reboots (`restart: unless-stopped`), until you start it or apply the stack.
 
@@ -286,12 +332,12 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g w` / `g a` / `g c` / `g t` / `g s` | Go to Overview / Setup / Apps / Statistics / Stack / Settings |
+| `g o` / `g w` / `g a` / `g q` / `g c` / `g r` / `g b` / `g t` / `g s` | Go to Overview / Setup / Apps / Downloads / Statistics / Requests / Backups / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |
 | `/` | Focus the page's filter box |
-| `s` / `r` / `u` | On an app page: start or stop, restart, update |
+| `s` / `r` / `u` / `b` | On an app page: start or stop, restart, update, roll back |
 | `a` | On the Stack page: review and apply changes |
 | `.` / `,` | On the Stack page: next / previous group of apps |
 | `e` | On the Stack page: show or hide the shared settings |
@@ -325,7 +371,7 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Statistics, Stack, Settings, Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Queue, Statistics, Requests, Settings, Search; the pages whose services are off are left out, and Backups and Stack are reached through Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
 
 - **Setup:** a menu at the top picks the step (with each step's status light), and DNS records show as stacked blocks instead of a table.
 - **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.

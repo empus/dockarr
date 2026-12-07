@@ -91,13 +91,13 @@
   type: int
   default: "85"
   required: true
-  help: When the scratch disk is this full, new downloads are paused.
+  help: When the scratch disk is this full, dockarr pauses every download that isn't finished, and any that arrive while it stays this full. Seeding isn't affected.
 - key: scratch_resume_pct
   label: Resume downloads at (% full)
   type: int
   default: "70"
   required: true
-  help: Paused downloads resume once the scratch disk is back below this.
+  help: Once the scratch disk is back below this, dockarr resumes the downloads it paused. Ones you paused stay paused.
 - key: domain
   label: Domain
   type: string
@@ -150,3 +150,32 @@
   type: bool
   default: "false"
   help: Problems it can't fix, and when they're over, are always sent. With this on, each self-heal repair is sent too, quietly.
+- key: backup_daily
+  label: Back up every day
+  type: bool
+  default: "true"
+  help: Backs up every app's data and dockarr's own database. Each app is stopped for the moment its folder is read.
+- key: backup_hour
+  label: At (hour, 0–23)
+  type: int
+  default: "4"
+  required: true
+  when: {backup_daily: ["true"]}
+- key: backup_keep
+  label: Backups to keep
+  type: int
+  default: "7"
+  required: true
+  help: How many of each app's backups to keep, on this server and on the share. Older ones are removed.
+- key: backup_share
+  label: Copy backups to the share
+  type: bool
+  default: "true"
+  help: A copy on the data share survives losing this server.
+- key: backup_share_dir
+  label: Folder on the share
+  type: relpath
+  default: backups/dockarr
+  required: true
+  when: {backup_share: ["true"]}
+  help: Inside the data share. Created if it doesn't exist.

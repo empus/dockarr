@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	"github.com/empus/dockarr/internal/secrets"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store/sqlite"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestPlexMap(t *testing.T) {
@@ -82,10 +84,11 @@ func newTestWirer(t *testing.T, d *recDocker) (*Wirer, *stack.Manager, string) {
 
 func port(srv *httptest.Server) string { return srv.URL[strings.LastIndex(srv.URL, ":")+1:] }
 
-// qbit_manage gets a config with only tagging on, written once per change.
+// qbit_manage gets a config with tagging on and nothing deleted, written
+// once per change.
 func TestQbitManageConfig(t *testing.T) {
 	d := &recDocker{}
-	w, _, dir := newTestWirer(t, d)
+	w, stk, dir := newTestWirer(t, d)
 	os.MkdirAll(filepath.Join(dir, "appdata", "qbit_manage"), 0o755)
 	ctx := context.Background()
 	r, _ := w.start(ctx, func(_ context.Context, rel string) string { return strings.ToUpper(rel[:1]) + rel[1:] })
@@ -103,6 +106,94 @@ func TestQbitManageConfig(t *testing.T) {
 	}
 	if n := strings.Count(strings.Join(d.runs, "\n"), "restart qbit_manage"); n != 1 {
 		t.Errorf("restarted %d times, want once (only when the config changed)", n)
+	}
+
+	if strings.Contains(string(raw), "share_limits:\n") || !strings.Contains(string(raw), "share_limits: false") {
+		t.Errorf("no preset, but share limits are set:\n%s", raw)
+	}
+
+	// A preset adds share limits for Sonarr's and Radarr's categories that
+	// stop torrents, never remove them, and keeps private ones 14 days.
+	stk.UpdateService(ctx, "qbit_manage", nil, map[string]string{"seeding": "balanced"})
+	r, _ = w.start(ctx, func(_ context.Context, rel string) string { return rel })
+	if err := r.wireQbitManage(ctx, &out); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(filepath.Join(dir, "appdata", "qbit_manage", "config.yml"))
+	var cfg struct {
+		Commands    map[string]any
+		Settings    map[string]any
+		ShareLimits map[string]map[string]any `yaml:"share_limits"`
+	}
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("config.yml isn't valid YAML: %v\n%s", err, raw)
+	}
+	priv, pub := cfg.ShareLimits["private"], cfg.ShareLimits["public"]
+	if cfg.Commands["share_limits"] != true || cfg.Settings["private_tag"] != "private" || priv == nil || pub == nil {
+		t.Fatalf("share limits missing:\n%s", raw)
+	}
+	for _, g := range []map[string]any{priv, pub} {
+		if g["cleanup"] != false || g["share_limit_action"] != "Stop" || fmt.Sprint(g["categories"]) != "[tv movies]" {
+			t.Errorf("group = %v", g)
+		}
+	}
+	if priv["min_seeding_time"] != "14d" || priv["max_seeding_time"] != "30d" || pub["max_seeding_time"] != "7d" || pub["max_ratio"] != 1.0 {
+		t.Errorf("private %v, public %v", priv, pub)
+	}
+}
+
+// Cleanuparr's stall rule is added and turned on with the setting, and only
+// dockarr's rule is turned off without it.
+func TestWireStalled(t *testing.T) {
+	var mu sync.Mutex
+	qc := map[string]any{"enabled": false, "cronExpression": "0 0/5 * * * ?"}
+	rules := []map[string]any{{"id": "u1", "name": "Mine", "enabled": true}}
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		switch r.Method + " " + r.URL.Path {
+		case "GET /queue-rules/stall":
+			json.NewEncoder(w).Encode(rules)
+		case "POST /queue-rules/stall":
+			body["id"] = "d1"
+			rules = append(rules, body)
+		case "PUT /queue-rules/stall/d1":
+			rules[1] = body
+		case "GET /configuration/queue_cleaner":
+			json.NewEncoder(w).Encode(qc)
+		case "PUT /configuration/queue_cleaner":
+			qc = body
+		default:
+			http.Error(w, "unexpected", http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	a := api{http: srv.Client(), base: srv.URL}
+	ctx := context.Background()
+	if err := wireStalled(ctx, io.Discard, a, false); err != nil || len(calls) != 1 {
+		t.Fatalf("off with no rule of dockarr's: %v %v", err, calls)
+	}
+	for range 2 {
+		if err := wireStalled(ctx, io.Discard, a, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if qc["enabled"] != true || qc["cronExpression"] != "0 0/5 * * * ?" || len(rules) != 2 || rules[1]["name"] != stallRule ||
+		rules[1]["deletePrivateTorrentsFromClient"] != false || rules[1]["enabled"] != true {
+		t.Fatalf("on: cleaner %v, rules %v", qc, rules)
+	}
+	if n := strings.Count(strings.Join(calls, "\n"), "POST"); n != 1 {
+		t.Errorf("rule added %d times", n)
+	}
+	if err := wireStalled(ctx, io.Discard, a, false); err != nil {
+		t.Fatal(err)
+	}
+	if rules[1]["enabled"] != false || rules[0]["enabled"] != true || qc["enabled"] != true {
+		t.Errorf("off: rules %v, cleaner %v", rules, qc)
 	}
 }
 

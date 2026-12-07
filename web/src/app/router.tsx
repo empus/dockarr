@@ -1,3 +1,4 @@
+import { BackupsPage } from '../features/backups/BackupsPage'
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { useAuthStatus } from '../api/queries'
 import { AppShell } from '../components/layout/AppShell'
@@ -6,6 +7,7 @@ import { AppsPage } from '../features/apps/AppsPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { DownloadsPage } from '../features/downloads/DownloadsPage'
 import { validateDownloadsSearch } from '../features/downloads/search'
+import { RequestsPage } from '../features/requests/RequestsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SetupPage } from '../features/setup/SetupPage'
@@ -39,6 +41,7 @@ const routes = [
     validateSearch: (s: Record<string, unknown>): { setup?: 'done' } => (s.setup === 'done' ? { setup: 'done' } : {}),
   }),
   createRoute({ getParentRoute: () => root, path: '/apps', component: AppsPage }),
+  createRoute({ getParentRoute: () => root, path: '/requests', component: RequestsPage }),
   createRoute({
     getParentRoute: () => root,
     path: '/apps/$name',
@@ -71,6 +74,7 @@ const routes = [
     component: StackPage,
     validateSearch: (s: Record<string, unknown>): { cat?: string } => (typeof s.cat === 'string' ? { cat: s.cat } : {}),
   }),
+  createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
 ] as const
 

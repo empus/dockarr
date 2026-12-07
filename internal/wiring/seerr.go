@@ -101,7 +101,8 @@ func (r *run) seerrLinks(ctx context.Context, out io.Writer, a api, publicURL st
 
 // wireSeerr keeps Seerr up to date once it's set up (Setup → Requests sets
 // it up first, signing in with Plex): its Plex server, Sonarr and Radarr,
-// and its address on the domain. It turns on no libraries, so ones the user
+// its address on the domain, and its notifications (seerr_notify.go). It
+// turns on no libraries, so ones the user
 // turned off in Seerr stay off.
 func (r *run) wireSeerr(ctx context.Context, out io.Writer) error {
 	a, err := r.seerr()
@@ -129,7 +130,10 @@ func (r *run) wireSeerr(ctx context.Context, out io.Writer) error {
 			return fmt.Errorf("connect to Plex: %w", err)
 		}
 	}
-	return r.seerrLinks(ctx, out, a, r.publicURL("seerr"))
+	if err := r.seerrLinks(ctx, out, a, r.publicURL("seerr")); err != nil {
+		return err
+	}
+	return r.seerrNotify(ctx, out, a)
 }
 
 // seerrArr adds or updates Sonarr or Radarr in Seerr, with dockarr's quality

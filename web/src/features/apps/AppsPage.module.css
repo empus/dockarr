@@ -110,3 +110,11 @@
     min-width: 0;
   }
 }
+
+.updates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 0 16px;
+}

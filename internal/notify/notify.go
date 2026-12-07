@@ -28,6 +28,7 @@ const (
 	Fixed               // a problem dockarr told you about is over
 	Repair              // dockarr fixed something by itself
 	Test                // a test message from Setup
+	Update              // a newer version of an app is out
 )
 
 // Message is one alert.
@@ -87,8 +88,8 @@ func (c *Client) Send(ctx context.Context, t Targets, m Message) error {
 	return errors.Join(errs...)
 }
 
-// Discord's embed colours by kind: red, green, blue and grey.
-var colours = map[Kind]int{Problem: 0xd9534f, Fixed: 0x3fb950, Repair: 0x58a6ff, Test: 0x8b949e}
+// Discord's embed colours by kind: red, green, blue, grey and purple.
+var colours = map[Kind]int{Problem: 0xd9534f, Fixed: 0x3fb950, Repair: 0x58a6ff, Test: 0x8b949e, Update: 0xa371f7}
 
 func (c *Client) discord(ctx context.Context, hook string, m Message) error {
 	u, err := c.webhook(hook)

@@ -23,15 +23,7 @@ func (h *Hub) find(ctx context.Context, client, id string) (Download, error) {
 	if err != nil {
 		return Download{}, err
 	}
-	var items []Download
-	switch client {
-	case Qbit:
-		items, err = h.qbit.torrents(ctx, a)
-	case Sab:
-		_, items, err = h.sab.items(ctx, a)
-	default:
-		return Download{}, fmt.Errorf("unknown client %q", client)
-	}
+	items, err := h.items(ctx, client, a)
 	if err != nil {
 		return Download{}, err
 	}
@@ -40,6 +32,18 @@ func (h *Hub) find(ctx context.Context, client, id string) (Download, error) {
 		return Download{}, ErrNotFound
 	}
 	return items[i], nil
+}
+
+// items reads a client's downloads now.
+func (h *Hub) items(ctx context.Context, client string, a wiring.Access) ([]Download, error) {
+	switch client {
+	case Qbit:
+		return h.qbit.torrents(ctx, a)
+	case Sab:
+		_, items, err := h.sab.items(ctx, a)
+		return items, err
+	}
+	return nil, fmt.Errorf("unknown client %q", client)
 }
 
 // Pause pauses or resumes a download in its client.
