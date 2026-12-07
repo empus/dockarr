@@ -82,7 +82,7 @@ func (w *Wirer) RegisterLiveTV(ctx context.Context, out io.Writer) error {
 func (r *run) registerAll(ctx context.Context, out io.Writer) error {
 	pms := r.plexServer()
 	if pms == nil {
-		return errors.New("set up Plex first (Setup → Plex)")
+		return errors.New("set up Plex first (Settings → Plex)")
 	}
 	var errs []error
 	for _, t := range tuners {
@@ -279,7 +279,7 @@ func (w *Wirer) CheckLiveTV(ctx context.Context, folders Folders) []Finding {
 			continue
 		}
 		if pms == nil {
-			out = append(out, Finding{ID: t.id + ".plex", Label: t.title + " in Plex", Status: Fail, Detail: "set up Plex first (Setup → Plex)"})
+			out = append(out, Finding{ID: t.id + ".plex", Label: t.title + " in Plex", Status: Fail, Detail: "set up Plex first (Settings → Plex)"})
 			continue
 		}
 		out = append(out, r.checkTuner(ctx, pms, t))

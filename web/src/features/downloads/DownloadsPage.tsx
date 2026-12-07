@@ -62,8 +62,8 @@ export function DownloadsPage() {
         <p className="muted">
           Downloads come from qBittorrent and SABnzbd, and from Sonarr and Radarr, which are all turned off. Turn them
           on in{' '}
-          <Link to="/setup" search={{ step: 'services' }}>
-            Setup → Services
+          <Link to="/settings" search={{ step: 'services' }}>
+            Settings → Services
           </Link>
           .
         </p>

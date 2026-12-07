@@ -23,4 +23,4 @@ env:
   API_KEY: '{{ secret "api_key" }}'
 settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: Generated for you. dockarr uses it to set Seerr up.}
-notes: Setup → Requests connects it to Plex, Sonarr and Radarr. Your Plex users sign in with their Plex accounts.
+notes: Settings → Requests connects it to Plex, Sonarr and Radarr. Your Plex users sign in with their Plex accounts.

@@ -117,7 +117,7 @@ func summary(by map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
-// moveAction is the Setup → Apps action that moves an app's library to the
+// moveAction is the Settings → Apps action that moves an app's library to the
 // quality profile.
 func moveAction(id string) string {
 	if id == "sonarr" {

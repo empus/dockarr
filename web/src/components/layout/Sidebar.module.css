@@ -98,3 +98,8 @@
     display: none;
   }
 }
+
+/* Pushes Account and Collapse to the foot of the sidebar. */
+.spacer {
+  flex: 1;
+}

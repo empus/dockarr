@@ -77,8 +77,8 @@ export function NasPanels({
         {nas.error && (
           <p role="alert" className="error">
             {nas.error}{' '}
-            <Link to="/setup" search={{ step: 'nas' }}>
-              Check it in Setup → Media share
+            <Link to="/settings" search={{ step: 'nas' }}>
+              Check it in Settings → Media share
             </Link>
           </p>
         )}

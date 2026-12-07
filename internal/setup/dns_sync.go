@@ -107,7 +107,7 @@ func (s *Service) ensureLAN(ctx context.Context, w io.Writer, e *env) error {
 // names in in.Replace.
 func (s *Service) syncDNS(ctx context.Context, w io.Writer, e *env, in Input) error {
 	if !dnsReady(e) {
-		return &InputError{"enter your domain and Cloudflare token first (Setup → Domain)"}
+		return &InputError{"enter your domain and Cloudflare token first (Settings → Domain)"}
 	}
 	lan, public := split(s.routes(e))
 	if err := checkReplace(in.Replace, append(lan, public...)); err != nil {
@@ -130,7 +130,7 @@ func (s *Service) syncDNS(ctx context.Context, w io.Writer, e *env, in Input) er
 	case err != nil:
 		return err
 	case tunnel == nil && len(public) > 0:
-		fmt.Fprintln(w, "Public access isn't set up yet, so the public names are left as they are. Setup → Domain → Set up public access sets it up.")
+		fmt.Fprintln(w, "Public access isn't set up yet, so the public names are left as they are. Settings → Domain → Set up public access sets it up.")
 	case tunnel != nil:
 		if err := routeTunnel(ctx, w, cf, zone, tunnel, public); err != nil {
 			return err
@@ -160,14 +160,14 @@ func (s *Service) SyncDNS(ctx context.Context, w io.Writer) error {
 // syncNewNames adds the names of apps a setup step just deployed to
 // Cloudflare, as an apply from the Stack page does, when a domain is set up
 // and one of them has a name. A failure is reported, not returned: the apps
-// are deployed, and Setup → Domain syncs DNS again.
+// are deployed, and Settings → Domain syncs DNS again.
 func (s *Service) syncNewNames(ctx context.Context, w io.Writer, e *env, applied []string) {
 	if !dnsReady(e) || !slices.ContainsFunc(s.routes(e), func(r stack.Route) bool { return slices.Contains(applied, r.ID) }) {
 		return
 	}
 	fmt.Fprintln(w, "Adding their names to Cloudflare's DNS")
 	if err := s.syncDNS(ctx, w, e, Input{}); err != nil {
-		fmt.Fprintf(w, "Deployed, but Cloudflare's DNS isn't updated: %v. Sync DNS in Setup → Domain updates it.\n", err)
+		fmt.Fprintf(w, "Deployed, but Cloudflare's DNS isn't updated: %v. Sync DNS in Settings → Domain updates it.\n", err)
 	}
 }
 

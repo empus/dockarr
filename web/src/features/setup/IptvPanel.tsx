@@ -23,7 +23,7 @@ export function IptvPanel({
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<IptvSource | null>(null)
 
-  useHotkeys(hotkeys ? [{ keys: 'i', label: 'Add IPTV source', group: 'Setup', run: () => setAdding(true) }] : [])
+  useHotkeys(hotkeys ? [{ keys: 'i', label: 'Add IPTV source', group: 'Settings', run: () => setAdding(true) }] : [])
 
   return (
     <ListPanel

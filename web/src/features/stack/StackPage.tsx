@@ -14,7 +14,6 @@ import { useStepAction } from '../setup/useStepAction'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
-import { SharedSettings } from './SharedSettings'
 import { UnsentNotice } from './UnsentNotice'
 import { CategorySwitch } from './CategorySwitch'
 import { categoryLabels, groupedCategories } from './categories'
@@ -94,7 +93,8 @@ export function StackPage() {
         {changes.size === 0 && !plan?.unsent && dns.length === 0 && <Badge tone="ok">in sync</Badge>}
         {issues.length > 0 && <Badge tone="err">{issues.length} to fix</Badge>}
         <span className="muted">
-          Changes are saved as you make them, but nothing happens to running containers until you apply.
+          Changes are saved as you make them, but nothing happens to running containers until you apply. Settings every
+          app shares (folders, domain, Plex, notifications…) are in <Link to="/settings">Settings</Link>.
         </span>
       </div>
       <UnsentNotice onStarted={(id, title) => setTask({ id, title })} />
@@ -114,11 +114,10 @@ export function StackPage() {
           {issues
             .filter((i) => i.service === 'global')
             .map((i) => i.message)
-            .join(' · ')}
+            .join(' · ')}{' '}
+          <Link to="/settings">Fix it in Settings</Link>
         </p>
       )}
-
-      <SharedSettings stack={stack} />
 
       <div className={styles.layout}>
         <nav aria-label="Service categories" className={styles.nav}>

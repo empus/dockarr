@@ -68,7 +68,7 @@ A Linux VM remains the place for the real stack; the Mac is for trying dockarr o
 
 ## First-time setup
 
-After signing in, open **Setup** and work through its steps ([details](management.md#setup)). Before you start, have these ready:
+After signing in, open **Settings**: its guided setup walks through every step ([details](management.md#settings)). Before you start, have these ready:
 
 - **The scratch disk** mounted on the host (next section).
 - **NFS turned on for the share on your NAS**, with this VM's IP allowed. NFS has no username or password: the NAS lets each machine in by its IP. On a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then on the shared drive (e.g. `media`) turn NFS on, choose a squash mode (*Collaborative / All Squash* is recommended) and add the VM's IP. In the wizard, **Find exports** lists the paths the NAS exports and the IPs each one allows. On a UNAS with NFS v4 on, the path is `/var/nfs/shared/<drive name>`. dockarr mounts it and adds it to `/etc/fstab` for you.
@@ -109,7 +109,7 @@ The setup wizard then creates `incomplete/` and hands it to the stack's user.
 | `appdata/<app>/` | Each app's own configuration and database, owned by PUID:PGID |
 | `tls/` | Optional HTTPS certificate (see below) |
 
-The media share and scratch disk are separate host paths, `/data` and `/scratch` by default. Mount them on the host before applying the stack, and change them under **Stack → Shared settings** if yours differ.
+The media share and scratch disk are separate host paths, `/data` and `/scratch` by default. Mount them on the host before applying the stack, and change them in **Settings → Scratch disk** and **Settings → Media share** if yours differ.
 
 > **Keep the admin UI on your LAN or VPN.** Anyone who controls dockarr controls Docker on the host. Never expose port 8484 to the internet or through the Cloudflare Tunnel. Reach it remotely through your own VPN (Twingate, Tailscale, WireGuard…).
 
@@ -133,7 +133,7 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 
 Passkeys (Touch ID, Face ID, Windows Hello, phone or security key) need dockarr on an **HTTPS address with a host name**. Browsers refuse WebAuthn over plain HTTP and on bare IP addresses. Passwords work either way.
 
-**The easy way: your domain.** If you set up a domain in Setup → Domain, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik, with a Let's Encrypt certificate. Set `DOCKARR_URL=https://dockarr.example.com` (and `DOCKARR_SECURE_COOKIES=true`) in `deploy/.env`, run `docker compose -f deploy/compose.yaml up -d`, open that address, then add a passkey. The name points to a private address, so it isn't reachable from the internet, and the tunnel never publishes it. Behind Traefik, dockarr sees every request as coming from Traefik, so login throttling counts all browsers together.
+**The easy way: your domain.** If you set up a domain in Settings → Domain, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik, with a Let's Encrypt certificate. Set `DOCKARR_URL=https://dockarr.example.com` (and `DOCKARR_SECURE_COOKIES=true`) in `deploy/.env`, run `docker compose -f deploy/compose.yaml up -d`, open that address, then add a passkey. The name points to a private address, so it isn't reachable from the internet, and the tunnel never publishes it. Behind Traefik, dockarr sees every request as coming from Traefik, so login throttling counts all browsers together.
 
 **Or with dockarr's own certificate:**
 

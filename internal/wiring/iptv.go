@@ -132,7 +132,7 @@ func (w *Wirer) liveAPI(ctx context.Context) (api, error) {
 		return api{}, &Rejected{"turn on Dispatcharr first"}
 	}
 	if !r.running(ctx, "dispatcharr") {
-		return api{}, &Rejected{"Dispatcharr isn't running: run Deploy and connect in Setup → Live TV"}
+		return api{}, &Rejected{"Dispatcharr isn't running: run Deploy and connect in Settings → Live TV"}
 	}
 	return r.dispatcharr(ctx, io.Discard)
 }

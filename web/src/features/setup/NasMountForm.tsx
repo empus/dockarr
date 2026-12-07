@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNfsExports, type SetupInput } from '../../api/setup'
 import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Field'
-import styles from './SetupPage.module.css'
+import styles from './SettingsPage.module.css'
 
 const defaultOptions = '_netdev,nofail,noatime'
 

@@ -169,7 +169,7 @@ func (s *Server) registerStack() {
 			}
 			if s.Setup != nil && wiring.Touches(in.Body.Services) {
 				if err := s.Setup.Wire(ctx, w); err != nil {
-					fmt.Fprintf(w, "Applied, but some apps aren't connected yet. Fix it in Setup → Apps.\n")
+					fmt.Fprintf(w, "Applied, but some apps aren't connected yet. Fix it in Settings → Apps.\n")
 				}
 			}
 			if s.Setup != nil && setup.TouchesQbit(in.Body.Services) {

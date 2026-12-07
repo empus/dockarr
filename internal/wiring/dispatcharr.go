@@ -17,7 +17,7 @@ import (
 // channels Plex tunes like an HDHomeRun. dockarr creates its admin with the
 // app login (Dispatcharr's own first-run setup), limits it to the local
 // network, and adds a channel for each MediaMTX stream. IPTV sources are
-// added from Setup → Live TV (iptv.go).
+// added from Settings → Live TV (iptv.go).
 
 // localNetworks are the addresses Dispatcharr lets in: this machine, the
 // private ranges (your network and Docker's) and IPv6 local addresses.

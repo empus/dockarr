@@ -22,7 +22,7 @@ var plexEvents = []string{"onDownload", "onUpgrade", "onImportComplete", "onRena
 	"onSeriesDelete", "onEpisodeFileDelete", "onEpisodeFileDeleteForUpgrade",
 	"onMovieDelete", "onMovieFileDelete", "onMovieFileDeleteForUpgrade"}
 
-// plexServer is the Plex server picked in Setup → Plex, or nil before then.
+// plexServer is the Plex server picked in Settings → Plex, or nil before then.
 func (r *run) plexServer() *plex.PMS {
 	h, tok := r.cfg.Global["plex_host"], r.cfg.Global["plex_token"]
 	if h == "" || tok == "" {
@@ -75,7 +75,7 @@ func (r *run) wirePlex(ctx context.Context, out io.Writer, a api, id string) err
 	}
 	kind := plexKind[id]
 	if !hasSection(sections, kind) {
-		return fmt.Errorf("Plex has no %s library yet; add one in Plex (Setup → Plex creates it for a Plex server in the stack)", map[string]string{"show": "TV", "movie": "Movies"}[kind])
+		return fmt.Errorf("Plex has no %s library yet; add one in Plex (Settings → Plex creates it for a Plex server in the stack)", map[string]string{"show": "TV", "movie": "Movies"}[kind])
 	}
 	from, to := plexMap(sections, kind, r.share(ctx, arrs[id].root))
 	if from != "" {

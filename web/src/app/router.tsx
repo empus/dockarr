@@ -9,8 +9,8 @@ import { DownloadsPage } from '../features/downloads/DownloadsPage'
 import { validateDownloadsSearch } from '../features/downloads/search'
 import { RequestsPage } from '../features/requests/RequestsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
-import { SettingsPage } from '../features/settings/SettingsPage'
-import { SetupPage } from '../features/setup/SetupPage'
+import { AccountPage } from '../features/account/AccountPage'
+import { SettingsPage } from '../features/setup/SettingsPage'
 import { StackPage } from '../features/stack/StackPage'
 import { validateStatsSearch } from '../features/stats/search'
 import { StatsPage } from '../features/stats/StatsPage'
@@ -64,10 +64,13 @@ const routes = [
   }),
   createRoute({
     getParentRoute: () => root,
-    path: '/setup',
-    component: SetupPage,
-    validateSearch: (s: Record<string, unknown>): { step?: string } =>
-      typeof s.step === 'string' ? { step: s.step } : {},
+    path: '/settings',
+    component: SettingsPage,
+    // step picks a section; guided walks through every step in order again.
+    validateSearch: (s: Record<string, unknown>): { step?: string; guided?: true } => ({
+      ...(typeof s.step === 'string' ? { step: s.step } : {}),
+      ...(s.guided === true || s.guided === 'true' ? { guided: true as const } : {}),
+    }),
   }),
   createRoute({
     getParentRoute: () => root,
@@ -77,7 +80,7 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => root, path: '/storage', component: StoragePage }),
   createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
-  createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
+  createRoute({ getParentRoute: () => root, path: '/account', component: AccountPage }),
 ] as const
 
 export const router = createRouter({ routeTree: root.addChildren(routes), defaultPreload: 'intent' })

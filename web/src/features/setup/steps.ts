@@ -52,6 +52,8 @@ export type StepConfig = {
   panelTitle?: string
   /** Show the panel after the actions, when it needs what they deploy. */
   panelLast?: boolean
+  /** The page that shows what this section sets up. */
+  page?: { to: '/storage' | '/backups' | '/stack'; label: string }
 }
 
 export const stepConfig: Record<string, StepConfig> = {
@@ -69,6 +71,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
     ],
     panel: 'services',
+    page: { to: '/stack', label: 'the Stack page' },
     panelTitle: 'Choose your services',
     actions: [],
     finish: 'Check your choice',
@@ -83,6 +86,14 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     forms: [
       { title: 'Time zone', global: ['tz'] },
+      {
+        title: 'The app login',
+        global: ['app_username', 'app_password'],
+        needed: true,
+        steps: [
+          'One login for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each.',
+        ],
+      },
       { title: 'Busy warnings', global: ['usage_warn_pct', 'usage_crit_pct'] },
     ],
     actions: [],
@@ -96,6 +107,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
     forms: [{ title: 'Your scratch disk', global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'] }],
+    page: { to: '/storage', label: 'the Storage page' },
     actions: [{ action: 'prepare', label: 'Prepare folder', keys: 'p' }],
   },
   nas: {
@@ -138,6 +150,7 @@ export const stepConfig: Record<string, StepConfig> = {
       },
       { title: 'Alerts', global: ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts'] },
     ],
+    page: { to: '/storage', label: 'the Storage page' },
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
       { action: 'startup', label: 'Mount at startup', keys: 'u', onlyAsFix: true },
@@ -211,11 +224,13 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       ['A few at a time:', 'at most the number of downloads below are active at once; the rest wait in the queue.'],
       ['The listen port', "follows the VPN's forwarded port, when your provider gives one."],
-      ['The app login', "below is the one username and password for every app's web UI, qBittorrent's included."],
+      [
+        'The app login',
+        "from the Host step is the one username and password for every app's web UI, qBittorrent's included.",
+      ],
     ],
     service: 'qbittorrent',
     forms: [
-      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'Downloads', keys: ['max_active_downloads'] },
       { title: 'Through the VPN', keys: ['vpn'] },
     ],
@@ -258,7 +273,7 @@ export const stepConfig: Record<string, StepConfig> = {
   apps: {
     intro: 'dockarr deploys the apps, then connects them so they work together. It does this again after every Apply.',
     points: [
-      ['Every app', 'uses the app login below for its web UI.'],
+      ['Every app', 'uses the app login from the Host step for its web UI.'],
       ['Sonarr and Radarr', 'get their library folder, and qBittorrent with their download category.'],
       [
         'Prowlarr',
@@ -284,7 +299,6 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     service: 'bazarr',
     forms: [
-      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
       { title: 'Quality and file size', service: 'recyclarr', keys: ['quality', 'movie_size_gb', 'episode_size_gb'] },
       { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
@@ -421,6 +435,7 @@ export const stepConfig: Record<string, StepConfig> = {
           "Can't create account tokens (that needs Super Administrator)? A user token works for the names on your network, but Cloudflare doesn't offer the tunnel permission on user tokens, so it can't publish Seerr.",
         ],
       },
+      { title: 'This server on your network', global: ['lan_ip', 'dockarr_subdomain'] },
     ],
     panel: 'domain',
     actions: [
@@ -433,7 +448,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Your Plex account', "becomes Seerr's admin. Your Plex users sign in with their own Plex accounts."],
       ['Plex', 'is connected with its TV and Movies libraries.'],
-      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Setup → Apps).'],
+      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Settings → Apps).'],
       ['From anywhere:', 'with the tunnel on, users open its name on your domain; otherwise its port on this server.'],
     ],
     actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],
@@ -479,5 +494,6 @@ export const stepConfig: Record<string, StepConfig> = {
       { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir'] },
     ],
     actions: [{ action: 'run', label: 'Back up now', keys: 'b' }],
+    page: { to: '/backups', label: 'the Backups page' },
   },
 }

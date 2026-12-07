@@ -1,4 +1,4 @@
-/** The Setup step that sets up each service, for links from its app page. */
+/** The Settings section that sets up each service, for links from its app page. */
 export const serviceStep: Record<string, string> = {
   gluetun: 'vpn',
   qbittorrent: 'downloads',

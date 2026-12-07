@@ -96,7 +96,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 		}
 		for _, k := range mf.NeedsGlobal {
 			if s, _ := cat.GlobalSetting(k); cfg.Global[k] == "" {
-				issue(mf.ID, "%s is required (shared settings)", s.Label)
+				issue(mf.ID, "%s is required (in Settings)", s.Label)
 			}
 		}
 		network, requires := NetworkOf(mf, cfg), RequiresOf(mf, cfg)

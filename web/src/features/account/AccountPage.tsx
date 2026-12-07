@@ -7,9 +7,9 @@ import { modePref } from '../../lib/theme'
 import { PasskeysPanel } from './PasskeysPanel'
 import { Segmented } from '../../components/ui/Segmented'
 import { ThemePicker } from './ThemePicker'
-import styles from './SettingsPage.module.css'
+import styles from './AccountPage.module.css'
 
-export function SettingsPage() {
+export function AccountPage() {
   const [density, setDensity] = densityPref.use()
   const [sidebar, setSidebar] = sidebarPref.use()
   const [mode, setMode] = modePref.use()
@@ -18,7 +18,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Settings" />
+      <PageHeader eyebrow="Account" title="Account" />
 
       <Panel index={1} title="Appearance">
         <div className={styles.rows}>

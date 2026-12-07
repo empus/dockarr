@@ -146,10 +146,10 @@ func (s *Service) SyncQbit(ctx context.Context, w io.Writer) error {
 	if p.qbit && p.native() {
 		fmt.Fprintln(w, "Waiting for the VPN's forwarded port and qBittorrent's API")
 		if !s.waitFor(ctx, 2*time.Minute, func() bool { return s.forwardedPort(ctx) > 0 && s.qbitReady(ctx) }) {
-			return errors.New("the VPN's forwarded port or qBittorrent didn't come up within 2 minutes; use Sync port in Setup → qBittorrent")
+			return errors.New("the VPN's forwarded port or qBittorrent didn't come up within 2 minutes; use Sync port in Settings → qBittorrent")
 		}
 	} else if !s.waitFor(ctx, 2*time.Minute, func() bool { return s.qbitReady(ctx) }) {
-		return errors.New("qBittorrent didn't answer within 2 minutes; use Sync port in Setup → qBittorrent")
+		return errors.New("qBittorrent didn't answer within 2 minutes; use Sync port in Settings → qBittorrent")
 	}
 	return s.syncPort(ctx, w, e, Input{})
 }

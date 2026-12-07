@@ -75,5 +75,5 @@ settings:
       Names of your streams, separated by commas, e.g. Studio, Camera. Each becomes a Live TV channel in Plex,
       numbered from 900, through Dispatcharr.
 notes: >-
-  Setup → Live TV shows what to enter in OBS. Each stream becomes a channel in Dispatcharr (which needs to be on) and
+  Settings → Live TV shows what to enter in OBS. Each stream becomes a channel in Dispatcharr (which needs to be on) and
   so in Plex. Video you're not allowed to share, such as from a paid streaming service, doesn't belong here.

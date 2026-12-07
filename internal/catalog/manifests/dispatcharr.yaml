@@ -28,5 +28,5 @@ settings:
       Dispatcharr fetches your IPTV streams and guide through Gluetun, so your provider sees the VPN's IP. Some
       providers block VPN addresses; leave it off if channels stop playing.
 notes: >-
-  Setup → Live TV signs it in with the app login, limits it to your network, and adds it to Plex as a tuner with its
+  Settings → Live TV signs it in with the app login, limits it to your network, and adds it to Plex as a tuner with its
   guide. Add your IPTV playlists and guides there too; their logins go straight to Dispatcharr.

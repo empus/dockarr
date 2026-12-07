@@ -2,12 +2,12 @@ import { Link } from '@tanstack/react-router'
 import { useStack } from '../../api/stack'
 import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { buttonClass } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
 import { Stat } from '../../components/ui/Card'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import { formatAgo, formatPercent, formatSize } from '../../lib/format'
-import { SettingGroupPane } from '../stack/SettingGroupPane'
-import { settingGroups } from '../stack/settingGroups'
 import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
@@ -39,7 +39,15 @@ export function StoragePage() {
 
   return (
     <>
-      <PageHeader eyebrow="Storage" title="Storage" />
+      <PageHeader
+        eyebrow="Storage"
+        title="Storage"
+        actions={
+          <Link to="/settings" search={{ step: 'nas' }} className={buttonClass()}>
+            <Icon name="settings" size={14} /> Share and NAS settings
+          </Link>
+        }
+      />
       {error && (
         <p role="alert" className="error">
           {error.message}
@@ -52,7 +60,7 @@ export function StoragePage() {
         ) : !share ? (
           <p className="muted">
             dockarr reads the share inside an app that uses it, once a minute. Deploy Sonarr, Radarr or qBittorrent in{' '}
-            <Link to="/setup">Setup</Link>, or start one on the <Link to="/apps">Apps</Link> page.
+            <Link to="/settings">Settings</Link>, or start one on the <Link to="/apps">Apps</Link> page.
           </p>
         ) : (
           <>
@@ -77,8 +85,8 @@ export function StoragePage() {
         {data && !nas && nasType !== 'none' && (
           <p className="muted">
             To see the NAS's pools, disks and health here, enter its address and API key in{' '}
-            <Link to="/setup" search={{ step: 'nas' }}>
-              Setup → Media share
+            <Link to="/settings" search={{ step: 'nas' }}>
+              Settings → Media share
             </Link>
             .
           </p>
@@ -104,21 +112,17 @@ export function StoragePage() {
             />
             <p className="muted">
               Downloads pause at {global('scratch_pause_pct')}% full and resume below {global('scratch_resume_pct')}%.
+              Change that in{' '}
+              <Link to="/settings" search={{ step: 'scratch' }}>
+                Settings → Scratch disk
+              </Link>
+              .
             </p>
           </>
         ) : (
           <p className="muted">dockarr reads the scratch disk inside qBittorrent or SABnzbd, once one is running.</p>
         )}
       </Panel>
-
-      {stack &&
-        settingGroups
-          .filter((g) => g.id === 'share' || g.id === 'scratch')
-          .map((g, i) => (
-            <Panel key={g.id} index={next + 2 + i} title={`${g.label} settings`}>
-              <SettingGroupPane group={g} stack={stack} title={false} />
-            </Panel>
-          ))}
     </>
   )
 }

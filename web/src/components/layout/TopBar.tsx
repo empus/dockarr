@@ -5,7 +5,6 @@ import { useStats } from '../../api/useStats'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { toggleMode, useMode } from '../../lib/theme'
 import { useScrollHide } from '../../lib/useScrollHide'
-import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { Kbd } from '../ui/Kbd'
 import { Led } from '../ui/Led'
@@ -14,8 +13,8 @@ import { Tooltip } from '../ui/Tooltip'
 import styles from './TopBar.module.css'
 
 /**
- * The bar above every page: search, how the stack is doing, light or dark
- * mode and the account menu. It tucks away while scrolling down and comes
+ * The bar above every page: search, how the stack is doing, and the account
+ * menu (your account, light or dark mode, shortcuts, signing out). It tucks away while scrolling down and comes
  * back on the way up.
  */
 export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShortcuts: () => void }) {
@@ -75,17 +74,6 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
         )}
       </div>
 
-      <Button
-        variant="ghost"
-        className={styles.icon}
-        tip={`Switch to ${other} mode`}
-        shortcut="L"
-        aria-label={`Switch to ${other} mode`}
-        onClick={toggleMode}
-      >
-        <Icon name={mode === 'dark' ? 'sun' : 'moon'} />
-      </Button>
-
       <Menu
         label="Account"
         buttonClass={styles.avatar}
@@ -97,7 +85,13 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
           </>
         }
         items={[
-          { label: 'Settings', icon: 'settings', keys: 'g s', onSelect: () => navigate({ to: '/settings' }) },
+          { label: 'Account', icon: 'user', keys: 'g u', onSelect: () => navigate({ to: '/account' }) },
+          {
+            label: `Switch to ${other} mode`,
+            icon: mode === 'dark' ? 'sun' : 'moon',
+            keys: 'L',
+            onSelect: toggleMode,
+          },
           { label: 'Keyboard shortcuts', icon: 'keyboard', keys: '?', onSelect: onShortcuts },
           { label: 'Sign out', icon: 'logout', onSelect: () => signOut.mutate() },
         ]}

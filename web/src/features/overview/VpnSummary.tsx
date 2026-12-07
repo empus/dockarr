@@ -41,8 +41,8 @@ export function VpnSummary({ vpn }: { vpn: boolean }) {
           <VpnFacts v={data} />
           {tone !== 'ok' &&
             (data.container === 'not deployed' ? (
-              <Link to="/setup" search={{ step: 'vpn' }}>
-                Set it up in Setup → VPN
+              <Link to="/settings" search={{ step: 'vpn' }}>
+                Set it up in Settings → VPN
               </Link>
             ) : (
               <Link to="/apps/$name" params={{ name: 'gluetun' }} search={{ tab: 'settings' }}>

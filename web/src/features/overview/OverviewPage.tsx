@@ -58,8 +58,7 @@ export function OverviewPage() {
     mem: useSustained(machineMemPct, warn, crit),
   }
   const why = (b: Busy) =>
-    b &&
-    `Above ${b === 'err' ? crit : warn}% for 30 seconds or more. Change the levels in Stack → Shared settings → General.`
+    b && `Above ${b === 'err' ? crit : warn}% for 30 seconds or more. Change the levels in Settings → Host.`
 
   const headline = error
     ? { tone: 'err' as const, text: 'Docker is unreachable' }
@@ -90,8 +89,8 @@ export function OverviewPage() {
             below.
           </p>
           <p className="muted">
-            Re-run any step's checks in <Link to="/setup">Setup</Link> at any time, and add more apps on the{' '}
-            <Link to="/stack">Stack</Link> page.
+            Change any setting, or re-run a section's checks, in <Link to="/settings">Settings</Link>, and add more apps
+            on the <Link to="/stack">Stack</Link> page.
           </p>
           <div>
             <Button size="sm" onClick={() => navigate({ search: {} })}>
@@ -104,7 +103,7 @@ export function OverviewPage() {
       {stepsLeft > 0 && (
         <p className={styles.setup}>
           Setup isn't finished: {stepsLeft} of {setup?.steps.length} steps to go.{' '}
-          <Link to="/setup">Continue setup</Link>
+          <Link to="/settings">Continue setup</Link>
         </p>
       )}
 

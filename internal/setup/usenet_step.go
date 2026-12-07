@@ -13,7 +13,7 @@ func (s *Service) deployUsenet(ctx context.Context, w io.Writer, e *env, _ Input
 		return &InputError{"enter your Usenet server above"}
 	}
 	if s.routed(e, sab) && !s.vpnUp(ctx) {
-		return errors.New("connect the VPN first (Setup → VPN), or turn off Route through the VPN in SABnzbd's settings")
+		return errors.New("connect the VPN first (Settings → VPN), or turn off Route through the VPN in SABnzbd's settings")
 	}
 	if err := s.deploy(ctx, w, e, sab); err != nil {
 		return err

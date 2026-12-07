@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
 import { useAppPorts, useSaveGlobal, useSaveService, type ServiceView, type StackView } from '../../api/stack'
@@ -19,7 +20,7 @@ import { ServicesPanel } from './ServicesPanel'
 import { StepChecks } from './StepChecks'
 import { stepConfig } from './steps'
 import { VpnStatus } from './VpnStatus'
-import styles from './SetupPage.module.css'
+import styles from './SettingsPage.module.css'
 
 /**
  * One wizard step as numbered stages: the settings to fill in, any
@@ -133,7 +134,7 @@ export function StepView({
   const checkFirst = !ownsActions && finalState !== 'done' && !main
 
   useHotkeys(
-    onContinue ? [{ keys: 'n', label: 'Continue', group: 'Setup', run: () => canContinue && onContinue() }] : [],
+    onContinue ? [{ keys: 'n', label: 'Continue', group: 'Settings', run: () => canContinue && onContinue() }] : [],
   )
 
   const results: ReactNode = (
@@ -165,7 +166,14 @@ export function StepView({
       <h2 id="step-title" className={styles.title}>
         {step.title}
       </h2>
-      <p className={styles.intro}>{cfg.intro}</p>
+      <p className={styles.intro}>
+        {cfg.intro}
+        {cfg.page && (
+          <Link to={cfg.page.to} className={styles.pageLink}>
+            See it on {cfg.page.label}
+          </Link>
+        )}
+      </p>
       {step.skipped && (
         <p className={styles.skipped}>
           Skipped: none of the services this step sets up is turned on. Turn them on in the Services step to use it.

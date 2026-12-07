@@ -345,7 +345,7 @@ func (c *Catalog) prepare(m *Manifest) error {
 	if m.WebPort > 0 {
 		m.Settings = append(m.Settings, Setting{
 			Key: SubdomainKey, Label: "Subdomain", Type: TypeString, Default: cmp.Or(m.Subdomain, m.ID),
-			Help: "Its address on your domain, e.g. " + cmp.Or(m.Subdomain, m.ID) + ".example.com. dockarr creates the DNS record and certificate in Setup → Domain.",
+			Help: "Its address on your domain, e.g. " + cmp.Or(m.Subdomain, m.ID) + ".example.com. dockarr creates the DNS record and certificate in Settings → Domain.",
 		}, Setting{
 			Key: AliasesKey, Label: "Other names", Type: TypeString, Default: strings.Join(m.Aliases, ", "),
 			Help: "More subdomains for the same app, separated by commas, e.g. requests. Each gets a DNS record too.",

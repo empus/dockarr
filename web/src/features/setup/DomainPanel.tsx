@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
-import { useSaveGlobal, useSaveService, type StackView } from '../../api/stack'
+import { useSaveService, type StackView } from '../../api/stack'
 import { Button } from '../../components/ui/Button'
-import { Collapsible } from '../../components/ui/Collapsible'
 import { Stage, stageStates } from '../../components/ui/Stages'
 import { Switch } from '../../components/ui/Switch'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
 import { DomainRecords } from './DomainRecords'
 import { TunnelStatus } from './TunnelStatus'
-import styles from './SetupPage.module.css'
+import styles from './SettingsPage.module.css'
 
 const TUNNEL = 'cloudflared'
 
@@ -40,7 +39,6 @@ export function DomainPanel({
   onChange: () => void
   children: ReactNode
 }) {
-  const saveGlobal = useSaveGlobal()
   const saveService = useSaveService()
   const [toggling, setToggling] = useState<boolean | null>(null)
   const svc = (id: string) => stack.services.find((s) => s.id === id)
@@ -54,7 +52,6 @@ export function DomainPanel({
   const publicDone = tunnelOn ? check('tunnel')?.status === 'ok' && !failed('public') : !stopping
   const states = ready ? stageStates([namesDone, publicDone, done]) : (['todo', 'todo', 'todo'] as const)
 
-  const options = stack.global.filter((s) => s.key === 'lan_ip' || s.key === 'dockarr_subdomain')
   const names = seerr?.settings.filter((s) => s.key === 'subdomain' || s.key === 'aliases') ?? []
   const lanIP = stack.global.find((s) => s.key === 'lan_ip')?.value
   const saved = () => onChange()
@@ -71,13 +68,13 @@ export function DomainPanel({
   const setUpPublic = () => onRun('tunnel')
 
   useHotkeys([
-    { keys: 'd', label: 'Set up names', group: 'Setup', run: () => !busy && ready && setUpNames() },
+    { keys: 'd', label: 'Set up names', group: 'Settings', run: () => !busy && ready && setUpNames() },
     ...(tunnelOn || stopping
       ? [
           {
             keys: 'p',
             label: stopping ? 'Stop public access' : 'Set up public access',
-            group: 'Setup',
+            group: 'Settings',
             run: () => !busy && ready && setUpPublic(),
           },
         ]
@@ -104,14 +101,6 @@ export function DomainPanel({
           {!lanIP && <span className="muted">Finds this server's LAN address.</span>}
         </div>
         <DomainRecords public={false} action="connect" keys="r" busy={busy} stamp={step.checkedAt} onRun={onRun} />
-        <Collapsible title="Options" summary="this server's LAN address, dockarr's own name">
-          <SettingsForm
-            settings={options}
-            saving={saveGlobal.isPending}
-            error={saveGlobal.error?.message}
-            onSave={(values) => saveGlobal.mutateAsync(values).then(saved, failedSave)}
-          />
-        </Collapsible>
       </Stage>
 
       <Stage

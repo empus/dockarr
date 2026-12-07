@@ -18,6 +18,6 @@ volumes:
 backup_exclude:
   - "logs"
 notes: >-
-  Setup → Live TV adds your Plex libraries to it, reads files straight from the share, and adds it to Plex as a tuner
+  Settings → Live TV adds your Plex libraries to it, reads files straight from the share, and adds it to Plex as a tuner
   with its guide. Channels are made in Tunarr itself. Without a GPU it transcodes at 720p, which most CPUs keep up
   with for two viewers.

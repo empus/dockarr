@@ -24,7 +24,7 @@ export function describeTask(r: Pick<SetupRunning, 'step' | 'action'>, steps: Se
 }
 
 /**
- * Runs Setup steps' checks and actions from any page. Actions open a dialog
+ * Runs Settings sections' checks and actions from any page. Actions open a dialog
  * with their output (render `dialog`); checks run quietly and their results
  * appear when they end. busy is true while any setup task runs, wherever it
  * was started, since only one runs at a time.

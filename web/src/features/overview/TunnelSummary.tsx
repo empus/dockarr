@@ -24,8 +24,8 @@ export function TunnelSummary() {
           </a>
         ))}
         {tone !== 'ok' && (
-          <Link to="/setup" search={{ step: 'domain' }}>
-            Set it up in Setup → Domain
+          <Link to="/settings" search={{ step: 'domain' }}>
+            Set it up in Settings → Domain
           </Link>
         )}
       </LiveStatus>

@@ -176,9 +176,9 @@ func (s *Service) nasRead(cfg nas.Config, snap nas.Reading, err error, l nas.Lim
 func nasErr(kind string, err error) string {
 	switch {
 	case errors.Is(err, nas.ErrAuth) && kind == nas.Synology:
-		return "The NAS refused dockarr's username or password. Check them in Setup → Media share."
+		return "The NAS refused dockarr's username or password. Check them in Settings → Media share."
 	case errors.Is(err, nas.ErrAuth):
-		return "The NAS refused dockarr's API key. Create a new one (" + nasKeyHelp[kind] + ") and enter it in Setup → Media share."
+		return "The NAS refused dockarr's API key. Create a new one (" + nasKeyHelp[kind] + ") and enter it in Settings → Media share."
 	case errors.Is(err, nas.ErrUnavailable):
 		return "The NAS answered with its web page instead of its API: it's probably starting or updating."
 	}

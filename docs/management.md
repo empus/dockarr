@@ -13,25 +13,30 @@ How to use dockarr day to day. Features land phase by phase; this page covers wh
 
 Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a security key instead of typing a password. They need dockarr on an HTTPS address ([setup](installation.md#https-and-passkeys)).
 
-- **Add:** Settings → Passkeys, give it a name (for example "MacBook" or "iPhone"), then choose **Add passkey** and confirm on your device. Add one for each device you use. Passkeys stored in iCloud Keychain or Google Password Manager sync to your other devices automatically.
+- **Add:** Account → Passkeys, give it a name (for example "MacBook" or "iPhone"), then choose **Add passkey** and confirm on your device. Add one for each device you use. Passkeys stored in iCloud Keychain or Google Password Manager sync to your other devices automatically.
 - **View:** each passkey shows when it was added and when it was last used.
 - **Remove:** choose **Remove** and confirm. Do this for a lost or retired device. Your password and other passkeys keep working.
 
-## Setup
+## Settings
 
-**Setup** (`g w`) walks through preparing the host, the VPN download path and the apps. The Overview page shows a reminder until every step is done. Each step:
+**Settings** (`g s`) holds every setting dockarr has, as one step per part of the stack. It works in two ways:
+
+- **Guided setup**, until every step is done: it walks through the steps in order, preparing the host, the VPN download path and the apps, with **Back** and **Continue**. The Overview shows a reminder until it's finished. **Guided setup** in the header walks through it again later; **Leave guided setup** goes back to the sections.
+- **Sections**, once setup is complete: the same steps listed under *This machine*, *Downloads*, *Library* and *Access & alerts*, each with its status light (a step whose services are off shows *off*). It opens on the first section that needs you (a failed check), or else Media share. A section has the same settings, actions and checks as its step, and links to the page that shows what it sets up (Storage, Backups, Stack).
+
+Each step:
 
 1. explains what it does,
 2. lays out what to do as numbered stages: the settings it needs, in small groups with their own **Save** (saving re-runs the checks), anything step-specific (choosing services, adding trackers, signing in to Plex), and finally its actions and checks,
 3. marks finished stages with a tick and highlights the first unfinished one. What to do next is orange: **Save** while a form has changes, the link that opens Cloudflare, the step's main action until the step is done, the action that fixes a failed check or a warning, and otherwise **Continue** once it's enabled (a warning doesn't stop you continuing),
 4. runs its checks against the real host and lists each result (green ok, amber warning, red failure). A warning or failure that one of the step's actions fixes has that button under it too (e.g. **Register in Plex** under *0 of 1 channel on*).
 
-**Continue** (`n`) is enabled once a step has no failed checks. Warnings don't block it. **Run checks** (`c`) works on any step, at any time, so setup also works as a health check later.
+**Continue** (`n`) is enabled once a step has no failed checks. Warnings don't block it. **Run checks** (`c`) works on any step, at any time, so Settings also works as a health check later.
 
 | Step | What you do | What dockarr checks or does |
 |---|---|---|
 | **1 Services** | Turn on the services you want; each has a short description. You can change this later on the Stack page | That you picked Sonarr or Radarr, and a download client (qBittorrent or SABnzbd) |
-| **2 Host** | The time zone, and the **busy warnings**: when CPU and memory show amber (80% by default) and red (95%) on the Overview and the apps' tiles | Docker and Compose versions, CPU, memory, free space where Docker keeps images, whether another program already uses a port the stack needs, and the clock |
+| **2 Host** | The time zone, **the app login** (a username, default `admin`, and password for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr; dockarr sets it in each), and the **busy warnings**: when CPU and memory show amber (80% by default) and red (95%) on the Overview and the apps' tiles | Docker and Compose versions, CPU, memory, free space where Docker keeps images, whether another program already uses a port the stack needs, and the clock |
 | **3 Scratch disk** | Mount a fast disk on the host (see [installation](installation.md#scratch-disk)) and enter its path. Set when downloads pause and resume | That the folder exists and is a separate disk, its size, and a write test as the stack user. **Prepare folder** (`p`) creates `incomplete/` if it doesn't exist |
 | **4 Media share** | **The share** comes first: once it's mounted, it says where from (e.g. `172.16.4.8:/var/nfs/shared/media` at `/Volumes/media`). To use another share, unmount the current one yourself (dockarr never unmounts one) and the step offers to mount the new one. Until then, enter the NAS address, then use **Find exports** to pick the export (it shows the IPs each one allows; NFS has no password). Set the folder names for torrents, TV, movies and usenet, and the TV and movie download categories, if yours differ from the defaults (`torrents`, `tv`, `movies`, `usenet`; categories `tv` and `movies`, inside the torrents folder). Also the recycle bin folder (`recycle`) and how many days deleted media stays in it (30) | **Mount and add to fstab** (on a Mac, **Mount**, into `/Volumes`) installs the NFS client if needed, test-mounts, backs up `/etc/fstab`, adds the share and mounts it. Then it lists which folders exist and whether the stack can write to them, and tests writing, reading, **hardlinks**, ownership and free space. **Create folders** (`p`) adds only the missing ones. **NAS monitoring** (optional) connects to the NAS's own API: choose your NAS (UniFi UNAS, TrueNAS, Unraid or Synology), enter its address (usually the same IP the share comes from) and an [API key](installation.md#first-time-setup) (on TrueNAS, also the key's user; on Synology, a username and password), and turn on **Skip certificate verification** for its own HTTPS certificate. **Alerts**, last, sets when you're told the share is getting full (at 85% and again at 95% by default, see [Storage](#storage)) and a disk is too hot; on TrueNAS and Unraid, **Pass on the NAS's own alerts** sends its critical alerts (or its warnings too) like dockarr's own; on Unraid those are its unread notifications. Its checks read the NAS once and show its model, versions, pools and disks, and anything wrong with them. On a Mac, **Mount** also makes macOS mount the share at startup; **Mount at startup** (`u`) does that for a share you mounted yourself |
 | **5 VPN** | Choose your provider (ProtonVPN by default, Private Internet Access, AirVPN, Mullvad, NordVPN, Surfshark, Windscribe, IVPN, or **Custom** for your own WireGuard server) and the connection (WireGuard by default, or OpenVPN), then fill in what it asks for: only the fields that provider needs are shown, with a note on where to get them and how it forwards ports. Optionally choose server locations (countries, or regions for PIA and Windscribe), and for AirVPN, Windscribe or a custom server the port you reserved for incoming connections. **Which apps use it** has a switch for qBittorrent and SABnzbd (below) | **Connect** (`d`) deploys gluetun and waits for the tunnel, and for a forwarded port with ProtonVPN and PIA. A live status line shows the tunnel, exit IP, location and forwarded port, refreshed every 5 seconds; when it changes, the checks run again by themselves. Checks: tunnel up (and which provider), exit IP and country, no leak of your own IP, forwarded port (skipped for providers without port forwarding). dockarr pins the server the VPN connects to (shown as *Pinned server*), so your exit IP stays the same across restarts, and moves to another only when it keeps failing; **Switch server** (`s`) moves now. **Test kill switch** (`k`) briefly stops the tunnel and confirms nothing gets out |
@@ -56,7 +61,7 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 
 **Reaching dockarr by name.** With a domain, dockarr is at `https://dockarr.example.com` too (set its subdomain empty to turn this off). For passkeys there, set `DOCKARR_URL` to that address ([installation](installation.md#https-and-passkeys)).
 
-**Which apps go through the VPN.** qBittorrent and SABnzbd each have a **Route through the VPN** switch: on the VPN step (*Which apps use it*), in their own Setup step, on their page's Settings tab, and in their settings on the Stack page. qBittorrent goes through the VPN by default; SABnzbd doesn't, since Usenet over SSL doesn't show your IP address to other users. An app routed through the VPN shares gluetun's network, so the kill switch covers it, and it can't be applied while gluetun is off. Turning qBittorrent's switch off asks first, because peers then see your real IP address. While it's off, its settings, the VPN step and the Overview show a warning, and its Stack row is marked *no VPN*. Inside the VPN, SABnzbd's web UI moves to port 8085 (qBittorrent has 8080 there); its host port doesn't change. A change takes effect when you apply the app, which restarts it, and gluetun when its published ports change (which restarts qBittorrent too).
+**Which apps go through the VPN.** qBittorrent and SABnzbd each have a **Route through the VPN** switch: on the VPN step (*Which apps use it*), in their own Settings section, on their page's Settings tab, and in their settings on the Stack page. qBittorrent goes through the VPN by default; SABnzbd doesn't, since Usenet over SSL doesn't show your IP address to other users. An app routed through the VPN shares gluetun's network, so the kill switch covers it, and it can't be applied while gluetun is off. Turning qBittorrent's switch off asks first, because peers then see your real IP address. While it's off, its settings, the VPN step and the Overview show a warning, and its Stack row is marked *no VPN*. Inside the VPN, SABnzbd's web UI moves to port 8085 (qBittorrent has 8080 there); its host port doesn't change. A change takes effect when you apply the app, which restarts it, and gluetun when its published ports change (which restarts qBittorrent too).
 
 **One setup task at a time.** While one runs (checks, mounting, connecting, the kill switch test), a banner at the top of the setup page says what it's doing and for how long; **Show output** opens its live output. Other setup actions wait until it finishes. Connecting and the kill switch test show gluetun's own log as they wait.
 
@@ -68,7 +73,7 @@ Steps link to each app's own web UI. Sign in to any of them with the app login.
 
 dockarr sets up the apps so they work together without configuring them by hand. It does this in step 8 (and the Usenet and Plex steps) and again after every **Apply** that touches an app, so a changed setting (a new password, a renamed folder) reaches every app.
 
-Some settings only reach the apps this way and change nothing in `compose.yaml`: the library folders, categories and recycle bin, SABnzbd's Usenet server and the names it answers to on your domain, Bazarr's OpenSubtitles login, qBittorrent's download limit, and Sonarr's and Radarr's **Rename** settings. After you change one, the Stack page (and the app's Settings tab) says so and offers **Connect apps** (`w`), which sends them to the running apps without restarting anything. dockarr notes what it last sent, so it knows. qBittorrent's login and folders are written to its config file while it's stopped, so they change only with **Deploy and configure** in Setup → qBittorrent.
+Some settings only reach the apps this way and change nothing in `compose.yaml`: the library folders, categories and recycle bin, SABnzbd's Usenet server and the names it answers to on your domain, Bazarr's OpenSubtitles login, qBittorrent's download limit, and Sonarr's and Radarr's **Rename** settings. After you change one, the Stack page (and the app's Settings tab) says so and offers **Connect apps** (`w`), which sends them to the running apps without restarting anything. dockarr notes what it last sent, so it knows. qBittorrent's login and folders are written to its config file while it's stopped, so they change only with **Deploy and configure** in Settings → qBittorrent.
 
 | App | What dockarr sets |
 |---|---|
@@ -133,15 +138,15 @@ dockarr adds each tuner to Plex at this server's LAN address (Tunarr's port 8000
 
 ## Overview
 
-Every page has a header with search (`⌘K`), how many apps are running (it links to Apps), the apps' CPU and memory, and, with Tautulli on, how many Plex streams are playing (it links to Statistics). Its right side switches light or dark mode (`L`) and opens the account menu: Settings, keyboard shortcuts and sign out. The header slides away while you scroll down and comes back when you scroll up. **Collapse** at the bottom of the sidebar, or `[`, folds the sidebar to icons.
+Every page has a header with search (`⌘K`), how many apps are running (it links to Apps), the apps' CPU and memory, and, with Tautulli on, how many Plex streams are playing (it links to Statistics). Its right side is your avatar, which opens the account menu: **Account** (`g u`), switching light or dark mode (`L`), keyboard shortcuts and sign out. **Account** is also at the bottom of the sidebar, above **Collapse**: your appearance (theme and density), password and passkeys. The header slides away while you scroll down and comes back when you scroll up. **Collapse** at the bottom of the sidebar, or `[`, folds the sidebar to icons.
 
 The landing page shows:
 
 - **Headline:** "All systems nominal", or how many apps need attention (unhealthy, restarting, or dead), or "Docker is unreachable".
-- **Headline numbers:** running containers; the apps' CPU and memory, as a share of what Docker has (on a Mac, Docker Desktop's VM, which has only part of the machine); the whole machine's CPU and memory, everything running on it included; and the apps' network-in rate. CPU is always a percentage of all cores, so it never goes above 100%. `docker stats` counts each core as 100%, so its numbers are higher by the number of cores. A thin bar along each card's bottom shows how full it is. When CPU or memory stays at or above the busy level for 30 seconds, the card turns amber (80% by default) or red (95%); hover over it to see why. Short spikes don't change it. The levels are in Setup → Host, and Stack → Shared settings → General.
+- **Headline numbers:** running containers; the apps' CPU and memory, as a share of what Docker has (on a Mac, Docker Desktop's VM, which has only part of the machine); the whole machine's CPU and memory, everything running on it included; and the apps' network-in rate. CPU is always a percentage of all cores, so it never goes above 100%. `docker stats` counts each core as 100%, so its numbers are higher by the number of cores. A thin bar along each card's bottom shows how full it is. When CPU or memory stays at or above the busy level for 30 seconds, the card turns amber (80% by default) or red (95%); hover over it to see why. Short spikes don't change it. The levels are in Settings → Host, and Stack → Shared settings → General.
 - **Status cards**, two to a row on wide screens:
-  - **VPN:** with gluetun on, whether the tunnel is up, its provider, exit IP and location, and the forwarded port, with a link to gluetun's page (or Setup, before it's deployed) when something's wrong.
-  - **Public access:** with the Cloudflare tunnel on, whether it's connected, Seerr's public addresses, and a link to fix it in Setup when it isn't.
+  - **VPN:** with gluetun on, whether the tunnel is up, its provider, exit IP and location, and the forwarded port, with a link to gluetun's page (or Settings, before it's deployed) when something's wrong.
+  - **Public access:** with the Cloudflare tunnel on, whether it's connected, Seerr's public addresses, and a link to fix it in Settings when it isn't.
   - **Storage:** how full the data share is, with a bar, its free space and size, and when it's full at the last month's rate. The light turns amber at the warning level and red at the full level (or with the NAS's state, whichever is worse). It links to the [Storage](#storage) page. With NAS monitoring on, another line shows the NAS's health (or what's wrong, or a pool's scrub or rebuild with its progress), how many disks it has and the hottest one's temperature.
   - **Downloads:** with qBittorrent or SABnzbd on: how many downloads are going and how fast, how many need a look (stalled, or downloaded but not imported), or which client dockarr can't read. It links to the [Downloads](#downloads) page.
 - **Playing now:** with Tautulli on, what Plex is streaming: each stream's poster, user, player, progress, and whether it's direct play, direct stream or transcoding, plus the total bandwidth. It refreshes every 10 seconds. The title links to the [Statistics](#statistics) page.
@@ -161,7 +166,7 @@ The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SA
 
 **Pause** and **resume** act on the download in its client. **Remove** asks first. It's offered only for downloads still in progress: it deletes what they've downloaded so far and never touches finished files or your library. One Sonarr or Radarr sent is removed through that app, so it knows; *Don't grab this release again, and search for another* (on by default) blocklists the release. A download no app sent is removed in its client.
 
-Times left are the clients' own estimates: a stalled torrent has none, and SABnzbd's is worked out in queue order. SABnzbd reports one speed for its queue, shown on the job it's downloading. dockarr signs in to qBittorrent with the app login. qBittorrent blocks an address after a few failed sign-ins, so after one failure dockarr says why and tries again only after ten minutes or once the login changes; **Setup → qBittorrent** sets it again. If a client can't be read, its downloads show Sonarr's or Radarr's numbers, which update about once a minute.
+Times left are the clients' own estimates: a stalled torrent has none, and SABnzbd's is worked out in queue order. SABnzbd reports one speed for its queue, shown on the job it's downloading. dockarr signs in to qBittorrent with the app login. qBittorrent blocks an address after a few failed sign-ins, so after one failure dockarr says why and tries again only after ten minutes or once the login changes; **Settings → qBittorrent** sets it again. If a client can't be read, its downloads show Sonarr's or Radarr's numbers, which update about once a minute.
 
 ## Statistics
 
@@ -182,7 +187,7 @@ The charts are built from up to 100,000 plays per range; a longer history shows 
 
 **Requests** (`g r`, shown while Seerr is on) lists what your Plex users asked for in Seerr, newest first, with each title's poster, who asked and when, and for a series which seasons. It opens on the ones **Waiting** for approval; **All**, **Downloading**, **Available** and **Failed** show the rest. **Approve** sends one to Sonarr or Radarr as Seerr does; **Decline** asks first. Made for a phone: it's on the bottom bar.
 
-New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Setup → Notifications), along with when one is approved automatically, becomes available or fails.
+New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Settings → Notifications), along with when one is approved automatically, becomes available or fails.
 
 ## Storage
 
@@ -192,7 +197,7 @@ The Storage page (`g d`) shows:
 - **The NAS** (with NAS monitoring on): its model and name, health, OS and storage app versions, CPU, memory and network, and each pool with its RAID level, state (healthy, scrubbing, syncing, repairing…, with progress), and how full it is. A pool the NAS never scrubs gets a note, since scrubbing finds silent errors; dockarr doesn't change it. Below that, a table of the disks: slot, model, pool, size, state, temperature, hours powered on, bad sectors and the NAS's health score. It's read once a minute (a Synology every 15 minutes, so its disks can sleep) and shows the last good reading when the NAS can't be read.
 - **Share history:** the share's usage each day, with its size as a dashed line. Hover over it, or focus it and use the arrow keys, to read a day.
 - **Scratch disk:** how full it is, against the levels at which downloads pause and resume.
-- **Settings:** the Media share & NAS and Scratch disk groups of the shared settings, with their Setup actions and checks (**Create folders**, **Prepare folder**…). Under **Alerts** are the two levels at which you're [told](#notifications) the share or a NAS pool is getting full, the disk temperature to warn above (55 °C by default; 0 turns it off) and, for a NAS that has its own alerts, which of them to pass on.
+- **Share and NAS settings**, in the header, opens Settings → Media share: where the share is mounted, its folders, NAS monitoring and the alerts (the two levels at which you're [told](#notifications) the share or a NAS pool is getting full, the disk temperature to warn above, 55 °C by default, and for a NAS that has its own alerts, which of them to pass on). The scratch disk's levels are in Settings → Scratch disk.
 
 With a NAS that has its own alerts (TrueNAS, Unraid), the NAS panel lists them, without the ones dismissed or read on the NAS. On Unraid the array is one pool (its parity check shows as its progress) and the cache another set of disks; a spun-down disk shows no temperature, and dockarr's readings don't wake it. On a Synology each volume is a pool, with its storage pool's RAID type; a disk not in use yet isn't a problem.
 
@@ -224,9 +229,9 @@ Every minute dockarr repairs what commonly breaks a running stack after a VPN bl
 | Stalled torrents | A torrent has no working tracker | Asks its trackers again: at once after the VPN recovers, otherwise at most every 30 minutes |
 | Sonarr and Radarr | qBittorrent is on backoff ("unavailable due to failures") but answers | Tests it, which clears the backoff (at most every 10 minutes) |
 | | A Prowlarr indexer is on backoff, but Prowlarr has it working | Tests it (at most hourly) |
-| Prowlarr | A tracker is on backoff | Tests it at most every 6 hours. If it fails to sign in, dockarr stops testing it, because more failed logins could lock the account, and shows it in red: check its login in Setup → Indexers |
+| Prowlarr | A tracker is on backoff | Tests it at most every 6 hours. If it fails to sign in, dockarr stops testing it, because more failed logins could lock the account, and shows it in red: check its login in Settings → Indexers |
 | Live TV channels | Tunarr or Dispatcharr has a channel Plex hasn't seen before, and its guide has it | Turns it on in Plex and reloads the guide. Channels you turned off in Plex stay off. A new channel the guide lacks is looked at again within the hour, or as soon as the channels change |
-| Scratch disk | The scratch disk is at the *pause* level (85% by default) | Pauses every unfinished download in qBittorrent and SABnzbd (downloading, stalled or queued), and any that arrive while it stays that full, and [tells you](#notifications). Seeding isn't touched. Below the *resume* level (70%) it resumes exactly the ones it paused; ones you paused stay paused. It remembers them across restarts, and never deletes anything. Setup → Scratch disk shows how many are paused |
+| Scratch disk | The scratch disk is at the *pause* level (85% by default) | Pauses every unfinished download in qBittorrent and SABnzbd (downloading, stalled or queued), and any that arrive while it stays that full, and [tells you](#notifications). Seeding isn't touched. Below the *resume* level (70%) it resumes exactly the ones it paused; ones you paused stay paused. It remembers them across restarts, and never deletes anything. Settings → Scratch disk shows how many are paused |
 | Media share | The share is at the warning level (85% by default), and again at the full level (95%) | Nothing: it [tells you](#notifications), with the free space and how long it lasts at the last month's rate, and again once it's back below the warning level |
 | The NAS | With NAS monitoring on: a pool degraded, repairing or failed; a disk not healthy, scored under 5 of 5, with bad or uncorrectable sectors or risks, or hotter than the limit; a pool over the share's levels; a scrub that found errors; the NAS's own alerts at the level you chose; the NAS refusing the API key or password, or unreadable for 5 minutes | Nothing: it [tells you](#notifications) once per pool or disk (again if what's wrong changes), and when it's OK again. A refused key isn't tried again until you change it |
 | Apps' health | An app that's on has been unhealthy (its health check fails) or kept restarting for 2 minutes. An app you stopped isn't counted | Nothing: it [tells you](#notifications), and again when the app works again. If it's Gluetun, the VPN is down |
@@ -235,7 +240,7 @@ A test that fails makes Sonarr, Radarr and Prowlarr wait longer before trying ag
 
 ### Notifications
 
-dockarr sends what it can't fix to Discord, Pushover or both (Setup → Notifications):
+dockarr sends what it can't fix to Discord, Pushover or both (Settings → Notifications):
 
 - a problem the self-heal job can't fix (red on the Overview),
 - an app that stays unhealthy or keeps restarting, and the VPN going down,
@@ -294,9 +299,9 @@ Start, stop and restart work on any container. qBittorrent (and SABnzbd, when yo
 - The switch on each row turns an app on or off. SABnzbd, Plex, Traefik, the Cloudflare tunnel and the Live TV apps are off by default; everything else is on. The Live TV group also has **All of Live TV**, which turns its three apps on or off together.
 - **Settings** on a row opens that app's settings, including its published ports. Fields marked *required* must be filled before the app can be applied (for example gluetun's WireGuard private key). Fields that don't apply to what you chose are hidden, e.g. gluetun shows only the login fields its provider and connection need.
 - Secret fields (keys, tokens, passwords) are never shown again after saving. They show *saved*; type a new value to replace one, or **Clear** to remove it. Some secrets, such as Recyclarr's API key, are generated for you.
-- **Shared settings** apply to every app. They're folded by default, to a line about each group; the header says **Show** or **Hide**: click it, or press `e`, to open or fold it, which is remembered. Open, a menu on the left lists the groups (with a count of required settings still empty): **General** (time zone, the app login, busy warnings), **Media share & NAS** (where the share is mounted, its folders, who owns the files, NAS monitoring and alerts), **Scratch disk**, **Domain & remote access**, **Plex**, **Notifications** and **Backups**. Each group shows its settings in titled sections, each with its own **Save**, the same as its Setup step, then that step's actions and checks (e.g. **Create folders**, **Send a test**) and a link to the whole step. The Storage page shows the Media share & NAS and Scratch disk groups, and the Backups page its own.
+- Settings every app shares (folders, the app login, the domain, Plex, notifications, backups…) are on the [Settings](#settings) page, not here; the page links to it.
 - Every app with a web UI has a **Subdomain** setting, its name on your domain (default: its ID, e.g. `sonarr`). After changing one, apply Traefik, which serves the names, and sync DNS (see [Names and DNS](#names-and-dns)).
-- A row's **Settings** also shows the app's Setup panel and its names, as on the app's own page.
+- A row's **Settings** also shows the app's Settings panel and its names, as on the app's own page.
 
 Changes are saved as you make them, but **nothing happens to running containers until you apply**.
 
@@ -315,18 +320,18 @@ Changes are saved as you make them, but **nothing happens to running containers 
 
 ### Names and DNS
 
-Each app's name on your domain (its **Subdomain** and **Other names**, dockarr's and Plex's names in the shared settings) needs a record in Cloudflare. Once a domain is set up, a setup step that deploys an app with a name (e.g. **Deploy and connect** on the Live TV step) adds its records itself, as **Review & apply** does. dockarr compares them whenever the Stack page or an app's page is open, and offers **Sync DNS** where they differ: on the Stack page (`y`), in **Review & apply**, on Traefik's and cloudflared's pages (every name), and on each app's page (its own names). Syncing:
+Each app's name on your domain (its **Subdomain** and **Other names**, dockarr's and Plex's names in Settings → Domain and Settings → Plex) needs a record in Cloudflare. Once a domain is set up, a setup step that deploys an app with a name (e.g. **Deploy and connect** on the Live TV step) adds its records itself, as **Review & apply** does. dockarr compares them whenever the Stack page or an app's page is open, and offers **Sync DNS** where they differ: on the Stack page (`y`), in **Review & apply**, on Traefik's and cloudflared's pages (every name), and on each app's page (its own names). Syncing:
 
 - adds a record for each new name and updates dockarr's own records that point somewhere else (after the server's LAN address changes, or a name moves to or from the tunnel);
 - points the Cloudflare tunnel at Seerr's current public names, once public access is set up (cloudflared's page offers **Set up public access** until it's connected);
 - removes dockarr's own records for names no app uses any more (a renamed subdomain, a removed alias, an app turned off), but only those still pointing at this server or its tunnel;
 - restarts nothing. Traefik serves the names, so apply it too when it shows a pending change; an app's page offers **Apply Traefik** for that.
 
-It never touches records dockarr didn't create: a name with someone else's record shows *in the way*, and you can tick it and **Replace** it from the same DNS records table, after a confirmation, as in [Setup → Domain](#setup).
+It never touches records dockarr didn't create: a name with someone else's record shows *in the way*, and you can tick it and **Replace** it from the same DNS records table, after a confirmation, as in [Settings → Domain](#settings).
 
-### Setup tools on the app pages
+### Settings tools on the app pages
 
-Everything the Setup steps do is also on each app's **Settings** tab and on its row on the Stack page, so you rarely need to go back to Setup. The **Setup** panel shows the step that sets up the app, with its actions and checks (the app's own checks, when the step has them), and a link to the whole step:
+Everything the Settings sections do for an app is also on its **Settings** tab and on its row on the Stack page. The **Settings** panel shows the section that sets up the app, with its actions and checks (the app's own checks, when the step has them), and a link to the whole step:
 
 | App | What its page offers |
 |---|---|
@@ -352,7 +357,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g w` / `g a` / `g q` / `g c` / `g r` / `g d` / `g b` / `g t` / `g s` | Go to Overview / Setup / Apps / Downloads / Statistics / Requests / Storage / Backups / Stack / Settings |
+| `g o` / `g a` / `g q` / `g c` / `g r` / `g d` / `g b` / `g t` / `g s` / `g u` | Go to Overview / Apps / Downloads / Statistics / Requests / Storage / Backups / Stack / Settings / Account |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |
@@ -360,7 +365,6 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `s` / `r` / `u` / `b` | On an app page: start or stop, restart, update, roll back |
 | `a` | On the Stack page: review and apply changes |
 | `.` / `,` | On the Stack page: next / previous group of apps |
-| `e` | On the Stack page: show or hide the shared settings |
 | `x` | On an app's logs: full width or back |
 | `v` | On the Apps page: table or cards |
 | `w` | On the Stack page or an app's Settings tab: connect apps (send changed settings) |
@@ -391,9 +395,9 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Queue, Statistics, Requests, Settings, Search; the pages whose services are off are left out, and Backups and Stack are reached through Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Queue, Statistics, Requests, Settings, Search; the pages whose services are off are left out, and Storage, Backups and Stack are reached through Search), the header keeps only the app count and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
 
-- **Setup:** a menu at the top picks the step (with each step's status light), and DNS records show as stacked blocks instead of a table.
+- **Settings:** a menu at the top picks the step or section (with its status light), and DNS records show as stacked blocks instead of a table.
 - **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.
 - **Apps:** see *Table* or *Cards* above; on an app's page, resources and container details come first.
 - **Key hints:** on touch-only devices (phones and tablets with no mouse) the keyboard shortcut hints are hidden.

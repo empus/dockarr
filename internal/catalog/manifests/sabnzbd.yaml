@@ -37,4 +37,4 @@ settings:
   - {key: server_username, label: Username, type: string}
   - {key: server_password, label: Password, type: secret}
   - {key: server_connections, label: Connections, type: int, default: "20", required: true, help: "Your plan's maximum, or fewer."}
-notes: Setup → Usenet adds your provider, its folders and categories, and connects it to Sonarr and Radarr.
+notes: Settings → Usenet adds your provider, its folders and categories, and connects it to Sonarr and Radarr.
