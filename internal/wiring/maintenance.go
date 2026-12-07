@@ -15,9 +15,10 @@ import (
 	"strings"
 )
 
-// qbitManageConfig is qbit_manage's config.yml. Only tagging is on: every
-// command that deletes or moves files (orphan and unregistered clean-up, the
-// recycle bin, share-limit clean-up, category moves) is off.
+// qbitManageConfig is qbit_manage's config.yml. Tagging is on, and share
+// limits with a seeding preset (see seedingLimits). Every command that
+// deletes or moves files (orphan and unregistered clean-up, the recycle bin,
+// share-limit clean-up, category moves) is off.
 const qbitManageConfig = `commands:
   dry_run: false
   recheck: false
@@ -27,7 +28,7 @@ const qbitManageConfig = `commands:
   tag_tracker_error: true
   rem_orphaned: false
   tag_nohardlinks: true
-  share_limits: false
+  share_limits: %t
   skip_cleanup: true
   skip_qb_version_check: true
 qbt:
@@ -38,7 +39,7 @@ settings:
   force_auto_tmm: false
   tracker_error_tag: issue
   nohardlinks_tag: noHL
-directory:
+%sdirectory:
   root_dir: %s/
 cat:
 %s
@@ -49,7 +50,7 @@ nohardlinks:
 %s
 recyclebin:
   enabled: false
-`
+%s`
 
 // wireQbitManage writes qbit_manage's config with the share's real folders,
 // and restarts it when the config changed.
@@ -62,14 +63,20 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 		nohl = append(nohl, fmt.Sprintf("  %s: {}", strconv.Quote(c)))
 	}
 	host := strings.TrimPrefix(r.url("qbittorrent"), "http://")
-	body := fmt.Sprintf(qbitManageConfig, host, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"))
+	preset := r.cfg.Services["qbit_manage"].Values["seeding"]
+	limits := seedingLimits(preset, []string{r.cfg.Global["tv_category"], r.cfg.Global["movies_category"]})
+	tag := ""
+	if limits != "" {
+		tag = "  private_tag: private\n"
+	}
+	body := fmt.Sprintf(qbitManageConfig, limits != "", host, tag, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"), limits)
 	sum := sha256.Sum256([]byte(body))
 	mark := "# Written by dockarr (settings " + hex.EncodeToString(sum[:6]) + "). qbit_manage may add its defaults; dockarr rewrites this file when its settings change.\n"
 	file := filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
 	if old, err := os.ReadFile(file); err == nil && bytes.Contains(old, []byte(mark)) {
 		return nil
 	}
-	fmt.Fprintf(out, "  writing config.yml: tagging only, nothing is deleted or moved (root %s)\n", root)
+	fmt.Fprintf(out, "  writing config.yml: %s; nothing is deleted or moved (root %s)\n", seedingSummary(preset), root)
 	if err := os.WriteFile(file, []byte(mark+body), 0o644); err != nil {
 		return fmt.Errorf("write qbit_manage's config: %w", err)
 	}
@@ -84,7 +91,7 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 
 // wireCleanuparr creates Cleanuparr's login (the app login) the first time,
 // then connects it to Sonarr, Radarr and qBittorrent. Its cleaners keep
-// their defaults: off.
+// their defaults (off), except dockarr's stall rule (see wireStalled).
 func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 	base, err := r.locate("cleanuparr")
 	if err != nil {
@@ -134,6 +141,9 @@ func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 		if err := a.send(ctx, http.MethodPost, "/configuration/"+id+"/instances", inst); err != nil {
 			return fmt.Errorf("connect %s: %w", mf.Name, err)
 		}
+	}
+	if err := wireStalled(ctx, out, a, r.cfg.Services["cleanuparr"].Values["replace_stalled"] == "true"); err != nil {
+		return err
 	}
 	if !r.enabled("qbittorrent") {
 		return nil

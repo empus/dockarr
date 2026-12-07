@@ -1,6 +1,6 @@
 id: qbit_manage
 name: qbit_manage
-description: Tags torrents in qBittorrent by tracker, flags tracker errors and torrents no longer in your library. It never deletes or moves anything.
+description: Tags torrents in qBittorrent by tracker, flags tracker errors and torrents no longer in your library, and stops seeding at the limits you pick. It never deletes or moves anything.
 category: maintenance
 image: ghcr.io/stuffanthings/qbit_manage
 tag: v5.0.0
@@ -15,6 +15,21 @@ volumes:
   - {source: appdata, target: /config}
   - {source: data, target: /data}
 needs_global: [app_password]
+settings:
+  - key: seeding
+    label: Seeding limits
+    type: enum
+    options: [forever, balanced, light]
+    option_labels:
+      forever: Seed until you remove them
+      balanced: Balanced
+      light: Light
+    default: forever
+    help: >-
+      For Sonarr's and Radarr's torrents. Private ones always seed at least 14 days, which meets most private
+      trackers' hit-and-run rules. Balanced: private torrents then stop at ratio 2 or 30 days, public ones at ratio 1
+      or 7 days. Light: private torrents stop at 14 days, public ones at ratio 1 or 2 days. A stopped torrent stays in
+      qBittorrent with its files; nothing is deleted. Connect apps sends it.
 env:
   QBT_WEB_SERVER: "true"
   QBT_RUN: "false"
@@ -26,4 +41,4 @@ env:
   QBT_PASS: '{{ global "app_password" }}'
 notes: >-
   Setup → Apps writes its config.yml with every deleting and moving command turned off: no orphan or unregistered
-  clean-up, no recycle bin, no category moves.
+  clean-up, no recycle bin, no category moves. Seeding limits only stop torrents.
