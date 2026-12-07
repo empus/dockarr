@@ -301,3 +301,32 @@ func TestSyncDNS(t *testing.T) {
 		t.Errorf("sync DNS ran docker: %v", d.calls)
 	}
 }
+
+// A setup step deploying an app with a name adds it to Cloudflare, as an
+// apply from the Stack page does.
+func TestDeploySyncsNames(t *testing.T) {
+	d := &fakeDocker{
+		shell: func(string) (string, error) { return "192.168.1.50\n", nil },
+		other: func(args []string) (string, error) { return "running", nil },
+	}
+	s := newService(t, d)
+	cf := &fakeCloudflare{}
+	srv := httptest.NewServer(cf)
+	defer srv.Close()
+	s.CloudflareAPI = srv.URL
+	ctx := context.Background()
+	on := true
+	s.stack.UpdateGlobal(ctx, map[string]string{"domain": "example.com", "cloudflare_api_token": "cftoken", "lan_ip": "192.168.1.50"})
+	s.stack.UpdateService(ctx, "tunarr", &on, nil)
+	e, err := s.env(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := s.deploy(ctx, &out, e, "tunarr"); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if got := cf.record("tunarr.example.com").Content; got != "192.168.1.50" {
+		t.Errorf("tunarr.example.com = %q\n%s", got, out.String())
+	}
+}

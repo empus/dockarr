@@ -38,3 +38,9 @@
   color: var(--muted);
   font-size: 13px;
 }
+
+.all {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 500;
+}

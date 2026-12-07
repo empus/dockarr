@@ -3,9 +3,9 @@ import { useIndexers, useRemoveIndexer, useTestIndexer, type Indexer } from '../
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { ListPanel, listStyles as styles } from '../../components/ui/ListPanel'
 import { useHotkeys } from '../../lib/hotkeys'
 import { IndexerDialog, type Protocol } from './IndexerDialog'
-import styles from './IndexersPanel.module.css'
 
 /**
  * Prowlarr's indexers, with adding (torrent or Usenet), editing, testing and
@@ -49,15 +49,14 @@ export function IndexersPanel({
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="indexers-title">
-      <div className={styles.head}>
-        <h3 id="indexers-title" className={styles.title}>
-          Indexers in Prowlarr
-        </h3>
+    <ListPanel
+      title="Indexers in Prowlarr"
+      action={
         <Button variant="primary" shortcut={hotkeys ? 'a' : undefined} onClick={() => setDialog({ editing: null })}>
           Add indexer
         </Button>
-      </div>
+      }
+    >
       {error ? (
         <p role="alert" className={styles.error}>
           {error.message}
@@ -125,7 +124,7 @@ export function IndexersPanel({
           later.
         </p>
       </ConfirmDialog>
-    </section>
+    </ListPanel>
   )
 }
 

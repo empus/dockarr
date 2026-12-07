@@ -70,27 +70,6 @@
   font-size: 12px;
 }
 
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.help {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.info {
-  margin: 0;
-  padding: 8px 10px;
-  border-left: 2px solid var(--line-strong);
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .multi {
   min-width: 0;
   display: flex;
@@ -103,11 +82,5 @@
 
 .multi legend {
   margin-bottom: 4px;
-  font-size: 13px;
-}
-
-.error {
-  margin: 0;
-  color: var(--err);
   font-size: 13px;
 }

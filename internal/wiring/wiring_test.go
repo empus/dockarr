@@ -319,6 +319,17 @@ func TestFingerprint(t *testing.T) {
 	if Fingerprint(cfg) != before {
 		t.Error("an unwired setting changed the fingerprint")
 	}
+	// A Live TV app that's off doesn't count, so adding them to the catalog
+	// doesn't change an existing install's fingerprint.
+	cfg.Services["tunarr"] = &stack.ServiceConfig{Values: map[string]string{"subdomain": "tunarr"}}
+	if Fingerprint(cfg) != before {
+		t.Error("a Live TV app that's off changed the fingerprint")
+	}
+	cfg.Services["tunarr"].Enabled = true
+	if Fingerprint(cfg) == before {
+		t.Error("turning on a Live TV app didn't change the fingerprint")
+	}
+	delete(cfg.Services, "tunarr")
 	cfg.Services["sonarr"].Values["rename"] = "false"
 	if Fingerprint(cfg) == before {
 		t.Error("an app setting didn't change the fingerprint")

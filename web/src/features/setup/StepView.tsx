@@ -19,6 +19,7 @@ import { VpnProviderNote } from '../stack/VpnProviderNote'
 import { VpnRouting } from '../stack/VpnRouting'
 import { DomainPanel } from './DomainPanel'
 import { IndexersPanel } from './IndexersPanel'
+import { LiveTvPanel } from './LiveTvPanel'
 import { NasMountForm } from './NasMountForm'
 import { PlexPanel } from './PlexPanel'
 import { ServicesPanel } from './ServicesPanel'
@@ -114,25 +115,27 @@ export function StepView({
   }
 
   // Stages in order, each with whether it's done.
-  const panelStage = cfg.panel === 'services' || cfg.panel === 'indexers' || cfg.panel === 'vpn'
+  const panelStage = ['services', 'indexers', 'vpn', 'livetv'].includes(cfg.panel ?? '')
+  const panelFirst = panelStage && !cfg.panelLast
+  const panelLast = panelStage && !!cfg.panelLast
   const done = [
     ...forms.map((f) => f.settings.filter((s) => visible(s, f.saved) && (f.needed || s.required)).every(filled)),
     ...(needsMount ? [false] : []),
-    ...(panelStage ? [cfg.panel !== 'indexers' || canContinue] : []),
+    ...(panelFirst ? [cfg.panel !== 'indexers' || canContinue] : []),
     ...(ownsActions ? [] : [canContinue]),
+    ...(panelLast ? [canContinue] : []),
   ]
   const states = stageStates(done)
   const formsDone = done.slice(0, forms.length).every(Boolean)
-  const finalState = states[states.length - 1]
+  const finalState = states[states.length - 1 - (panelLast ? 1 : 0)]
   const mountState = states[forms.length]
+  const panelState = panelLast ? states[states.length - 1] : states[forms.length + (needsMount ? 1 : 0)]
 
-  // The one thing to do next, shown in orange until the step is done: the
-  // action a check asks for, or the main action until it has worked, or
-  // else running the checks.
-  const main =
-    finalState === 'done'
-      ? undefined
-      : (actions.find((a) => wanted.has(a.action)) ?? (step.checkedAt && failing.length === 0 ? undefined : actions[0]))
+  // The one thing to do next, shown in orange: the action a check asks for
+  // (a warning's too, though it doesn't stop the step), or the main action
+  // until it has worked, or else running the checks.
+  const fix = actions.find((a) => wanted.has(a.action))
+  const main = fix ?? (finalState === 'done' || (step.checkedAt && failing.length === 0) ? undefined : actions[0])
   const checkFirst = !ownsActions && finalState !== 'done' && !main
 
   useHotkeys(
@@ -235,8 +238,8 @@ export function StepView({
           </Stage>
         )}
 
-        {panelStage && (
-          <Stage title={cfg.panelTitle} state={states[forms.length + (needsMount ? 1 : 0)]}>
+        {panelFirst && (
+          <Stage title={cfg.panelTitle} state={panelState}>
             {cfg.panel === 'services' && <ServicesPanel stack={stack} onChange={recheck} />}
             {cfg.panel === 'vpn' && <VpnRouting stack={stack} />}
             {cfg.panel === 'indexers' && (
@@ -270,6 +273,12 @@ export function StepView({
             {results}
           </Stage>
         )}
+
+        {panelLast && (
+          <Stage title={cfg.panelTitle} state={panelState}>
+            {cfg.panel === 'livetv' && <LiveTvPanel stack={stack} onChange={recheck} />}
+          </Stage>
+        )}
       </Stages>
 
       <div className={styles.footer}>
@@ -280,7 +289,7 @@ export function StepView({
         )}
         {onContinue && (
           <Button
-            variant={canContinue ? 'primary' : 'default'}
+            variant={canContinue && !fix ? 'primary' : 'default'}
             shortcut="n"
             onClick={onContinue}
             disabled={!canContinue}

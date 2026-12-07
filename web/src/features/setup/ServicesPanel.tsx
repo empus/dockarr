@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useSaveService, type StackView } from '../../api/stack'
 import { Switch } from '../../components/ui/Switch'
-import { categoryLabels } from '../stack/categories'
+import { CategorySwitch } from '../stack/CategorySwitch'
+import { categoryLabels, groupedCategories } from '../stack/categories'
 import styles from './ServicesPanel.module.css'
 
 /** Every catalog service with an on/off switch, grouped by category. A switch
@@ -10,6 +11,7 @@ import styles from './ServicesPanel.module.css'
 export function ServicesPanel({ stack, onChange }: { stack: StackView; onChange: () => void }) {
   const save = useSaveService()
   const [saving, setSaving] = useState<Record<string, boolean>>({})
+  const [groupError, setGroupError] = useState<Error | null>(null)
   const categories = stack.categories.filter((c) => stack.services.some((s) => s.category === c))
 
   const toggle = (id: string, enabled: boolean) => {
@@ -27,14 +29,24 @@ export function ServicesPanel({ stack, onChange }: { stack: StackView; onChange:
 
   return (
     <div className={styles.groups}>
-      {save.error && (
+      {(save.error ?? groupError) && (
         <p role="alert" className="error">
-          {save.error.message}
+          {(save.error ?? groupError)?.message}
         </p>
       )}
       {categories.map((cat) => (
         <fieldset key={cat} className={styles.group}>
           <legend className={styles.legend}>{categoryLabels[cat] ?? cat}</legend>
+          {groupedCategories.has(cat) && (
+            <div className={styles.all}>
+              <CategorySwitch
+                category={cat}
+                services={stack.services.filter((s) => s.category === cat)}
+                onChange={onChange}
+                onError={setGroupError}
+              />
+            </div>
+          )}
           {stack.services
             .filter((s) => s.category === cat)
             .map((s) => (

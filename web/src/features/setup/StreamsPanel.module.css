@@ -1,0 +1,23 @@
+.obs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.obs p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.heading {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.placeholder {
+  color: var(--accent-text);
+  font-style: italic;
+}

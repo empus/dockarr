@@ -36,6 +36,10 @@
   font-size: 12px;
 }
 
+.fix {
+  margin-top: 8px;
+}
+
 .notes li + li {
   margin-top: 2px;
 }

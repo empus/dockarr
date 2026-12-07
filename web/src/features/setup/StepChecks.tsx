@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SetupInput, SetupStep } from '../../api/setup'
+import type { SetupCheck, SetupInput, SetupStep } from '../../api/setup'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -49,6 +49,18 @@ export function StepChecks({
       : [],
   )
 
+  // A check's fix, next to it: the step's action it asks for.
+  const fixFor = (c: SetupCheck) => {
+    const a = actions.find((x) => x.action === c.fix)
+    return (
+      a && (
+        <Button size="sm" shortcut={keys(a.keys)} onClick={() => trigger(a)} disabled={busy}>
+          {a.label}
+        </Button>
+      )
+    )
+  }
+
   const own = only ? step.checks.filter((c) => c.id === only || c.id.startsWith(only + '.')) : []
   const checks = own.length ? own : step.checks
   return (
@@ -70,7 +82,7 @@ export function StepChecks({
         </Button>
       </div>
       {checks.length > 0 ? (
-        <CheckList checks={checks} />
+        <CheckList checks={checks} fix={fixFor} />
       ) : (
         <p className="muted">{checking ? 'Checking…' : 'Not checked yet.'}</p>
       )}

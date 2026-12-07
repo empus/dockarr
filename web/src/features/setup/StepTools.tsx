@@ -4,6 +4,7 @@ import type { ServiceView, StackView } from '../../api/stack'
 import { Panel } from '../../components/ui/Panel'
 import { Stages } from '../../components/ui/Stages'
 import { IndexersPanel } from './IndexersPanel'
+import { LiveTvPanel } from './LiveTvPanel'
 import { PlexPanel } from './PlexPanel'
 import { StepChecks } from './StepChecks'
 import { serviceStep, stepConfig } from './steps'
@@ -59,6 +60,7 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
         {cfg.panel === 'indexers' && (
           <IndexersPanel torrent={on('qbittorrent')} usenet={on('sabnzbd')} onChange={recheck} hotkeys={false} />
         )}
+        {cfg.panel === 'livetv' && <LiveTvPanel stack={stack} onChange={recheck} only={svc.id} hotkeys={false} />}
         {cfg.panel === 'plex' ? (
           <Stages>
             <PlexPanel

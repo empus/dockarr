@@ -24,9 +24,11 @@ func Fingerprint(cfg *stack.Config) string {
 			fmt.Fprintf(h, "%s=%s\n", k, cfg.Global[k])
 		}
 	}
-	for _, id := range append(slices.Clone(wireOrder), "qbittorrent", "flaresolverr", "plex") {
+	for _, id := range append(slices.Clone(wireOrder), "qbittorrent", "flaresolverr", "plex", "tunarr", "dispatcharr", "mediamtx") {
 		sc := cfg.Services[id]
-		if sc == nil {
+		// Live TV apps count only while on, so they don't change an existing
+		// install's fingerprint.
+		if sc == nil || (!sc.Enabled && slices.Contains(LiveTV, id)) {
 			continue
 		}
 		fmt.Fprintf(h, "%s on=%v\n", id, sc.Enabled)

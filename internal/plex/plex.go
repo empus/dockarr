@@ -177,12 +177,15 @@ type Identity struct {
 
 // Section is a library.
 type Section struct {
-	Key       string `json:"key"`
-	Type      string `json:"type"` // "show" or "movie"
-	Title     string `json:"title"`
-	Locations []struct {
-		Path string `json:"path"`
-	} `json:"Location"`
+	Key       string     `json:"key"`
+	Type      string     `json:"type"` // "show" or "movie"
+	Title     string     `json:"title"`
+	Locations []Location `json:"Location"`
+}
+
+// Location is a folder of a library, as Plex sees it.
+type Location struct {
+	Path string `json:"path"`
 }
 
 func (p *PMS) call(ctx context.Context, method, path string, q url.Values, out any) error {

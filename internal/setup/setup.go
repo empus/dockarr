@@ -160,6 +160,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
 		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
+		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
 	}

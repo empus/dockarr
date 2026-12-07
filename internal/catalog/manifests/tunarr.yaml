@@ -1,0 +1,21 @@
+id: tunarr
+name: Tunarr
+description: Turns your own shows and movies into 24/7 TV channels, with a guide, that Plex shows as Live TV.
+category: livetv
+image: ghcr.io/chrisbenincasa/tunarr
+tag: 2026.11.3
+# Tunarr publishes its arm64 build under its own tag.
+arm64_tag: 2026.11.3-arm64
+default: false
+puid_env: true
+web_port: 8000
+ports:
+  - {container: 8000, host: 8000, name: "Web UI, tuner and guide"}
+volumes:
+  - {source: appdata, target: /config/tunarr}
+  # Read-only: Tunarr plays your files from the share and never changes them.
+  - {source: data, target: /data, read_only: true}
+notes: >-
+  Setup → Live TV adds your Plex libraries to it, reads files straight from the share, and adds it to Plex as a tuner
+  with its guide. Channels are made in Tunarr itself. Without a GPU it transcodes at 720p, which most CPUs keep up
+  with for two viewers.

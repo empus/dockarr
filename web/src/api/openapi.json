@@ -1213,6 +1213,64 @@
         ],
         "type": "object"
       },
+      "IPTVSource": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/IPTVSource.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "host": {
+            "description": "Where it's fetched from, without the path or login",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "m3u",
+              "xtream",
+              "epg"
+            ],
+            "type": "string"
+          },
+          "maxStreams": {
+            "description": "Channels it can play at once; 0 is no limit",
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "description": "Dispatcharr's last message about it",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "description": "Dispatcharr's state for it, e.g. success, fetching, parsing or error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "host",
+          "active",
+          "status"
+        ],
+        "type": "object"
+      },
       "Indexer": {
         "additionalProperties": false,
         "properties": {
@@ -1593,6 +1651,34 @@
         ],
         "type": "object"
       },
+      "LiveStream": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "description": "Its channel number in Dispatcharr and Plex",
+            "format": "int64",
+            "type": "integer"
+          },
+          "live": {
+            "description": "Something is sending it now",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Its stream key in OBS, and its path on MediaMTX",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "channel",
+          "live"
+        ],
+        "type": "object"
+      },
       "Media": {
         "additionalProperties": false,
         "properties": {
@@ -1695,6 +1781,60 @@
           "source",
           "destination",
           "readWrite"
+        ],
+        "type": "object"
+      },
+      "NewIPTVSource": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/NewIPTVSource.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "m3u",
+              "xtream",
+              "epg"
+            ],
+            "type": "string"
+          },
+          "maxStreams": {
+            "description": "Channels your plan can play at once; 0 is no limit",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "url": {
+            "description": "The playlist's or guide's address; for Xtream Codes, the server's",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "url"
         ],
         "type": "object"
       },
@@ -2835,6 +2975,50 @@
           "done",
           "skipped",
           "checks"
+        ],
+        "type": "object"
+      },
+      "StreamSetup": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/StreamSetup.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channels": {
+            "type": "boolean"
+          },
+          "player": {
+            "description": "Where a browser plays a stream: this plus its path",
+            "type": "string"
+          },
+          "rtmp": {
+            "description": "OBS's server, e.g. rtmp://192.168.1.5:1935; empty until this server's address is known",
+            "type": "string"
+          },
+          "rtsp": {
+            "description": "Where cameras and encoders publish over RTSP",
+            "type": "string"
+          },
+          "streams": {
+            "items": {
+              "$ref": "#/components/schemas/LiveStream"
+            },
+            "type": "array"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "streams",
+          "channels"
         ],
         "type": "object"
       },
@@ -5298,6 +5482,249 @@
         "summary": "Have Prowlarr test an indexer now",
         "tags": [
           "indexers"
+        ]
+      }
+    },
+    "/api/livetv/sources": {
+      "get": {
+        "operationId": "list-iptv-sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IPTVSource"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Dispatcharr's IPTV playlists and guides, without their addresses or logins",
+        "tags": [
+          "livetv"
+        ]
+      },
+      "post": {
+        "description": "Dispatcharr fetches it straight away. The login goes to Dispatcharr and isn't stored by dockarr.",
+        "operationId": "add-iptv-source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIPTVSource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IPTVSource"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Add an M3U playlist, Xtream Codes login or XMLTV guide to Dispatcharr",
+        "tags": [
+          "livetv"
+        ]
+      }
+    },
+    "/api/livetv/sources/{kind}/{id}": {
+      "delete": {
+        "operationId": "remove-iptv-source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "m3u",
+                "xtream",
+                "epg"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove a playlist (and the channels Dispatcharr made from it) or a guide from Dispatcharr",
+        "tags": [
+          "livetv"
+        ]
+      }
+    },
+    "/api/livetv/streams": {
+      "get": {
+        "operationId": "get-live-streams",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamSetup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "MediaMTX's streams, which are live, and where OBS sends them",
+        "tags": [
+          "livetv"
         ]
       }
     },

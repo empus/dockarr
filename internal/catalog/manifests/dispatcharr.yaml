@@ -1,0 +1,32 @@
+id: dispatcharr
+name: Dispatcharr
+description: Brings your IPTV channels (an M3U playlist or Xtream Codes login) and their guide into Plex as Live TV.
+category: livetv
+image: ghcr.io/dispatcharr/dispatcharr
+tag: 0.34.1
+default: false
+puid_env: true
+vpn: gluetun
+web_port: 9191
+ports:
+  - {container: 9191, host: 9191, name: "Web UI, tuner and guide"}
+volumes:
+  - {source: appdata, target: /data}
+needs_global: [app_password]
+env:
+  # Everything (PostgreSQL, Redis, the workers) in one container.
+  DISPATCHARR_ENV: aio
+  REDIS_HOST: localhost
+  CELERY_BROKER_URL: redis://localhost:6379/0
+  DISPATCHARR_LOG_LEVEL: info
+settings:
+  - key: vpn
+    label: Route through the VPN
+    type: bool
+    default: "false"
+    help: >-
+      Dispatcharr fetches your IPTV streams and guide through Gluetun, so your provider sees the VPN's IP. Some
+      providers block VPN addresses; leave it off if channels stop playing.
+notes: >-
+  Setup → Live TV signs it in with the app login, limits it to your network, and adds it to Plex as a tuner with its
+  guide. Add your IPTV playlists and guides there too; their logins go straight to Dispatcharr.

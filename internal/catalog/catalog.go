@@ -115,12 +115,15 @@ const VPNKey = "vpn"
 
 // Manifest describes one deployable service.
 type Manifest struct {
-	ID          string   `yaml:"id" json:"id"`
-	Name        string   `yaml:"name" json:"name"`
-	Description string   `yaml:"description" json:"description"`
-	Category    string   `yaml:"category" json:"category"`
-	Image       string   `yaml:"image" json:"image"`
-	Tag         string   `yaml:"tag" json:"tag"`
+	ID          string `yaml:"id" json:"id"`
+	Name        string `yaml:"name" json:"name"`
+	Description string `yaml:"description" json:"description"`
+	Category    string `yaml:"category" json:"category"`
+	Image       string `yaml:"image" json:"image"`
+	Tag         string `yaml:"tag" json:"tag"`
+	// ARM64Tag is the tag for arm64 hosts, for an image that publishes its
+	// arm64 build separately instead of in the same tag.
+	ARM64Tag    string   `yaml:"arm64_tag" json:"-"`
 	Default     bool     `yaml:"default" json:"default" doc:"Enabled on a new install"`
 	Requires    []string `yaml:"requires" json:"requires"`
 	NeedsGlobal []string `yaml:"needs_global" json:"-"` // shared settings that must be set before it's applied, e.g. app_password
@@ -169,7 +172,7 @@ type Catalog struct {
 }
 
 // Categories in display order.
-var Categories = []string{"vpn", "download", "indexer", "media", "server", "subtitles", "requests", "edge", "monitoring", "maintenance"}
+var Categories = []string{"vpn", "download", "indexer", "media", "server", "livetv", "subtitles", "requests", "edge", "monitoring", "maintenance"}
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
@@ -259,6 +262,15 @@ func LoadFS(fsys fs.FS) (*Catalog, error) {
 func (c *Catalog) Get(id string) (*Manifest, bool) {
 	m, ok := c.byID[id]
 	return m, ok
+}
+
+// ImageFor is the image to run on a Docker host of this CPU architecture
+// (as Go names it, e.g. "amd64" or "arm64").
+func (m *Manifest) ImageFor(arch string) string {
+	if arch == "arm64" && m.ARM64Tag != "" {
+		return m.Image + ":" + m.ARM64Tag
+	}
+	return m.Image + ":" + m.Tag
 }
 
 // Template returns the parsed template for an env var.

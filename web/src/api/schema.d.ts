@@ -413,6 +413,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/livetv/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dispatcharr's IPTV playlists and guides, without their addresses or logins */
+        get: operations["list-iptv-sources"];
+        put?: never;
+        /**
+         * Add an M3U playlist, Xtream Codes login or XMLTV guide to Dispatcharr
+         * @description Dispatcharr fetches it straight away. The login goes to Dispatcharr and isn't stored by dockarr.
+         */
+        post: operations["add-iptv-source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/livetv/sources/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a playlist (and the channels Dispatcharr made from it) or a guide from Dispatcharr */
+        delete: operations["remove-iptv-source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/livetv/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** MediaMTX's streams, which are live, and where OBS sends them */
+        get: operations["get-live-streams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passkeys": {
         parameters: {
             query?: never;
@@ -1360,6 +1415,31 @@ export interface components {
             /** @description Its operating system, e.g. Docker Desktop or Ubuntu 24.04 */
             name: string;
         };
+        IPTVSource: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/IPTVSource.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description Where it's fetched from, without the path or login */
+            host: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "m3u" | "xtream" | "epg";
+            /**
+             * Format: int64
+             * @description Channels it can play at once; 0 is no limit
+             */
+            maxStreams?: number;
+            /** @description Dispatcharr's last message about it */
+            message?: string;
+            name: string;
+            /** @description Dispatcharr's state for it, e.g. success, fetching, parsing or error */
+            status: string;
+        };
         Indexer: {
             /**
              * Format: uri
@@ -1508,6 +1588,18 @@ export interface components {
             section_type: string;
             thumb: string;
         };
+        LiveStream: {
+            /**
+             * Format: int64
+             * @description Its channel number in Dispatcharr and Plex
+             */
+            channel: number;
+            /** @description Something is sending it now */
+            live: boolean;
+            name: string;
+            /** @description Its stream key in OBS, and its path on MediaMTX */
+            path: string;
+        };
         Media: {
             /**
              * Format: uri
@@ -1536,6 +1628,26 @@ export interface components {
             destination: string;
             readWrite: boolean;
             source: string;
+        };
+        NewIPTVSource: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NewIPTVSource.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            kind: "m3u" | "xtream" | "epg";
+            /**
+             * Format: int64
+             * @description Channels your plan can play at once; 0 is no limit
+             */
+            maxStreams?: number;
+            name: string;
+            password?: string;
+            /** @description The playlist's or guide's address; for Xtream Codes, the server's */
+            url: string;
+            username?: string;
         };
         OkBody: {
             /**
@@ -1973,6 +2085,23 @@ export interface components {
             /** @description None of the services it sets up is turned on */
             skipped: boolean;
             title: string;
+        };
+        StreamSetup: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/StreamSetup.json
+             */
+            readonly $schema?: string;
+            channels: boolean;
+            /** @description Where a browser plays a stream: this plus its path */
+            player?: string;
+            /** @description OBS's server, e.g. rtmp://192.168.1.5:1935; empty until this server's address is known */
+            rtmp?: string;
+            /** @description Where cameras and encoders publish over RTSP */
+            rtsp?: string;
+            streams: components["schemas"]["LiveStream"][];
+            user: string;
         };
         Summary: {
             /**
@@ -3607,6 +3736,190 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-iptv-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IPTVSource"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-iptv-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewIPTVSource"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IPTVSource"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-iptv-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "m3u" | "xtream" | "epg";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-live-streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamSetup"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

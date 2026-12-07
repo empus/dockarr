@@ -53,6 +53,9 @@ Scratch stays small because of these guards:
 | tautulli | lscr.io/linuxserver/tautulli | default | |
 | cleanuparr | Cleanuparr official image | default | Stalled/slow/malware download cleanup |
 | qbit_manage | ghcr.io/stuffanthings/qbit_manage | default | Seeding rules, tagging, orphan cleanup |
+| tunarr | ghcr.io/chrisbenincasa/tunarr (separate arm64 tag) | default | Optional Live TV: channels from the Plex libraries, read from the share; added to Plex as a tuner |
+| dispatcharr | ghcr.io/dispatcharr/dispatcharr | default (gluetun when routed) | Optional Live TV: IPTV (M3U, Xtream Codes, XMLTV) and MediaMTX's streams as channels; added to Plex as a tuner |
+| mediamtx | bluenviron/mediamtx | default | Optional Live TV: OBS (RTMP) and cameras (RTSP) publish with a password, channels from 900 |
 | dockarr | dockarr (this project) | default | LAN-only admin UI, Docker socket |
 
 ## 3. Architecture
@@ -155,7 +158,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with a choice of 1080p profile and file sizes (*Compact 1080p* or TRaSH), Seerr using it and moving the library to it, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
-| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity); a Downloads page (live queue, seeding, wanted, recent). Notifications for what it can't fix are still to do |
+| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity); a Downloads page (live queue, seeding, wanted, recent). Live TV (Tunarr, Dispatcharr and MediaMTX, set up and registered in Plex, IPTV sources and OBS settings in the step) also landed; Plex registration still needs a run against a real Plex Pass server. Notifications for what it can't fix are still to do |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
 
 Each phase ends with something running on the VM.

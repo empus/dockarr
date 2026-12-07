@@ -11,7 +11,7 @@ dockarr is built for a **dedicated Linux VM**. Use a full VM on Proxmox rather t
 | RAM | 8 GB (6 GB minimum) | |
 | Disk 1 — system | 48–64 GB | OS, images, app databases, local backups |
 | Disk 2 — scratch | 100–150 GB on NVMe | In-progress downloads only (used from Phase 3) |
-| Network | VirtIO NIC on the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network |
+| Network | VirtIO NIC on the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network. Live TV, when on, uses 8000 (Tunarr), 9191 (Dispatcharr), and 1935, 8554 and 8888 (MediaMTX) |
 
 **Proxmox settings for the scratch disk:** `discard=on`, `ssd=1`, `iothread=1`, and `backup=0` (leave it out of vzdump backups).
 

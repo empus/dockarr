@@ -1,0 +1,79 @@
+id: mediamtx
+name: MediaMTX
+description: Receives live video from OBS, cameras and capture cards, and makes each stream a Live TV channel.
+category: livetv
+image: bluenviron/mediamtx
+tag: 1.22.1
+default: false
+run_as_user: true
+command: [/config/mediamtx.yml]
+# Its web port plays a stream in the browser, e.g. /studio.
+web_port: 8888
+ports:
+  - {container: 1935, host: 1935, name: RTMP (OBS)}
+  - {container: 8554, host: 8554, name: RTSP (cameras)}
+  - {container: 8888, host: 8888, name: Web player and HLS}
+volumes:
+  - {source: appdata, target: /config}
+env:
+  # Senders publish as "stream" with this password (the config file's is a
+  # placeholder that this replaces).
+  MTX_AUTHINTERNALUSERS_0_PASS: '{{ secret "stream_password" }}'
+files:
+  - path: mediamtx.yml
+    content: |
+      # Written by dockarr whenever MediaMTX is applied: change its settings in dockarr.
+      logLevel: info
+      authMethod: internal
+      authInternalUsers:
+        # OBS, cameras and encoders publish as "stream". The password comes
+        # from MTX_AUTHINTERNALUSERS_0_PASS; this placeholder is never used.
+        - user: stream
+          pass: set-by-environment
+          ips: []
+          permissions:
+            - action: publish
+        # Anyone on your network can watch: Dispatcharr, Plex, a browser.
+        - user: any
+          pass:
+          ips: []
+          permissions:
+            - action: read
+            - action: playback
+      api: false
+      metrics: false
+      pprof: false
+      playback: false
+      rtsp: true
+      rtspTransports: [tcp]
+      rtspAddress: :8554
+      rtmp: true
+      rtmpAddress: :1935
+      hls: true
+      hlsAddress: :8888
+      # Plain MPEG-TS segments, which Dispatcharr's ffmpeg and most players read best.
+      hlsVariant: mpegts
+      webrtc: false
+      srt: false
+      moq: false
+      paths:
+        all_others:
+settings:
+  - key: stream_password
+    label: Streaming password
+    type: secret
+    required: true
+    help: >-
+      OBS and your cameras use it to send video to MediaMTX. You type it into OBS once, so dockarr can't show it
+      later. Watching needs no password on your network.
+  - key: streams
+    label: Live streams
+    type: string
+    default: Live
+    required: true
+    help: >-
+      Names of your streams, separated by commas, e.g. Studio, Camera. Each becomes a Live TV channel in Plex,
+      numbered from 900, through Dispatcharr.
+notes: >-
+  Setup → Live TV shows what to enter in OBS. Each stream becomes a channel in Dispatcharr (which needs to be on) and
+  so in Plex. Video you're not allowed to share, such as from a paid streaming service, doesn't belong here.
