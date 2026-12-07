@@ -5,7 +5,12 @@ import { useSyncExternalStore } from 'react'
  * (private mode), so reads fall back to the default and writes still update
  * the current session.
  */
-function createPref<T extends string>(key: string, fallback: T, allowed: readonly T[], onChange?: (v: T) => void) {
+export function createPref<T extends string>(
+  key: string,
+  fallback: T,
+  allowed: readonly T[],
+  onChange?: (v: T) => void,
+) {
   const listeners = new Set<() => void>()
   let memory: T | null = null
 
@@ -40,6 +45,7 @@ function createPref<T extends string>(key: string, fallback: T, allowed: readonl
   return {
     get: read,
     set: write,
+    subscribe,
     use: (): [T, (v: T) => void] => [useSyncExternalStore(subscribe, read), write],
   }
 }
@@ -51,3 +57,5 @@ export const densityPref = createPref<Density>('dockarr.density', 'comfortable',
 })
 
 export const sidebarPref = createPref<'open' | 'collapsed'>('dockarr.sidebar', 'open', ['open', 'collapsed'])
+
+export const toggleSidebar = () => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open')

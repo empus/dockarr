@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { DateRangePicker, ymd } from '../../components/ui/DateRangePicker'
 import { Icon } from '../../components/ui/Icon'
 import { Segmented } from '../../components/ui/Segmented'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatDay } from '../../lib/format'
+import { useDismiss } from '../../lib/useDismiss'
 import type { StatsSearch } from './search'
 import styles from './StatsPage.module.css'
 
@@ -28,24 +29,13 @@ export function RangePicker({
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const custom = !!search.start
-  const close = () => {
+  const close = (refocus = true) => {
     setOpen(false)
-    trigger.current?.focus()
+    if (refocus) trigger.current?.focus()
   }
 
   useHotkeys([{ keys: 'd', label: 'Choose dates', group: 'Statistics', run: () => setOpen((o) => !o) }])
-
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [open])
+  useDismiss(open, box, close)
 
   const sameYear = search.start?.slice(0, 4) === (search.end ?? ymd(new Date())).slice(0, 4)
   const label = custom
@@ -79,7 +69,7 @@ export function RangePicker({
               start={search.start}
               end={search.end}
               max={ymd(new Date())}
-              onCancel={close}
+              onCancel={() => close()}
               onApply={(start, end) => {
                 onChange({ start, end: end === ymd(new Date()) ? undefined : end })
                 close()

@@ -7,6 +7,7 @@ import '@fontsource/jetbrains-mono/500.css'
 import './styles/tokens.css'
 import './styles/global.css'
 import './lib/prefs'
+import './lib/theme'
 
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'

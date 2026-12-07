@@ -12,7 +12,7 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background: var(--bg, Canvas); /* Canvas until the theme loads */
   color: var(--text);
   font: 400 var(--fs) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;

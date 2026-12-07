@@ -26,5 +26,5 @@
 
 .active {
   border-bottom-color: var(--accent);
-  color: var(--on-accent);
+  color: var(--text);
 }

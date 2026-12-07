@@ -24,7 +24,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--on-accent);
+  color: var(--text);
   font: 400 16px var(--font-mono);
 }
 

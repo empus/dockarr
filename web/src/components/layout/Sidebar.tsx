@@ -1,44 +1,25 @@
 import { Link } from '@tanstack/react-router'
-import { useContainers } from '../../api/queries'
-import { useStats } from '../../api/useStats'
 import { useNavItems } from '../../app/useNavItems'
-import { formatBytes, formatPercent } from '../../lib/format'
-import { sidebarPref } from '../../lib/prefs'
+import { sidebarPref, toggleSidebar } from '../../lib/prefs'
 import { Icon } from '../ui/Icon'
 import { Kbd } from '../ui/Kbd'
 import { Tooltip } from '../ui/Tooltip'
 import styles from './Sidebar.module.css'
 
-export function Sidebar({ onSearch }: { onSearch: () => void }) {
+export function Sidebar() {
   const [mode] = sidebarPref.use()
   const navItems = useNavItems()
   const collapsed = mode === 'collapsed'
-  const { data: containers = [] } = useContainers()
-  const stats = Object.values(useStats())
-  const running = containers.filter((c) => c.state === 'running').length
-  const cpu = stats.reduce((n, s) => n + s.cpu, 0)
-  const mem = stats.reduce((n, s) => n + s.memUsed, 0)
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
 
   return (
     <nav aria-label="Primary" className={collapsed ? `${styles.sidebar} ${styles.collapsed}` : styles.sidebar}>
-      <div className={styles.brand}>
+      <Link to="/" className={styles.brand} aria-label={collapsed ? 'dockarr overview' : undefined}>
         <span className={styles.logo} aria-hidden="true">
           D
         </span>
         {!collapsed && <span className={styles.name}>dockarr</span>}
-      </div>
-
-      <Tooltip content="Search or run a command" keys="mod+k">
-        <button type="button" className={styles.search} onClick={onSearch} aria-label="Search or run a command">
-          <Icon name="search" size={14} />
-          {!collapsed && (
-            <>
-              <span>Search or run…</span>
-              <Kbd keys="mod+k" />
-            </>
-          )}
-        </button>
-      </Tooltip>
+      </Link>
 
       {navItems.map((item) => {
         const link = (
@@ -68,16 +49,25 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         )
       })}
 
-      {!collapsed && (
-        <div className={styles.host}>
-          <div className="mono">
-            {running}/{containers.length} running
-          </div>
-          <div className="muted">
-            cpu {formatPercent(cpu)} · mem {formatBytes(mem)}
-          </div>
-        </div>
-      )}
+      <Tooltip content={toggleLabel} keys="[">
+        <button
+          type="button"
+          className={`${styles.item} ${styles.toggle}`}
+          onClick={toggleSidebar}
+          aria-label={toggleLabel}
+          aria-expanded={!collapsed}
+        >
+          <span className={collapsed ? styles.flip : undefined}>
+            <Icon name="sidebar" />
+          </span>
+          {!collapsed && (
+            <>
+              <span>Collapse</span>
+              <Kbd keys="[" />
+            </>
+          )}
+        </button>
+      </Tooltip>
     </nav>
   )
 }

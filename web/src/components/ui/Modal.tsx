@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import styles from './Modal.module.css'
 
-/** Native <dialog> modal: focus trapping, Escape and backdrop click to close. */
+/** Native <dialog> modal: focus trapping, Escape and backdrop click to close.
+ *  An element marked data-autofocus gets focus when it opens. */
 export function Modal({
   open,
   onClose,
@@ -19,7 +20,12 @@ export function Modal({
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
+    if (open && !d.open) {
+      d.showModal()
+      // React's autoFocus runs before the dialog is shown, when nothing in it
+      // can take focus, so focus the marked element once it's open.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && d.open) d.close()
   }, [open])
 

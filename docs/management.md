@@ -23,7 +23,7 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 
 1. explains what it does,
 2. lays out what to do as numbered stages: the settings it needs, in small groups with their own **Save** (saving re-runs the checks), anything step-specific (choosing services, adding trackers, signing in to Plex), and finally its actions and checks,
-3. marks finished stages with a tick and highlights the first unfinished one. Only one button is highlighted at a time: the next thing to do (save what you typed, open Cloudflare, run the step's main action, an action that fixes a failed check, or **Continue**),
+3. marks finished stages with a tick and highlights the first unfinished one. What to do next is orange: **Save** while a form has changes, the link that opens Cloudflare, the step's main action (or the action that fixes a failed check) until the step is done, and **Continue** once it's enabled,
 4. runs its checks against the real host and lists each result (green ok, amber warning, red failure).
 
 **Continue** (`n`) is enabled once a step has no failed checks. Warnings don't block it. **Run checks** (`c`) works on any step, at any time, so setup also works as a health check later.
@@ -84,6 +84,8 @@ dockarr sets up the apps so they work together without configuring them by hand.
 - Wiring skips apps that aren't running. A failure (for example the media share not mounted) is shown in the task output and in step 6's checks, and the apply itself still counts as done.
 
 ## Overview
+
+Every page has a header with search (`⌘K`), how many apps are running (it links to Apps), the apps' CPU and memory, and, with Tautulli on, how many Plex streams are playing (it links to Statistics). Its right side switches light or dark mode (`L`) and opens the account menu: Settings, keyboard shortcuts and sign out. The header slides away while you scroll down and comes back when you scroll up. **Collapse** at the bottom of the sidebar, or `[`, folds the sidebar to icons.
 
 The landing page shows:
 
@@ -210,11 +212,14 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `r` | On the Domain step: replace the selected DNS records (after you confirm) |
 | `c` / `n` | On a setup step: run checks / continue |
 | `[` | Collapse or expand the sidebar |
+| `L` (`⇧L`) | Switch light or dark mode |
 | `?` | Show all shortcuts |
 | `Esc` | Close a dialog or clear a filter |
 
 ## Settings
 
+- **Mode:** *System*, *Light* or *Dark* (the default). *System* follows your device's setting. `L` or the header's sun and moon button switches between light and dark.
+- **Theme:** dockarr (graphite and orange, the default), Nord, Solarized, Dracula or Gruvbox. Each card previews the theme in the current mode, and each theme has a light and a dark version. The command palette can switch themes too.
 - **Density:** *Comfortable* or *Compact*. Compact tightens spacing and type so more fits on screen.
 - **Sidebar:** expanded, or icons only.
 - **Account:** shows who is signed in, with a sign-out button.
@@ -224,7 +229,7 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Stack, Settings, Search), and tiles and tables reflow to fit. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Statistics, Stack, Settings, Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit. Everything available on desktop works on mobile.
 
 ## Lost the admin password
 

@@ -102,6 +102,7 @@ Key ideas:
 - From C: sidebar navigation, headline numbers, the data-path diagram, service tiles, generous spacing on config pages.
 - From B: monospace data, panel titles set into borders, small live graphs, a command palette, key hints.
 - A **density toggle**: comfortable (C-like) or compact (B-like).
+- **Light and dark mode** and colour themes, each one JSON file (✅ done: dockarr, Nord, Solarized, Dracula, Gruvbox).
 - Hover, focus and press states on everything. Smooth but quick transitions, `prefers-reduced-motion` respected.
 
 ### Keyboard and mouse (both first-class)

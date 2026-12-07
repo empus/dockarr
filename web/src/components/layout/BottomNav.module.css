@@ -32,7 +32,7 @@
 }
 
 .active {
-  color: var(--on-accent);
+  color: var(--text);
 }
 
 .active svg {

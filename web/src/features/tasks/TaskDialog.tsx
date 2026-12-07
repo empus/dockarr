@@ -70,7 +70,7 @@ export function TaskDialog({
           </p>
         )}
         <div className={dialog.actions}>
-          <Button variant={info ? 'primary' : 'default'} autoFocus onClick={onClose}>
+          <Button variant={info ? 'primary' : 'default'} data-autofocus onClick={onClose}>
             {info ? 'Close' : 'Hide (keeps running)'}
           </Button>
         </div>

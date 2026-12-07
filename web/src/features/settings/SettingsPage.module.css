@@ -13,6 +13,13 @@
   font-size: 13px;
 }
 
+.theme {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+
 .name {
   color: var(--text);
   font-size: 14px;

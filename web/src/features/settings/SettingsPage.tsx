@@ -3,13 +3,16 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { densityPref, sidebarPref } from '../../lib/prefs'
+import { modePref } from '../../lib/theme'
 import { PasskeysPanel } from './PasskeysPanel'
 import { Segmented } from '../../components/ui/Segmented'
+import { ThemePicker } from './ThemePicker'
 import styles from './SettingsPage.module.css'
 
 export function SettingsPage() {
   const [density, setDensity] = densityPref.use()
   const [sidebar, setSidebar] = sidebarPref.use()
+  const [mode, setMode] = modePref.use()
   const { data } = useAuthStatus()
   const signOut = useSignOut()
 
@@ -19,6 +22,31 @@ export function SettingsPage() {
 
       <Panel index={1} title="Appearance">
         <div className={styles.rows}>
+          <div className={styles.row}>
+            <div>
+              <div className={styles.name}>Mode</div>
+              <div className="muted">
+                Light, dark, or whichever your system uses. Shortcut: <kbd className="mono">L</kbd>
+              </div>
+            </div>
+            <Segmented
+              label="Mode"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+            />
+          </div>
+          <div className={styles.theme}>
+            <div>
+              <div className={styles.name}>Theme</div>
+              <div className="muted">Each comes in light and dark. Saved in this browser.</div>
+            </div>
+            <ThemePicker />
+          </div>
           <div className={styles.row}>
             <div>
               <div className={styles.name}>Density</div>

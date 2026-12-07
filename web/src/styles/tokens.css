@@ -1,49 +1,8 @@
-/* Design tokens. Components use these variables only — never raw colours. */
+/* Design tokens. Components use these variables only — never raw colours.
+   The colours (--bg, --text, --accent…) come from the chosen theme in
+   src/themes/*.json and are set on <html> by lib/theme.ts. */
 :root {
-  color-scheme: dark;
-
-  --bg: #0b0d10;
-  --bg-sunken: #07080a;
-  --panel: #12161b;
-  --panel-hover: #151a20;
-  --raised: #171c22;
-  --chip: #1c222a;
-  --inset: #0e1115; /* inputs, log and code wells */
-
-  --line: #242b34;
-  --line-soft: #1f252d;
-  --line-strong: #343b48;
-  --line-hover: #4a5462;
-  --line-panel: #2a313b;
-
-  --text: #e7eaee;
-  --text-2: #aab2c0;
-  --muted: #8d97a5;
-  --idle: #56606d;
-  --light: #c9cfd8; /* tooltip surface, key caps */
-  --on-accent: #fff;
-
-  --brand: #ea580c;
-  --accent: #f26a1b;
-  --accent-hover: #ff7d33;
-  --accent-text: #f2843f;
-  --accent-line: #5a3418;
-  --focus: #5fd7ff;
-  --ok: #46c28e;
-  --warn: #f2c14e;
-  --err: #ff8a8a;
-  --warn-line: #4a3d1a;
-  --net: #c3a6ff;
-  --mem: #7aa7ff;
-
-  /* Chart series, in fixed order (validated for colour-blind separation on
-     --panel). Status colours (--ok, --warn, --err) are never series. */
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --grid: #222932; /* chart gridlines */
+  color-scheme: light dark;
 
   --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
   --font-label: 'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif;
@@ -51,8 +10,6 @@
 
   --radius: 8px;
   --radius-sm: 6px;
-  --shadow: 0 24px 80px rgb(0 0 0 / 0.55);
-  --backdrop: rgb(5 6 8 / 0.6);
   --ease: 150ms ease;
 
   /* Density-dependent */

@@ -69,7 +69,7 @@ make check   # gofmt, go vet, sqlc diff, go test, web typecheck + build
 ## Conventions
 
 - **Rules:** [AGENTS.md](../AGENTS.md) is the source of truth: files under 500 lines, simplest solution, reuse, naming, folder layout, and keeping docs current.
-- **New UI:** compose from `components/ui/` and use tokens from `styles/tokens.css`. Give every action a click target and, where useful, a shortcut registered with `useHotkeys` and shown with `<Kbd>` or a tooltip.
+- **New UI:** compose from `components/ui/` and use the colour tokens from the themes and the rest from `styles/tokens.css`. Check new screens in light and dark mode (`L`). Give every action a click target and, where useful, a shortcut registered with `useHotkeys` and shown with `<Kbd>` or a tooltip.
 - **New pages:** go in `features/<name>/`. Add them to `app/router.tsx`, and to `app/nav.ts` if they belong in the main nav. They then appear in the sidebar, the bottom bar and the palette.
 - **Database changes** (see [architecture](architecture.md#storage)):
   1. Add `internal/store/sqlite/migrations/NNNNNN_name.up.sql` and `.down.sql`, numbered one past the latest.

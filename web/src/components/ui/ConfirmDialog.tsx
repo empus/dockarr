@@ -32,7 +32,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={tone}
-            autoFocus
+            data-autofocus
             onClick={() => {
               onConfirm()
               onClose()

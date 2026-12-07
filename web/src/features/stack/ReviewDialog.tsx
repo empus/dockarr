@@ -58,7 +58,7 @@ export function ReviewDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" autoFocus disabled={!changes.length || !!blocked} onClick={onApply}>
+          <Button variant="primary" data-autofocus disabled={!changes.length || !!blocked} onClick={onApply}>
             Apply {changes.length} change{changes.length === 1 ? '' : 's'}
           </Button>
         </div>

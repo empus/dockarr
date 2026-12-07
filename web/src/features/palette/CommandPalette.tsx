@@ -6,7 +6,8 @@ import { Icon } from '../../components/ui/Icon'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { Modal } from '../../components/ui/Modal'
-import { densityPref, sidebarPref } from '../../lib/prefs'
+import { densityPref, toggleSidebar } from '../../lib/prefs'
+import { themePref, themes, toggleMode } from '../../lib/theme'
 import { containerStatus } from '../apps/status'
 import styles from './CommandPalette.module.css'
 
@@ -37,7 +38,7 @@ export function CommandPalette({
           <span className={styles.prompt} aria-hidden="true">
             ›
           </span>
-          <Command.Input autoFocus placeholder="Type a command or app name…" className={styles.input} />
+          <Command.Input data-autofocus placeholder="Type a command or app name…" className={styles.input} />
           <Kbd keys="Escape" />
         </div>
         <Command.List className={styles.list}>
@@ -85,16 +86,30 @@ export function CommandPalette({
             >
               Toggle compact density
             </Command.Item>
-            <Command.Item
-              className={styles.item}
-              onSelect={run(() => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open'))}
-            >
+            <Command.Item className={styles.item} onSelect={run(toggleSidebar)}>
               <Icon name="sidebar" />
               Collapse or expand sidebar
               <span className={styles.hint}>
                 <Kbd keys="[" />
               </span>
             </Command.Item>
+            <Command.Item className={styles.item} onSelect={run(toggleMode)}>
+              <Icon name="sun" />
+              Switch light or dark mode
+              <span className={styles.hint}>
+                <Kbd keys="L" />
+              </span>
+            </Command.Item>
+            {themes.map((t) => (
+              <Command.Item
+                key={t.id}
+                value={`Theme ${t.name}`}
+                className={styles.item}
+                onSelect={run(() => themePref.set(t.id))}
+              >
+                Theme: {t.name}
+              </Command.Item>
+            ))}
             <Command.Item className={styles.item} onSelect={run(onShowShortcuts)}>
               Keyboard shortcuts
               <span className={styles.hint}>

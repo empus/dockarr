@@ -4,13 +4,15 @@ import { useNavItems } from '../../app/useNavItems'
 import { CommandPalette } from '../../features/palette/CommandPalette'
 import { ShortcutsDialog } from '../../features/shortcuts/ShortcutsDialog'
 import { useHotkeys } from '../../lib/hotkeys'
-import { sidebarPref } from '../../lib/prefs'
+import { toggleSidebar } from '../../lib/prefs'
+import { toggleMode } from '../../lib/theme'
 import { Kbd } from '../ui/Kbd'
 import { BottomNav } from './BottomNav'
 import { Sidebar } from './Sidebar'
+import { TopBar } from './TopBar'
 import styles from './AppShell.module.css'
 
-/** Signed-in layout: navigation, page outlet, palette and global shortcuts. */
+/** Signed-in layout: navigation, header, page outlet, palette and global shortcuts. */
 export function AppShell() {
   const navigate = useNavigate()
   const navItems = useNavItems()
@@ -25,8 +27,9 @@ export function AppShell() {
         keys: '[',
         label: 'Collapse or expand sidebar',
         group: 'General',
-        run: () => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open'),
+        run: toggleSidebar,
       },
+      { keys: 'L', label: 'Switch light or dark mode', group: 'General', run: toggleMode },
       ...navItems.map((n) => ({
         keys: n.keys,
         label: `Go to ${n.label}`,
@@ -45,8 +48,9 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <Sidebar onSearch={() => setPalette(true)} />
+      <Sidebar />
       <div className={styles.content}>
+        <TopBar onSearch={() => setPalette(true)} onShortcuts={() => setHelp(true)} />
         <main className={styles.main}>
           <Outlet />
         </main>

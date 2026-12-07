@@ -110,6 +110,7 @@ function Picker({
       <Field label={protocol === 'torrent' ? "Or search Prowlarr's trackers" : "Or search Prowlarr's Usenet indexers"}>
         <Input
           autoFocus
+          data-autofocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && shown.length === 1 && onPick(shown[0].id)}

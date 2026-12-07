@@ -108,11 +108,12 @@ web/                   React app (Vite); embed.go embeds web/dist
     api/               generated OpenAPI types, client, queries, live stats
     components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
                        Tooltip, Modal, ConfirmDialog, Sparkline, Icon, OpenApp, Segmented, Stages, Meter, Collapsible, LiveStatus,
-                       DateRangePicker, Tabs and Table styles)
-    components/layout/ AppShell, Sidebar, BottomNav, PageHeader
+                       DateRangePicker, Menu, Tabs and Table styles)
+    components/layout/ AppShell, TopBar, Sidebar, BottomNav, PageHeader
     features/<name>/   pages and feature components (auth, overview, apps, stats, setup, stack, tasks, palette, settings, shortcuts)
-    lib/               hotkeys, prefs, list navigation, SSE hook, passkey ceremonies, formatting
+    lib/               hotkeys, prefs, themes, list navigation, SSE hook, passkey ceremonies, formatting
     styles/            tokens.css (design tokens), global.css
+    themes/            one JSON file per colour theme
 deploy/compose.yaml    runs dockarr itself (compose project "dockarr")
 docs/                  this documentation
 ```
@@ -359,7 +360,7 @@ The Statistics page reads Tautulli's API v2 (`internal/tautulli`). Tautulli read
 | `GET /api/stats/users` | Every Plex user with all-time totals |
 | `GET /api/stats/activity` | What's streaming now |
 
-They answer 404 while Tautulli is off, 409 before it has its key, and 502 when Tautulli can't be reached or refuses. The web UI draws its own SVG charts (no chart library) with series colours from `--series-1`…`--series-5`, chosen for colour-blind separation on the dark surface; each colour stays with what it shows (movies are always `--series-1`).
+They answer 404 while Tautulli is off, 409 before it has its key, and 502 when Tautulli can't be reached or refuses. The web UI draws its own SVG charts (no chart library) with series colours from `--series-1`…`--series-5`, chosen for colour-blind separation on every theme's surfaces in light and dark mode; each colour stays with what it shows (movies are always `--series-1`).
 
 ## Self-heal
 
@@ -477,23 +478,38 @@ sequenceDiagram
   - page shortcuts override shell-level ones (`{ fallback: true }`)
   - the `?` overlay lists whatever is currently registered, so it's always accurate
 - **List navigation:** `useListNav` moves focus between `[data-nav-item]` elements with `j`/`k`/arrows. Items are real links, so `↵` and clicks behave natively.
-- **Preferences:** density and sidebar state are saved in `localStorage` per browser. Density is applied as `<html data-density>`, which switches the spacing and type tokens.
+- **Preferences:** density, sidebar state, mode and theme are saved in `localStorage` per browser. Density is applied as `<html data-density>`, which switches the spacing and type tokens. The theme's colours are set on `<html>` (see [Themes](#themes)).
 
 ### Design system
 
-Tokens live in `web/src/styles/tokens.css`. Components never hard-code colours or fonts; translucent tints use `color-mix()` on a token.
+Fonts, radii and spacing live in `web/src/styles/tokens.css`; colours come from the theme. Components never hard-code colours or fonts; translucent tints use `color-mix()` on a token. The values below are dockarr's dark theme.
 
 | Token | Value | Use |
 |---|---|---|
 | `--bg` / `--panel` / `--inset` / `--line` | `#0b0d10` / `#12161b` / `#0e1115` / `#242b34` | Ground, surfaces, input and log wells, borders |
 | `--text` / `--muted` / `--light` | `#e7eaee` / `#8d97a5` / `#c9cfd8` | Text, secondary text, tooltips and key caps |
-| `--accent` / `--on-accent` | `#f26a1b` / `#fff` | Primary actions only, and text on them |
+| `--accent` / `--on-accent` | `#f26a1b` / `#fff` | Primary actions only, and text on accent fills (bright text elsewhere uses `--text`) |
 | `--focus` | `#5fd7ff` | Focus rings and keyboard selection |
 | `--ok` / `--warn` / `--err` / `--idle` | green / amber / red / grey | Status |
 | `--series-1`…`--series-5` / `--grid` | blue, orange, aqua, yellow, magenta / `#222932` | Chart series in fixed order (never status colours), chart gridlines |
 | Fonts | IBM Plex Sans, IBM Plex Sans Condensed, JetBrains Mono | UI text, uppercase labels, data and keys |
 
 Fonts are bundled through Fontsource, so the UI makes no external requests.
+
+### Themes
+
+Each file in `web/src/themes/` is a theme, named after the file (`nord.json` → `nord`):
+
+```json
+{
+  "name": "Nord",
+  "description": "Cool arctic blues and frost.",
+  "dark": { "bg": "#2a303b", "panel": "#2e3440", "text": "#eceff4", "accent": "#88c0d0" },
+  "light": { "bg": "#eceff4", "panel": "#f8f9fb", "text": "#2e3440", "accent": "#5e81ac" }
+}
+```
+
+`dark` and `light` map colour token names (without `--`) to CSS values. `dockarr.json` defines every token and is the default; a colour another theme leaves out comes from `dockarr.json` in the same mode (the other themes share its chart series, which pass the colour-blind checks on all their surfaces). `lib/theme.ts` loads the files at build time (`import.meta.glob`), sets the chosen theme's colours for the current mode as custom properties on `<html>`, with `color-scheme` and `data-mode`, and follows the system's setting in *System* mode. To add a theme, add a JSON file and rebuild; it appears in Settings and the command palette. Check that text keeps 4.5:1 contrast with `--panel`, and that `--bg` on `--accent` (primary buttons) keeps 3:1.
 
 ## Packaging
 
