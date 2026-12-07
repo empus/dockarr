@@ -29,6 +29,7 @@ import (
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/secrets"
@@ -112,7 +113,8 @@ func run() error {
 
 	wirer := wiring.New(stk, host.CLI{})
 	wizard := setup.New(st, stk, host.CLI{}, machine(), wirer)
-	healer := heal.New(wizard, wirer)
+	hub := downloads.New(wirer.Access)
+	healer := heal.New(wizard, wirer, hub)
 	go healer.Run(ctx)
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
@@ -125,7 +127,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}

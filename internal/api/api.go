@@ -38,9 +38,11 @@ type Deps struct {
 	Wirer    *wiring.Wirer
 	Tasks    *tasks.Registry
 	Heal     *heal.Job
-	Compose  ComposeStatus
-	Web      fs.FS // built SPA (index.html + assets)
-	Version  string
+	// Downloads reads the Downloads page's data.
+	Downloads *downloads.Hub
+	Compose   ComposeStatus
+	Web       fs.FS // built SPA (index.html + assets)
+	Version   string
 }
 
 // Server holds the router and dependencies.
@@ -51,8 +53,6 @@ type Server struct {
 	limiter *auth.Limiter
 	// tautulli reads the Statistics page's data.
 	tautulli *tautulli.Client
-	// downloads reads the Downloads page's data.
-	downloads *downloads.Hub
 }
 
 const securityScheme = "session"
@@ -78,9 +78,6 @@ func New(d Deps) *Server {
 	s.api = humago.New(s.mux, cfg)
 	s.tautulli = tautulli.New(func(ctx context.Context) (string, string, error) {
 		return s.Wirer.Endpoint(ctx, "tautulli")
-	})
-	s.downloads = downloads.New(func(ctx context.Context, id string) (wiring.Access, error) {
-		return s.Wirer.Access(ctx, id)
 	})
 	s.api.UseMiddleware(s.sessionMiddleware)
 

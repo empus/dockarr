@@ -91,13 +91,13 @@
   type: int
   default: "85"
   required: true
-  help: When the scratch disk is this full, new downloads are paused.
+  help: When the scratch disk is this full, dockarr pauses every download that isn't finished, and any that arrive while it stays this full. Seeding isn't affected.
 - key: scratch_resume_pct
   label: Resume downloads at (% full)
   type: int
   default: "70"
   required: true
-  help: Paused downloads resume once the scratch disk is back below this.
+  help: Once the scratch disk is back below this, dockarr resumes the downloads it paused. Ones you paused stay paused.
 - key: domain
   label: Domain
   type: string
