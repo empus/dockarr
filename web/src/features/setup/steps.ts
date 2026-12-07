@@ -1,3 +1,5 @@
+import { accountTokenUrl, userTokenUrl } from './cloudflareLinks'
+
 /** What each wizard step shows besides its checks. Steps come from the API; this adds the words and controls. */
 export type StepAction = {
   action: string
@@ -25,6 +27,9 @@ export type FormStage = {
   /** Outside pages that give the value, e.g. where to create a token. The
    *  first is the main way; the others are alternatives. */
   links?: { label: string; url: string }[]
+  /** The Media share's stage: says where the share is mounted from, or
+   *  offers to mount it. */
+  mount?: boolean
 }
 
 export type StepConfig = {
@@ -49,41 +54,6 @@ export type StepConfig = {
   panelLast?: boolean
 }
 
-/** Cloudflare's permission group IDs for what dockarr needs. They're the
- *  same on every account. */
-const cloudflarePermissions = {
-  zoneRead: 'c8fed203ed3043cba015a93ad1616f1f',
-  dnsWrite: '4755a26eedb94da69e1066d98aa820be',
-  tunnelWrite: 'c07321b023e944ff818fec44d8203567',
-}
-
-/** Cloudflare's create-token page for an account-owned token, with dockarr's
- *  three permissions filled in. Only account token links take permission
- *  group IDs, and the tunnel permission has no short key, so this is the
- *  link that can fill it in. The dashboard asks which account. */
-function accountTokenUrl() {
-  const perms = Object.values(cloudflarePermissions).map((key) => ({ key, type: 'edit' }))
-  const q = new URLSearchParams({ permissionGroupKeys: JSON.stringify(perms), name: 'dockarr' })
-  return `https://dash.cloudflare.com/?to=/:account/api-tokens&${q}`
-}
-
-/** Cloudflare's create-token page for a user token, with the zone
- *  permissions filled in (user token links take only short keys, and there
- *  is none for the tunnel). */
-function userTokenUrl() {
-  const perms = [
-    { key: 'dns', type: 'edit' },
-    { key: 'zone', type: 'read' },
-  ]
-  const q = new URLSearchParams({
-    permissionGroupKeys: JSON.stringify(perms),
-    accountId: '*',
-    zoneId: 'all',
-    name: 'dockarr',
-  })
-  return `https://dash.cloudflare.com/profile/api-tokens?${q}`
-}
-
 export const stepConfig: Record<string, StepConfig> = {
   services: {
     intro: 'Choose what goes in your stack. The rest of setup deploys and configures only what is turned on.',
@@ -104,12 +74,16 @@ export const stepConfig: Record<string, StepConfig> = {
     finish: 'Check your choice',
   },
   host: {
-    intro: 'Checks that the machine dockarr runs on is ready for the stack. Nothing here changes anything.',
+    intro: 'Checks that the machine dockarr runs on is ready for the stack. The checks change nothing.',
     points: [
       ['Docker and Compose', 'are recent enough.'],
       ['CPU, memory and disk', 'are enough for the stack, including free space where Docker keeps images.'],
       ['Ports', "the stack needs aren't used by another program."],
       ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
+    ],
+    forms: [
+      { title: 'Time zone', global: ['tz'] },
+      { title: 'Busy warnings', global: ['usage_warn_pct', 'usage_crit_pct'] },
     ],
     actions: [],
     finish: 'Check this machine',
@@ -143,7 +117,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
     ],
     forms: [
-      { title: 'Where the share is mounted', global: ['data_dir'], needed: true },
+      { title: 'The share', global: ['data_dir'], needed: true, mount: true },
       {
         title: 'Your folders on the share',
         global: [
@@ -158,20 +132,11 @@ export const stepConfig: Record<string, StepConfig> = {
         ],
       },
       { title: 'Who owns the files', global: ['puid', 'pgid'] },
-      { title: 'Space alerts', global: ['share_warn_pct', 'share_full_pct'] },
       {
         title: 'NAS monitoring',
-        global: [
-          'nas_type',
-          'nas_url',
-          'nas_username',
-          'nas_api_key',
-          'nas_password',
-          'nas_skip_tls_verify',
-          'nas_disk_temp_max',
-          'nas_forward_alerts',
-        ],
+        global: ['nas_type', 'nas_url', 'nas_username', 'nas_api_key', 'nas_password', 'nas_skip_tls_verify'],
       },
+      { title: 'Alerts', global: ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts'] },
     ],
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
@@ -377,6 +342,13 @@ export const stepConfig: Record<string, StepConfig> = {
       ['A new server:', 'dockarr runs Plex in the stack, signs it in to your account and adds the libraries.'],
       ['Tautulli', 'watches the server, with the app login.'],
     ],
+    forms: [
+      {
+        title: 'Your Plex server',
+        global: ['plex_host', 'plex_port', 'plex_token', 'plex_subdomain'],
+        steps: ['Signing in below fills these in. Change them only if the apps reach Plex at another address.'],
+      },
+    ],
     panel: 'plex',
     actions: [{ action: 'connect', label: 'Set up Plex', keys: 'd' }], // shown by the panel
     links: ['tautulli'],
@@ -495,28 +467,17 @@ export const stepConfig: Record<string, StepConfig> = {
       { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
     ],
   },
-}
-
-/** The Setup step that sets up each service, for links from its app page. */
-export const serviceStep: Record<string, string> = {
-  gluetun: 'vpn',
-  qbittorrent: 'downloads',
-  sabnzbd: 'usenet',
-  sonarr: 'apps',
-  radarr: 'apps',
-  bazarr: 'apps',
-  flaresolverr: 'apps',
-  unpackerr: 'apps',
-  qbit_manage: 'apps',
-  cleanuparr: 'apps',
-  recyclarr: 'apps',
-  prowlarr: 'indexers',
-  plex: 'plex',
-  tautulli: 'plex',
-  traefik: 'domain',
-  cloudflared: 'domain',
-  seerr: 'requests',
-  tunarr: 'livetv',
-  dispatcharr: 'livetv',
-  mediamtx: 'livetv',
+  backups: {
+    intro: "Backs up every app's data and dockarr's own database, so you can put an app back as it was.",
+    points: [
+      ['Each app is stopped', 'for the moment its folder is read, so its databases are consistent.'],
+      ['Kept on this server,', 'and copied to a folder on the data share, which survives losing this server.'],
+      ['Restoring', 'is on the Backups page. The app’s current data is backed up first.'],
+    ],
+    forms: [
+      { title: 'Schedule', global: ['backup_daily', 'backup_hour', 'backup_keep'] },
+      { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir'] },
+    ],
+    actions: [{ action: 'run', label: 'Back up now', keys: 'b' }],
+  },
 }

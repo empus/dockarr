@@ -26,8 +26,9 @@ export function DownloadsSummary() {
           : 'Downloads · idle'
   return (
     <section className={styles.tunnel} aria-label="Downloads">
-      <LiveStatus tone={broken.length ? 'err' : trouble ? 'warn' : going ? 'ok' : 'off'} label={label}>
+      <LiveStatus card tone={broken.length ? 'err' : trouble ? 'warn' : going ? 'ok' : 'off'} label={label}>
         {trouble > 0 && <span>{trouble} need a look</span>}
+        {active.length === 0 && broken.length === 0 && <span>Nothing downloading or waiting</span>}
         <Link to="/downloads">Open Downloads</Link>
       </LiveStatus>
     </section>

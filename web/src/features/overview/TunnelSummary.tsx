@@ -17,7 +17,7 @@ export function TunnelSummary() {
   const [tone, label] = tunnelSummary(data)
   return (
     <section className={styles.tunnel} aria-label="Public access">
-      <LiveStatus tone={tone} label={`Public access · ${label}`}>
+      <LiveStatus card tone={tone} label={`Public access · ${label}`}>
         {data.urls.map((u) => (
           <a key={u} href={u} target="_blank" rel="noreferrer">
             {u.replace('https://', '')}

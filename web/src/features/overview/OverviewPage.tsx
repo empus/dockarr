@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button'
 import { Stat } from '../../components/ui/Card'
 import { Led } from '../../components/ui/Led'
 import { Panel } from '../../components/ui/Panel'
+import { useBusyLevels, useSustained, type Busy } from '../../lib/busy'
 import { formatBytes, formatPercent, formatRate } from '../../lib/format'
 import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
@@ -44,6 +45,21 @@ export function OverviewPage() {
   const stepsLeft = setup ? setup.steps.filter((s) => !s.done).length : 0
   const justFinished = useSearch({ from: '/' }).setup === 'done'
   const navigate = useNavigate({ from: '/' })
+  const { warn, crit } = useBusyLevels()
+  const pct = (used?: number, total?: number) => (used != null && total ? (used * 100) / total : undefined)
+  const appsCpu = live.reduce((n, s) => n + s.cpu, 0)
+  const appsMem = live.reduce((n, s) => n + s.memUsed, 0)
+  const appsMemPct = pct(appsMem, docker?.memTotal)
+  const machineMemPct = pct(system?.machine.memUsed, system?.machine.memTotal)
+  const busy = {
+    appsCpu: useSustained(live.length ? appsCpu : undefined, warn, crit),
+    appsMem: useSustained(appsMemPct, warn, crit),
+    cpu: useSustained(system?.machine.cpu, warn, crit),
+    mem: useSustained(machineMemPct, warn, crit),
+  }
+  const why = (b: Busy) =>
+    b &&
+    `Above ${b === 'err' ? crit : warn}% for 30 seconds or more. Change the levels in Stack → Shared settings → General.`
 
   const headline = error
     ? { tone: 'err' as const, text: 'Docker is unreachable' }
@@ -93,15 +109,32 @@ export function OverviewPage() {
       )}
 
       <div className={styles.stats}>
-        <Stat label="Running" value={running} unit={`/${containers.length}`} />
-        <Stat label="Apps CPU" value={formatPercent(live.reduce((n, s) => n + s.cpu, 0))}>
+        <Stat
+          label="Running"
+          value={running}
+          unit={`/${containers.length}`}
+          meter={containers.length ? (running * 100) / containers.length : undefined}
+        />
+        <Stat
+          label="Apps CPU"
+          value={formatPercent(appsCpu)}
+          meter={appsCpu}
+          tone={busy.appsCpu}
+          title={why(busy.appsCpu)}
+        >
           {docker && (
             <p className={styles.of}>
               of {docker.cores} cores{where}
             </p>
           )}
         </Stat>
-        <Stat label="Apps memory" value={formatBytes(live.reduce((n, s) => n + s.memUsed, 0))}>
+        <Stat
+          label="Apps memory"
+          value={formatBytes(appsMem)}
+          meter={appsMemPct}
+          tone={busy.appsMem}
+          title={why(busy.appsMem)}
+        >
           {docker && (
             <p className={styles.of}>
               of {formatBytes(docker.memTotal)}
@@ -109,19 +142,38 @@ export function OverviewPage() {
             </p>
           )}
         </Stat>
-        <Stat label="Machine CPU" value={system ? formatPercent(system.machine.cpu) : '—'}>
+        <Stat
+          label="Machine CPU"
+          value={system ? formatPercent(system.machine.cpu) : '—'}
+          meter={system?.machine.cpu}
+          tone={busy.cpu}
+          title={why(busy.cpu)}
+        >
           {system && <p className={styles.of}>{system.machine.cores} cores, everything running on it</p>}
         </Stat>
-        <Stat label="Machine memory" value={system ? formatBytes(system.machine.memUsed) : '—'}>
-          {system && <p className={styles.of}>of {formatBytes(system.machine.memTotal)}, without caches</p>}
+        <Stat
+          label="Machine memory"
+          value={system ? formatBytes(system.machine.memUsed) : '—'}
+          meter={machineMemPct}
+          tone={busy.mem}
+          title={why(busy.mem)}
+        >
+          {system && (
+            <p className={styles.of}>
+              of {formatBytes(system.machine.memTotal)}, without caches
+              {machineMemPct != null && ` · ${formatPercent(machineMemPct)}`}
+            </p>
+          )}
         </Stat>
         <Stat label="Network in" value={formatRate(live.reduce((n, s) => n + s.rxRate, 0))} />
       </div>
 
-      <VpnSummary vpn={vpnOn} />
-      {tunnelOn && <TunnelSummary />}
-      <StorageSummary />
-      {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
+      <div className={styles.status}>
+        <VpnSummary vpn={vpnOn} />
+        {tunnelOn && <TunnelSummary />}
+        <StorageSummary />
+        {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
+      </div>
 
       {plexStats && <ActivityPanel link />}
 

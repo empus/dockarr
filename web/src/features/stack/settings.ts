@@ -20,3 +20,7 @@ export function vpnSetting(svc: ServiceView) {
 export function warnsOff(s: SettingView | undefined, value = s?.value) {
   return !!s?.confirmOff && value === 'false'
 }
+
+/** A setting counts as filled in once it has a value (a secret once saved). */
+export const filled = (s: SettingView) =>
+  s.type === 'bool' || !!s.generate || (s.type === 'secret' ? s.isSet : s.value !== '')

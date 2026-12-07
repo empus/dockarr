@@ -1,17 +1,16 @@
 import { Link } from '@tanstack/react-router'
-import { useSaveGlobal, useStack } from '../../api/stack'
+import { useStack } from '../../api/stack'
 import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Stat } from '../../components/ui/Card'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import { formatAgo, formatPercent, formatSize } from '../../lib/format'
-import { SettingsForm } from '../stack/SettingsForm'
+import { SettingGroupPane } from '../stack/SettingGroupPane'
+import { settingGroups } from '../stack/settingGroups'
 import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
-
-const alertKeys = ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts']
 
 /** A disk's usage as a bar with its numbers. */
 function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn: number; full: number }) {
@@ -30,9 +29,7 @@ function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn
 export function StoragePage() {
   const { data, error } = useStorage()
   const { data: stack } = useStack()
-  const saveGlobal = useSaveGlobal()
   const global = (k: string) => Number(stack?.global.find((s) => s.key === k)?.value ?? 0)
-  const alertSettings = alertKeys.flatMap((k) => stack?.global.filter((s) => s.key === k) ?? [])
   const share = data?.share
   const pct = share ? usedPct(share) : 0
   const nas = data?.nas
@@ -107,11 +104,6 @@ export function StoragePage() {
             />
             <p className="muted">
               Downloads pause at {global('scratch_pause_pct')}% full and resume below {global('scratch_resume_pct')}%.
-              Change that in{' '}
-              <Link to="/setup" search={{ step: 'scratch' }}>
-                Setup → Scratch disk
-              </Link>
-              .
             </p>
           </>
         ) : (
@@ -119,21 +111,14 @@ export function StoragePage() {
         )}
       </Panel>
 
-      <Panel index={next + 2} title="Alerts">
-        <p className="muted">
-          dockarr tells you on Discord or Pushover when the share or a NAS pool gets this full, when a disk gets too
-          hot, and again when it's over.
-        </p>
-        {alertSettings.length > 0 && (
-          <SettingsForm
-            settings={alertSettings}
-            all={stack?.global}
-            saving={saveGlobal.isPending}
-            error={saveGlobal.error?.message}
-            onSave={(values) => saveGlobal.mutate(values)}
-          />
-        )}
-      </Panel>
+      {stack &&
+        settingGroups
+          .filter((g) => g.id === 'share' || g.id === 'scratch')
+          .map((g, i) => (
+            <Panel key={g.id} index={next + 2 + i} title={`${g.label} settings`}>
+              <SettingGroupPane group={g} stack={stack} title={false} />
+            </Panel>
+          ))}
     </>
   )
 }

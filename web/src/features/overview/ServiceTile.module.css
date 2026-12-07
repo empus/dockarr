@@ -87,3 +87,31 @@
   right: 6px;
   bottom: 6px;
 }
+
+/* Busy: CPU or memory has stayed high for 30 seconds. */
+.tile.warn {
+  border-color: var(--warn);
+}
+
+.tile.err {
+  border-color: var(--err);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--err) 30%, transparent);
+}
+
+.pill {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  font: 500 11px / 18px var(--font-mono);
+  white-space: nowrap;
+}
+
+.pill.warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.pill.err {
+  background: color-mix(in srgb, var(--err) 16%, transparent);
+  color: var(--err);
+}

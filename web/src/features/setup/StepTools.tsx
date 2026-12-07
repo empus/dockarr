@@ -7,24 +7,26 @@ import { IndexersPanel } from './IndexersPanel'
 import { LiveTvPanel } from './LiveTvPanel'
 import { PlexPanel } from './PlexPanel'
 import { StepChecks } from './StepChecks'
-import { serviceStep, stepConfig } from './steps'
+import { serviceStep } from './serviceStep'
+import { stepConfig } from './steps'
 import { useStepAction } from './useStepAction'
 import { VpnRouting } from '../stack/VpnRouting'
 import { VpnStatus } from './VpnStatus'
 import styles from './StepTools.module.css'
 
 /**
- * The Setup step that sets up a service, on its own page and the Stack
- * page: the step's live panel (the VPN's status, the indexers, the Plex
- * sign-in), its actions and its checks (this service's, when the step has
- * any), with a link to the whole step. Its shortcuts stay off, so it doesn't
- * take over the page's keys. The Domain step has its own DNS panel.
+ * A Setup step's tools outside Setup: for a service on its own page and the
+ * Stack page, or for a group of shared settings. The step's live panel (the
+ * VPN's status, the indexers, the Plex sign-in), its actions and its checks
+ * (only svc's, when the step has any of its own), with a link to the whole
+ * step. Its shortcuts stay off, so it doesn't take over the page's keys. The
+ * Domain step has its own DNS panel.
  */
-export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }) {
-  const id = serviceStep[svc.id]
+export function StepTools({ svc, stepId, stack }: { svc?: ServiceView; stepId?: string; stack: StackView }) {
+  const id = stepId ?? (svc ? serviceStep[svc.id] : undefined)
   const action = useStepAction()
   const step = action.steps.find((s) => s.id === id)
-  if (!id || id === 'domain' || !step || !svc.enabled) return null
+  if (!id || id === 'domain' || !step || (svc && !svc.enabled) || step.skipped) return null
 
   const cfg = stepConfig[id]
   const run = (act: string, input?: SetupInput) => action.run(id, act, input)
@@ -33,7 +35,7 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
   const failing = step.checks.some((c) => c.status === 'fail')
   // Fixes this service's checks ask for, when the step has any of its own
   // (e.g. only Radarr's on Radarr's page); else the whole step's.
-  const own = step.checks.filter((c) => c.id === svc.id || c.id.startsWith(svc.id + '.'))
+  const own = svc ? step.checks.filter((c) => c.id === svc.id || c.id.startsWith(svc.id + '.')) : []
   const wanted = new Set((own.length ? own : step.checks).filter((c) => c.status !== 'ok').map((c) => c.fix))
   const actions = cfg.panel === 'plex' ? [] : cfg.actions.filter((a) => !a.onlyAsFix || wanted.has(a.action))
   const checks = (
@@ -45,7 +47,7 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
       checking={action.checking}
       onRun={run}
       hotkeys={false}
-      only={svc.id}
+      only={svc?.id}
     />
   )
 
@@ -60,7 +62,9 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
         {cfg.panel === 'indexers' && (
           <IndexersPanel torrent={on('qbittorrent')} usenet={on('sabnzbd')} onChange={recheck} hotkeys={false} />
         )}
-        {cfg.panel === 'livetv' && <LiveTvPanel stack={stack} onChange={recheck} only={svc.id} hotkeys={false} />}
+        {cfg.panel === 'livetv' && svc && (
+          <LiveTvPanel stack={stack} onChange={recheck} only={svc.id} hotkeys={false} />
+        )}
         {cfg.panel === 'plex' ? (
           <Stages>
             <PlexPanel

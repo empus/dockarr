@@ -1,20 +1,13 @@
 import type { ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
-import {
-  useAppPorts,
-  useSaveGlobal,
-  useSaveService,
-  type ServiceView,
-  type SettingView,
-  type StackView,
-} from '../../api/stack'
+import { useAppPorts, useSaveGlobal, useSaveService, type ServiceView, type StackView } from '../../api/stack'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Stage, Stages, stageStates } from '../../components/ui/Stages'
 import { appUrl } from '../../lib/appUrl'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
-import { savedValues, visible } from '../stack/settings'
+import { filled, savedValues, visible } from '../stack/settings'
 import { VpnProviderNote } from '../stack/VpnProviderNote'
 import { VpnRouting } from '../stack/VpnRouting'
 import { DomainPanel } from './DomainPanel'
@@ -27,9 +20,6 @@ import { StepChecks } from './StepChecks'
 import { stepConfig } from './steps'
 import { VpnStatus } from './VpnStatus'
 import styles from './SetupPage.module.css'
-
-/** A setting counts as filled in once it has a value (a secret once saved). */
-const filled = (s: SettingView) => s.type === 'bool' || !!s.generate || (s.type === 'secret' ? s.isSet : s.value !== '')
 
 /**
  * One wizard step as numbered stages: the settings to fill in, any
@@ -92,7 +82,7 @@ export function StepView({
       return {
         ...f,
         svc,
-        saved: savedValues(svc?.settings ?? []),
+        saved: savedValues(svc?.settings ?? stack.global),
         settings: [
           ...(f.global ?? []).flatMap((k) => stack.global.filter((s) => s.key === k)),
           ...(f.keys ?? []).flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []),
@@ -119,8 +109,11 @@ export function StepView({
   const panelFirst = panelStage && !cfg.panelLast
   const panelLast = panelStage && !!cfg.panelLast
   const done = [
-    ...forms.map((f) => f.settings.filter((s) => visible(s, f.saved) && (f.needed || s.required)).every(filled)),
-    ...(needsMount ? [false] : []),
+    ...forms.map(
+      (f) =>
+        (!f.mount || !needsMount) &&
+        f.settings.filter((s) => visible(s, f.saved) && (f.needed || s.required)).every(filled),
+    ),
     ...(panelFirst ? [cfg.panel !== 'indexers' || canContinue] : []),
     ...(ownsActions ? [] : [canContinue]),
     ...(panelLast ? [canContinue] : []),
@@ -128,8 +121,9 @@ export function StepView({
   const states = stageStates(done)
   const formsDone = done.slice(0, forms.length).every(Boolean)
   const finalState = states[states.length - 1 - (panelLast ? 1 : 0)]
-  const mountState = states[forms.length]
-  const panelState = panelLast ? states[states.length - 1] : states[forms.length + (needsMount ? 1 : 0)]
+  const panelState = panelLast ? states[states.length - 1] : states[forms.length]
+  const mounted = step.checks.find((c) => c.id === 'mount')
+  const dataDir = stack.global.find((s) => s.key === 'data_dir')?.value ?? '/data'
 
   // The one thing to do next, shown in orange: the action a check asks for
   // (a warning's too, though it doesn't stop the step), or the main action
@@ -212,9 +206,10 @@ export function StepView({
                 ))}
               </div>
             )}
+            {f.mount && <ShareSource check={mounted} dir={dataDir} />}
             <SettingsForm
               settings={f.settings}
-              all={f.svc?.settings}
+              all={f.svc?.settings ?? stack.global}
               saving={saveGlobal.isPending || saveService.isPending}
               error={(saveGlobal.error ?? saveService.error)?.message}
               onSave={(values) => saveSettings(f.svc, values)}
@@ -224,19 +219,11 @@ export function StepView({
                   : undefined
               }
             />
+            {f.mount && needsMount && (
+              <NasMountForm target={dataDir} mac={mac} busy={busy} onMount={(input) => onRun('mount', input)} />
+            )}
           </Stage>
         ))}
-
-        {needsMount && (
-          <Stage title="Mount the share" state={mountState}>
-            <NasMountForm
-              target={stack.global.find((s) => s.key === 'data_dir')?.value ?? '/data'}
-              mac={mac}
-              busy={busy}
-              onMount={(input) => onRun('mount', input)}
-            />
-          </Stage>
-        )}
 
         {panelFirst && (
           <Stage title={cfg.panelTitle} state={panelState}>
@@ -302,5 +289,20 @@ export function StepView({
         )}
       </div>
     </section>
+  )
+}
+
+/** Where the share at dir comes from, as its mount check found it. */
+function ShareSource({ check, dir }: { check?: SetupStep['checks'][number]; dir: string }) {
+  if (!check || check.status === 'fail' || check.status === 'skip') return null
+  return (
+    <p className={styles.mounted}>
+      {check.status === 'ok' ? 'Mounted from ' : 'Not a network share: '}
+      <span className="mono">{check.detail}</span> at <span className="mono">{dir}</span>.{' '}
+      <span className="muted">
+        To use another share, unmount this one first (and remove it from /etc/fstab, or its launch daemon on a Mac);
+        this step then offers to mount the new one. dockarr never unmounts a share itself.
+      </span>
+    </p>
   )
 }

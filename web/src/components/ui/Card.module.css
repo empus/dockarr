@@ -28,3 +28,55 @@
   color: var(--muted);
   font-size: 15px;
 }
+
+.stat {
+  position: relative;
+  overflow: hidden;
+}
+
+/* A thin bar along the bottom edge: how full, coloured by how busy. */
+.meter {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--line-soft);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transition:
+    width var(--ease),
+    background var(--ease);
+}
+
+.warn,
+.warn:hover {
+  border-color: var(--warn);
+  background: linear-gradient(to top, color-mix(in srgb, var(--warn) 12%, var(--panel)), var(--panel) 70%);
+}
+
+.err,
+.err:hover {
+  border-color: var(--err);
+  background: linear-gradient(to top, color-mix(in srgb, var(--err) 14%, var(--panel)), var(--panel) 70%);
+}
+
+.warn .value {
+  color: var(--warn);
+}
+
+.err .value {
+  color: var(--err);
+}
+
+.warn .meter span {
+  background: var(--warn);
+}
+
+.err .meter span {
+  background: var(--err);
+}

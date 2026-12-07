@@ -26,6 +26,18 @@
   label: App login password
   type: secret
   help: Required before deploying those apps. dockarr talks to them with API keys, not this password.
+- key: usage_warn_pct
+  label: Show CPU and memory as busy at (%)
+  type: int
+  default: "80"
+  required: true
+  help: The Overview and the apps' tiles turn amber once CPU or memory stays this high for 30 seconds.
+- key: usage_crit_pct
+  label: Show them as overloaded at (%)
+  type: int
+  default: "95"
+  required: true
+  help: They turn red at this level.
 - key: data_dir
   label: Data share (host path)
   type: path
@@ -102,7 +114,7 @@
 - key: nas_url
   label: NAS address
   type: string
-  help: Its IP address or host name, e.g. 192.168.1.20, or a URL like https://nas.local:8443. A Synology uses https://its-ip:5001.
+  help: Usually the same IP as the share comes from. Its IP address or host name, e.g. 192.168.1.20, or a URL like https://nas.local:8443. A Synology uses https://its-ip:5001.
   when: {nas_type: [unifi, truenas, unraid, synology]}
 - key: nas_username
   label: Username

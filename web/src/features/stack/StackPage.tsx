@@ -2,12 +2,11 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { Container } from '../../api/client'
 import { useContainers } from '../../api/queries'
-import { usePlan, useApply, useRefreshStack, useSaveGlobal, useStack } from '../../api/stack'
+import { usePlan, useApply, useRefreshStack, useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
-import { Collapsible } from '../../components/ui/Collapsible'
 import { useHotkeys } from '../../lib/hotkeys'
 import { DnsPanel } from '../dns/DnsPanel'
 import { useDnsChanges } from '../dns/useDnsChanges'
@@ -15,7 +14,7 @@ import { useStepAction } from '../setup/useStepAction'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
-import { SettingsForm } from './SettingsForm'
+import { SharedSettings } from './SharedSettings'
 import { UnsentNotice } from './UnsentNotice'
 import { CategorySwitch } from './CategorySwitch'
 import { categoryLabels, groupedCategories } from './categories'
@@ -29,7 +28,6 @@ export function StackPage() {
   const apply = useApply()
   const dns = useDnsChanges().changes
   const stepAction = useStepAction()
-  const saveGlobal = useSaveGlobal()
   const refresh = useRefreshStack()
   const [reviewing, setReviewing] = useState(false)
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
@@ -77,11 +75,6 @@ export function StackPage() {
     else apply.mutate({ dns: dns.length > 0 }, { onSuccess: (id) => setTask({ id, title: 'Applying all changes' }) })
   }
 
-  const sharedSummary = stack.global
-    .filter((g) => g.type !== 'secret' && g.value)
-    .slice(0, 5)
-    .map((g) => `${g.label} ${g.value}`)
-    .join(' · ')
   return (
     <>
       <PageHeader
@@ -125,14 +118,7 @@ export function StackPage() {
         </p>
       )}
 
-      <Collapsible title="Shared settings" summary={sharedSummary} storeKey="dockarr.stack.shared" shortcut="e">
-        <SettingsForm
-          settings={stack.global}
-          saving={saveGlobal.isPending}
-          error={saveGlobal.error?.message}
-          onSave={(values) => saveGlobal.mutate(values)}
-        />
-      </Collapsible>
+      <SharedSettings stack={stack} />
 
       <div className={styles.layout}>
         <nav aria-label="Service categories" className={styles.nav}>
