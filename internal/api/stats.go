@@ -113,7 +113,7 @@ func statsErr(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, wiring.ErrDisabled):
-		return huma.Error404NotFound("Tautulli isn't turned on: turn it on in Setup → Services")
+		return huma.Error404NotFound("Tautulli isn't turned on: turn it on in Settings → Services")
 	case errors.Is(err, tautulli.ErrNoKey):
 		return huma.Error409Conflict(err.Error())
 	}

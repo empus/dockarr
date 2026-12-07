@@ -19,4 +19,4 @@ settings:
     type: string
     help: Optional. Adds OpenSubtitles.com, the largest subtitle source, which needs a free account.
   - {key: opensubtitles_password, label: OpenSubtitles.com password, type: secret}
-notes: dockarr connects it to Sonarr and Radarr and sets up English subtitles from sources that need no account (Setup → Apps).
+notes: dockarr connects it to Sonarr and Radarr and sets up English subtitles from sources that need no account (Settings → Apps).

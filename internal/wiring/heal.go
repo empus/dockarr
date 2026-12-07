@@ -169,7 +169,7 @@ func (r *run) healTrackers(ctx context.Context, a api, note func(string, string,
 			}
 			h.login[id] = why
 			h.mu.Unlock()
-			note("Prowlarr", fmt.Sprintf("%s can't sign in: %s. dockarr stops testing it, since more failed logins could lock the account; check its login in Setup → Indexers.", name, why), false)
+			note("Prowlarr", fmt.Sprintf("%s can't sign in: %s. dockarr stops testing it, since more failed logins could lock the account; check its login in Settings → Indexers.", name, why), false)
 			continue
 		}
 		note("Prowlarr", fmt.Sprintf("%s is still failing (%s); trying again in %s", name, why, trackerEvery.Round(time.Hour)), false)

@@ -1,17 +1,17 @@
 import { Link } from '@tanstack/react-router'
-import { useSaveGlobal, useStack } from '../../api/stack'
+import { useStack } from '../../api/stack'
 import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { buttonClass } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
+import { Notice } from '../../components/ui/Notice'
 import { Stat } from '../../components/ui/Card'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
-import { formatAgo, formatPercent, formatSize } from '../../lib/format'
-import { SettingsForm } from '../stack/SettingsForm'
+import { formatAgo, formatClock, formatPercent, formatSize } from '../../lib/format'
 import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
-
-const alertKeys = ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts']
 
 /** A disk's usage as a bar with its numbers. */
 function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn: number; full: number }) {
@@ -30,9 +30,7 @@ function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn
 export function StoragePage() {
   const { data, error } = useStorage()
   const { data: stack } = useStack()
-  const saveGlobal = useSaveGlobal()
   const global = (k: string) => Number(stack?.global.find((s) => s.key === k)?.value ?? 0)
-  const alertSettings = alertKeys.flatMap((k) => stack?.global.filter((s) => s.key === k) ?? [])
   const share = data?.share
   const pct = share ? usedPct(share) : 0
   const nas = data?.nas
@@ -42,7 +40,15 @@ export function StoragePage() {
 
   return (
     <>
-      <PageHeader eyebrow="Storage" title="Storage" />
+      <PageHeader
+        eyebrow="Storage"
+        title="Storage"
+        actions={
+          <Link to="/settings" search={{ step: 'nas' }} className={buttonClass()}>
+            <Icon name="settings" size={14} /> Share and NAS settings
+          </Link>
+        }
+      />
       {error && (
         <p role="alert" className="error">
           {error.message}
@@ -50,12 +56,19 @@ export function StoragePage() {
       )}
 
       <Panel index={1} title="Media share">
+        {data?.stuck && (
+          <Notice tone="warn">
+            The share hasn't accepted writes since {formatClock(data.stuck)}, so apps writing to it wait until it
+            answers, and dockarr pauses downloads until it does. Check the NAS (its pools, disks and file service), or
+            restart it. Reading still works, so the numbers below may look fine.
+          </Notice>
+        )}
         {!data ? (
           <p className="muted">Loading…</p>
         ) : !share ? (
           <p className="muted">
             dockarr reads the share inside an app that uses it, once a minute. Deploy Sonarr, Radarr or qBittorrent in{' '}
-            <Link to="/setup">Setup</Link>, or start one on the <Link to="/apps">Apps</Link> page.
+            <Link to="/settings">Settings</Link>, or start one on the <Link to="/apps">Apps</Link> page.
           </p>
         ) : (
           <>
@@ -80,8 +93,8 @@ export function StoragePage() {
         {data && !nas && nasType !== 'none' && (
           <p className="muted">
             To see the NAS's pools, disks and health here, enter its address and API key in{' '}
-            <Link to="/setup" search={{ step: 'nas' }}>
-              Setup → Media share
+            <Link to="/settings" search={{ step: 'nas' }}>
+              Settings → Media share
             </Link>
             .
           </p>
@@ -108,30 +121,14 @@ export function StoragePage() {
             <p className="muted">
               Downloads pause at {global('scratch_pause_pct')}% full and resume below {global('scratch_resume_pct')}%.
               Change that in{' '}
-              <Link to="/setup" search={{ step: 'scratch' }}>
-                Setup → Scratch disk
+              <Link to="/settings" search={{ step: 'scratch' }}>
+                Settings → Scratch disk
               </Link>
               .
             </p>
           </>
         ) : (
           <p className="muted">dockarr reads the scratch disk inside qBittorrent or SABnzbd, once one is running.</p>
-        )}
-      </Panel>
-
-      <Panel index={next + 2} title="Alerts">
-        <p className="muted">
-          dockarr tells you on Discord or Pushover when the share or a NAS pool gets this full, when a disk gets too
-          hot, and again when it's over.
-        </p>
-        {alertSettings.length > 0 && (
-          <SettingsForm
-            settings={alertSettings}
-            all={stack?.global}
-            saving={saveGlobal.isPending}
-            error={saveGlobal.error?.message}
-            onSave={(values) => saveGlobal.mutate(values)}
-          />
         )}
       </Panel>
     </>

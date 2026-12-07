@@ -7,18 +7,19 @@ import { IndexersPanel } from './IndexersPanel'
 import { LiveTvPanel } from './LiveTvPanel'
 import { PlexPanel } from './PlexPanel'
 import { StepChecks } from './StepChecks'
-import { serviceStep, stepConfig } from './steps'
+import { serviceStep } from './serviceStep'
+import { stepConfig } from './steps'
 import { useStepAction } from './useStepAction'
 import { VpnRouting } from '../stack/VpnRouting'
 import { VpnStatus } from './VpnStatus'
 import styles from './StepTools.module.css'
 
 /**
- * The Setup step that sets up a service, on its own page and the Stack
- * page: the step's live panel (the VPN's status, the indexers, the Plex
- * sign-in), its actions and its checks (this service's, when the step has
- * any), with a link to the whole step. Its shortcuts stay off, so it doesn't
- * take over the page's keys. The Domain step has its own DNS panel.
+ * The Settings section that sets up a service, on its own page and the Stack
+ * page: the section's live panel (the VPN's status, the indexers, the Plex
+ * sign-in), its actions and its checks (this service's, when the section has
+ * any), with a link to the whole section. Its shortcuts stay off, so it
+ * doesn't take over the page's keys. The Domain section has its own DNS panel.
  */
 export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }) {
   const id = serviceStep[svc.id]
@@ -50,7 +51,7 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
   )
 
   return (
-    <Panel title={`Setup · ${step.title}`}>
+    <Panel title={`Settings · ${step.title}`}>
       <div className={styles.tools}>
         {action.running && !action.taskId && (
           <p className="muted">Another setup task is running; these actions wait until it finishes.</p>
@@ -82,9 +83,9 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
           </p>
         )}
         <p className={styles.more}>
-          The whole step, with its settings and what each action does, is in{' '}
-          <Link to="/setup" search={{ step: id }}>
-            Setup → {step.title}
+          The whole section, with its settings and what each action does, is in{' '}
+          <Link to="/settings" search={{ step: id }}>
+            Settings → {step.title}
           </Link>
           .
         </p>

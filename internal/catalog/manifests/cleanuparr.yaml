@@ -24,4 +24,4 @@ settings:
 env:
   PORT: "11011"
   UMASK: "022"
-notes: Setup → Apps creates its login (the app login) and connects it to Sonarr, Radarr and qBittorrent. Its cleaners stay off until you turn them on in Cleanuparr, except the stalled-download rule its setting adds.
+notes: Settings → Apps creates its login (the app login) and connects it to Sonarr, Radarr and qBittorrent. Its cleaners stay off until you turn them on in Cleanuparr, except the stalled-download rule its setting adds.

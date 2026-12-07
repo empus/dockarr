@@ -37,7 +37,7 @@ func (r *run) wireTunarr(ctx context.Context, out io.Writer) error {
 	}
 	pms := r.plexServer()
 	if pms == nil {
-		fmt.Fprintln(out, "  Plex isn't set up yet; Setup → Live TV connects Tunarr to it once it is")
+		fmt.Fprintln(out, "  Plex isn't set up yet; Settings → Live TV connects Tunarr to it once it is")
 		return nil
 	}
 	err = r.tunarrSource(ctx, out, a, pms)

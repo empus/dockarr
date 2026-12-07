@@ -14,5 +14,5 @@ settings:
     label: Tunnel token
     type: secret
     required: true
-    help: dockarr creates the tunnel in Cloudflare and fills this in (Setup → Domain).
+    help: dockarr creates the tunnel in Cloudflare and fills this in (Settings → Domain).
 notes: The tunnel only sends Seerr's name to Seerr, and answers 404 for anything else. dockarr's admin UI and the other apps are never published.

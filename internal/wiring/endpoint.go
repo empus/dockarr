@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/empus/dockarr/internal/plex"
 	"github.com/empus/dockarr/internal/stack"
 )
 
@@ -54,4 +55,17 @@ func (w *Wirer) Access(ctx context.Context, id string) (Access, error) {
 		a.User, a.Password = r.cfg.Global["app_username"], r.cfg.Global["app_password"]
 	}
 	return a, err
+}
+
+// Plex returns the Plex server picked in Settings → Plex, with its token,
+// or ErrDisabled before one is. The token is for server-side calls only.
+func (w *Wirer) Plex(ctx context.Context) (*plex.PMS, error) {
+	r, err := w.start(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	if p := r.plexServer(); p != nil {
+		return p, nil
+	}
+	return nil, ErrDisabled
 }

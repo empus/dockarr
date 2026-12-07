@@ -111,10 +111,16 @@ func (f *fakes) sonarr(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/v3/queue" && r.Method == http.MethodGet:
 		io.WriteString(w, `{"records":[
 			{"id":11,"downloadId":"`+strings.ToUpper(hashDL)+`","protocol":"torrent","indexer":"Tracker (Prowlarr)","trackedDownloadStatus":"ok","trackedDownloadState":"downloading",
-			 "quality":{"quality":{"name":"WEBDL-1080p"}},"series":{"title":"Show"},"episode":{"seasonNumber":1,"episodeNumber":2,"title":"Two"}},
+			 "quality":{"quality":{"name":"WEBDL-1080p"}},"seriesId":5,"series":{"title":"Show"},"episode":{"id":40,"seasonNumber":1,"episodeNumber":2,"title":"Two"}},
 			{"id":12,"downloadId":"SABnzbd_nzo_pp","protocol":"usenet","trackedDownloadStatus":"warning","trackedDownloadState":"importPending",
 			 "statusMessages":[{"title":"x","messages":["Not an upgrade"]}],"series":{"title":"Other"},"episode":{"seasonNumber":3,"episodeNumber":1,"title":"A"}},
 			{"id":13,"downloadId":"SABnzbd_nzo_pp","protocol":"usenet","series":{"title":"Other"},"episode":{"seasonNumber":3,"episodeNumber":2,"title":"B"}}]}`)
+	case r.URL.Path == "/api/v3/history" && r.URL.Query().Get("eventType") == "1":
+		io.WriteString(w, `{"records":[
+			{"downloadId":"`+strings.ToUpper(hashSeed)+`","quality":{"quality":{"name":"Bluray-1080p"}},"data":{"indexer":"Tracker"},"seriesId":7,
+			 "series":{"title":"Seeded"},"episode":{"id":70,"seasonNumber":2,"episodeNumber":1,"title":"A"}},
+			{"downloadId":"`+strings.ToUpper(hashSeed)+`","seriesId":7,"series":{"title":"Seeded"},"episode":{"id":71,"seasonNumber":2,"episodeNumber":2,"title":"B"}},
+			{"downloadId":"`+hashDL+`","seriesId":5,"series":{"title":"Old grab"}}]}`)
 	default:
 		f.note(r)
 	}
@@ -149,15 +155,22 @@ func TestSnapshotJoinsClientsAndApps(t *testing.T) {
 		t.Errorf("order = %v, want post-processing first and seeding last", order)
 	}
 	dl := got[hashDL]
-	if dl.Media == nil || dl.Media.Title != "Show" || dl.Media.Detail != "S01E02 · Two" || dl.Media.Indexer != "Tracker (Prowlarr)" {
+	if dl.Media == nil || dl.Media.Title != "Show" || dl.Media.Detail != "S01E02 · Two" || dl.Media.Indexer != "Tracker (Prowlarr)" ||
+		dl.Media.ItemID != 5 || dl.Media.EpisodeID != 40 {
 		t.Errorf("torrent media = %+v", dl.Media)
 	}
 	if dl.Tracker != "tracker.example" || dl.ETA != 75 || dl.State != Downloading {
 		t.Errorf("torrent = %+v", dl)
 	}
 	pp := got["SABnzbd_nzo_pp"]
-	if pp.State != Processing || pp.Media == nil || pp.Media.Detail != "S03 · 2 episodes" || pp.Media.Messages[0] != "Not an upgrade" {
+	if pp.State != Processing || pp.Media == nil || pp.Media.Detail != "S03 · 2 episodes" || pp.Media.Messages[0] != "Not an upgrade" ||
+		pp.Media.EpisodeID != 0 {
 		t.Errorf("post-processing job = %+v %+v", pp, pp.Media)
+	}
+	// Imported and seeding: named from Sonarr's grabs.
+	if m := got[hashSeed].Media; m == nil || m.Title != "Seeded" || m.Detail != "S02 · 2 episodes" || m.ItemID != 7 ||
+		m.EpisodeID != 0 || m.Quality != "Bluray-1080p" || m.State != "imported" {
+		t.Errorf("seeding media = %+v", m)
 	}
 	if got[hashMan].Media != nil || got[hashMan].State != Paused {
 		t.Errorf("manual torrent = %+v", got[hashMan])

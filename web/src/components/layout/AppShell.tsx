@@ -1,6 +1,7 @@
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useNavItems } from '../../app/useNavItems'
+import { MediaProvider } from '../../features/media/MediaProvider'
 import { CommandPalette } from '../../features/palette/CommandPalette'
 import { ShortcutsDialog } from '../../features/shortcuts/ShortcutsDialog'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -52,7 +53,9 @@ export function AppShell() {
       <div className={styles.content}>
         <TopBar onSearch={() => setPalette(true)} onShortcuts={() => setHelp(true)} />
         <main className={styles.main}>
-          <Outlet />
+          <MediaProvider>
+            <Outlet />
+          </MediaProvider>
         </main>
         <footer className={`${styles.hints} shortcut`}>
           <span>

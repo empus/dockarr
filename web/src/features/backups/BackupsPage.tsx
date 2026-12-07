@@ -1,6 +1,7 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useBackups, useRefreshBackups, useRestoreBackup, useRunBackup, type Backup } from '../../api/backups'
-import { useSaveGlobal, useStack } from '../../api/stack'
+import { useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -10,11 +11,9 @@ import { Panel } from '../../components/ui/Panel'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
-import { SettingsForm } from '../stack/SettingsForm'
 import { TaskDialog } from '../tasks/TaskDialog'
 import styles from './BackupsPage.module.css'
 
-const scheduleKeys = ['backup_daily', 'backup_hour', 'backup_keep', 'backup_share', 'backup_share_dir']
 const self = 'dockarr'
 
 const ago = (b: Backup) => formatAgo(Date.parse(b.time) / 1000)
@@ -24,7 +23,6 @@ export function BackupsPage() {
   const { data: stack } = useStack()
   const { data: backups, error } = useBackups()
   const refresh = useRefreshBackups()
-  const saveGlobal = useSaveGlobal()
   const run = useRunBackup()
   const restore = useRestoreBackup()
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
@@ -39,8 +37,14 @@ export function BackupsPage() {
   const byApp = new Map<string, Backup[]>()
   for (const b of backups ?? []) byApp.set(b.app, [...(byApp.get(b.app) ?? []), b])
   const apps = [...byApp.keys()].sort((a, b) => (a === self ? -1 : b === self ? 1 : name(a).localeCompare(name(b))))
-  const settings = scheduleKeys.flatMap((k) => stack?.global.filter((s) => s.key === k) ?? [])
   const err = run.error ?? restore.error
+  const v = (key: string) => stack?.global.find((s) => s.key === key)?.value ?? ''
+  const schedule = [
+    v('backup_daily') === 'true'
+      ? `Daily at ${v('backup_hour')}:00, keeping ${v('backup_keep')} of each app's.`
+      : 'No daily backup: only when you back up now.',
+    v('backup_share') === 'true' ? `Copied to ${v('backup_share_dir')} on the data share.` : 'Not copied to the share.',
+  ].join(' ')
 
   return (
     <>
@@ -118,15 +122,12 @@ export function BackupsPage() {
           Each app is stopped for the moment its folder is read, then started again. Caches, logs and Plex's artwork
           aren't backed up; the apps download them again.
         </p>
-        {settings.length > 0 && (
-          <SettingsForm
-            settings={settings}
-            all={stack?.global}
-            saving={saveGlobal.isPending}
-            error={saveGlobal.error?.message}
-            onSave={(values) => saveGlobal.mutate(values)}
-          />
-        )}
+        <p>{schedule}</p>
+        <p>
+          <Link to="/settings" search={{ step: 'backups' }}>
+            Change the schedule in Settings → Backups
+          </Link>
+        </p>
       </Panel>
 
       <Modal open={picking !== null} onClose={() => setPicking(null)} label={`Restore ${name(picking ?? '')}`}>

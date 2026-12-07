@@ -21,7 +21,7 @@ export function Sidebar() {
         {!collapsed && <span className={styles.name}>dockarr</span>}
       </Link>
 
-      {navItems.map((item) => {
+      {navItems.map((item, i) => {
         const link = (
           <Link
             key={item.to}
@@ -40,13 +40,17 @@ export function Sidebar() {
             )}
           </Link>
         )
-        return collapsed ? (
+        const entry = collapsed ? (
           <Tooltip key={item.to} content={item.label} keys={item.keys}>
             {link}
           </Tooltip>
         ) : (
           link
         )
+        // The first bottom item starts the group at the foot of the sidebar.
+        return item.bottom && !navItems[i - 1]?.bottom
+          ? [<span key="spacer" className={styles.spacer} />, entry]
+          : entry
       })}
 
       <Tooltip content={toggleLabel} keys="[">

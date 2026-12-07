@@ -80,11 +80,6 @@ a.stat:hover {
   color: var(--text);
 }
 
-.icon {
-  width: 34px;
-  padding: 0;
-}
-
 .avatar {
   display: grid;
   place-items: center;

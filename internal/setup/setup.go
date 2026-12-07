@@ -176,6 +176,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
 		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify, "seerr": s.seerrNotify}, nil},
+		{"backups", "Backups", s.checkBackups, map[string]action{"run": s.backUpNow}, nil},
 	}
 	return s
 }

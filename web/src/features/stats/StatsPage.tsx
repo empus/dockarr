@@ -64,8 +64,8 @@ export function StatsPage() {
         <PageHeader title="Statistics" />
         <p className="muted">
           Statistics come from Tautulli, which is turned off. Turn it on in{' '}
-          <Link to="/setup" search={{ step: 'services' }}>
-            Setup → Services
+          <Link to="/settings" search={{ step: 'services' }}>
+            Settings → Services
           </Link>
           , then set it up in the Plex step.
         </p>

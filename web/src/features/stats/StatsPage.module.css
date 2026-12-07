@@ -145,17 +145,24 @@
   overflow: visible;
 }
 
+/* The whole card is a button: it fills its column, so long titles are cut
+   short instead of running into the next card. */
 .shelfItem {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The button inherits its font, so the size goes on its item. */
+.shelf > li {
   min-width: 0;
   font-size: 12px;
 }
 
-.shelfItem img,
-.shelfItem > span:first-child {
+.shelfItem > :first-child {
   margin-bottom: 4px;
 }
 

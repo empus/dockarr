@@ -9,6 +9,7 @@ import { Progress } from '../../components/ui/Progress'
 import { Switch } from '../../components/ui/Switch'
 import { formatBytes, formatDuration, formatPercent, formatRate } from '../../lib/format'
 import { appName, clientName, pausable, removable, stateOf } from './labels'
+import { MediaTitle } from './MediaTitle'
 import styles from './DownloadsPage.module.css'
 
 const barTone: Record<Tone, 'accent' | 'warn' | 'err' | 'muted'> = {
@@ -110,7 +111,15 @@ function Row({ d, vpn, onPause, onRemove }: { d: Download; vpn?: boolean; onPaus
     <li className={styles.row}>
       <div className={styles.head}>
         <div className={styles.what}>
-          <strong className={styles.ellipsis}>{title}</strong>
+          <MediaTitle
+            app={m?.app}
+            itemId={m?.itemId}
+            episodeId={m?.episodeId}
+            title={title}
+            detail={m?.detail}
+            strong
+            className={styles.ellipsis}
+          />
           {m && (m.detail || m.quality) && (
             <span className={styles.ellipsis}>{[m.detail, m.quality].filter(Boolean).join(' · ')}</span>
           )}

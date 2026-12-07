@@ -27,7 +27,7 @@ const (
 	Problem Kind = iota // something broke and dockarr couldn't fix it
 	Fixed               // a problem dockarr told you about is over
 	Repair              // dockarr fixed something by itself
-	Test                // a test message from Setup
+	Test                // a test message from Settings
 	Update              // a newer version of an app is out
 )
 

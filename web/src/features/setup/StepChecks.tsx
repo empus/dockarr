@@ -5,11 +5,11 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
 import { CheckList } from './CheckList'
 import type { StepAction } from './steps'
-import styles from './SetupPage.module.css'
+import styles from './SettingsPage.module.css'
 
 /**
  * A step's action buttons, Run checks, and its latest check results: in
- * the Setup wizard and on the apps' pages. Actions with a confirm ask
+ * the Settings page and on the apps' pages. Actions with a confirm ask
  * first. main is shown in orange (or Run checks, with checkFirst).
  * Shortcuts are registered only with hotkeys, so an embedded copy doesn't
  * take over its page's keys.
@@ -43,8 +43,8 @@ export function StepChecks({
   useHotkeys(
     hotkeys
       ? [
-          { keys: 'c', label: 'Run checks', group: 'Setup', run: () => !busy && recheck() },
-          ...actions.map((a) => ({ keys: a.keys, label: a.label, group: 'Setup', run: () => !busy && trigger(a) })),
+          { keys: 'c', label: 'Run checks', group: 'Settings', run: () => !busy && recheck() },
+          ...actions.map((a) => ({ keys: a.keys, label: a.label, group: 'Settings', run: () => !busy && trigger(a) })),
         ]
       : [],
   )

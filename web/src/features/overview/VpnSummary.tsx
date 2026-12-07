@@ -23,7 +23,7 @@ export function VpnSummary({ vpn }: { vpn: boolean }) {
   if (!vpn || error || !data)
     return (
       (warnings.length > 0 || (vpn && error)) && (
-        <section className={styles.tunnel} aria-label="VPN">
+        <section className={styles.wide} aria-label="VPN">
           {vpn && error && (
             <p role="alert" className="error">
               VPN: {error.message}
@@ -35,21 +35,23 @@ export function VpnSummary({ vpn }: { vpn: boolean }) {
     )
   const [tone, label] = vpnSummary(data)
   return (
-    <section className={styles.tunnel} aria-label="VPN">
-      <LiveStatus tone={tone} label={`VPN · ${label}`}>
-        <VpnFacts v={data} />
-        {tone !== 'ok' &&
-          (data.container === 'not deployed' ? (
-            <Link to="/setup" search={{ step: 'vpn' }}>
-              Set it up in Setup → VPN
-            </Link>
-          ) : (
-            <Link to="/apps/$name" params={{ name: 'gluetun' }} search={{ tab: 'settings' }}>
-              Test and fix it on gluetun's page
-            </Link>
-          ))}
-      </LiveStatus>
-      {warnings}
-    </section>
+    <>
+      <section className={styles.tunnel} aria-label="VPN">
+        <LiveStatus card tone={tone} label={`VPN · ${label}`}>
+          <VpnFacts v={data} />
+          {tone !== 'ok' &&
+            (data.container === 'not deployed' ? (
+              <Link to="/settings" search={{ step: 'vpn' }}>
+                Set it up in Settings → VPN
+              </Link>
+            ) : (
+              <Link to="/apps/$name" params={{ name: 'gluetun' }} search={{ tab: 'settings' }}>
+                Test and fix it on gluetun's page
+              </Link>
+            ))}
+        </LiveStatus>
+      </section>
+      {warnings.length > 0 && <div className={styles.wide}>{warnings}</div>}
+    </>
   )
 }

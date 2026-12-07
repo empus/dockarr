@@ -82,6 +82,7 @@ func (j *Job) Once(ctx context.Context) {
 		return
 	}
 	j.setup.WatchApps(ctx, j.note)
+	j.setup.WatchShare(ctx, j.dl, j.note)
 	j.setup.WatchStorage(ctx, j.note)
 	j.setup.WatchNAS(ctx, j.note)
 	j.setup.Guard(ctx, j.dl, j.note)

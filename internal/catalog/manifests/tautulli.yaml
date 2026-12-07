@@ -20,7 +20,7 @@ settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: dockarr reads your Plex statistics with it. Generated for you.}
 env:
   # Tautulli reads TAUTULLI_<SETTING> before its config.ini, so these stay
-  # as dockarr sets them. The Plex server is the one picked in Setup → Plex.
+  # as dockarr sets them. The Plex server is the one picked in Settings → Plex.
   TAUTULLI_FIRST_RUN_COMPLETE: "1"
   TAUTULLI_PMS_IP: '{{ global "plex_host" }}'
   TAUTULLI_PMS_PORT: '{{ global "plex_port" }}'
@@ -32,4 +32,4 @@ env:
   # dockarr's Statistics page reads Tautulli's API with this key.
   TAUTULLI_API_ENABLED: "1"
   TAUTULLI_API_KEY: '{{ secret "api_key" }}'
-notes: Connected to your Plex server and given the app login by dockarr (Setup → Plex).
+notes: Connected to your Plex server and given the app login by dockarr (Settings → Plex).

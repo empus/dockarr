@@ -276,3 +276,26 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+.mounted {
+  margin: 0 0 var(--gap);
+  font-size: 13px;
+}
+
+/* Settings sections under their headings, once setup is complete. */
+.group + .group {
+  margin-top: 14px;
+}
+
+.groupTitle {
+  margin: 0 0 4px 12px;
+  color: var(--muted);
+  font: 600 11px / 18px var(--font-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pageLink {
+  margin-left: auto;
+  font-size: 13px;
+}

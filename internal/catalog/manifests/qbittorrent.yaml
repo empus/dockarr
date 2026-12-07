@@ -33,4 +33,4 @@ settings:
     default: "3"
     required: true
     help: Keeps the scratch disk from filling; more downloads wait in the queue.
-notes: Setup → qBittorrent configures download folders, categories, the queue limit, the app login and the forwarded port.
+notes: Settings → qBittorrent configures download folders, categories, the queue limit, the app login and the forwarded port.

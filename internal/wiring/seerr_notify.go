@@ -48,7 +48,7 @@ type seerrAgentState struct {
 }
 
 // seerrNotify points Seerr's Discord and Pushover notifications at the ones
-// set up in Setup → Notifications, so new requests arrive there with Seerr's
+// set up in Settings → Notifications, so new requests arrive there with Seerr's
 // links. Which kinds Seerr sends is set only when dockarr turns one on, so
 // your choices in Seerr stay; an agent dockarr has nothing for is left alone.
 func (r *run) seerrNotify(ctx context.Context, out io.Writer, a api) error {

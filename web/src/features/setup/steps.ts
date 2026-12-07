@@ -1,3 +1,5 @@
+import { accountTokenUrl, userTokenUrl } from './cloudflareLinks'
+
 /** What each wizard step shows besides its checks. Steps come from the API; this adds the words and controls. */
 export type StepAction = {
   action: string
@@ -25,6 +27,9 @@ export type FormStage = {
   /** Outside pages that give the value, e.g. where to create a token. The
    *  first is the main way; the others are alternatives. */
   links?: { label: string; url: string }[]
+  /** The Media share's stage: says where the share is mounted from, or
+   *  offers to mount it. */
+  mount?: boolean
 }
 
 export type StepConfig = {
@@ -47,41 +52,8 @@ export type StepConfig = {
   panelTitle?: string
   /** Show the panel after the actions, when it needs what they deploy. */
   panelLast?: boolean
-}
-
-/** Cloudflare's permission group IDs for what dockarr needs. They're the
- *  same on every account. */
-const cloudflarePermissions = {
-  zoneRead: 'c8fed203ed3043cba015a93ad1616f1f',
-  dnsWrite: '4755a26eedb94da69e1066d98aa820be',
-  tunnelWrite: 'c07321b023e944ff818fec44d8203567',
-}
-
-/** Cloudflare's create-token page for an account-owned token, with dockarr's
- *  three permissions filled in. Only account token links take permission
- *  group IDs, and the tunnel permission has no short key, so this is the
- *  link that can fill it in. The dashboard asks which account. */
-function accountTokenUrl() {
-  const perms = Object.values(cloudflarePermissions).map((key) => ({ key, type: 'edit' }))
-  const q = new URLSearchParams({ permissionGroupKeys: JSON.stringify(perms), name: 'dockarr' })
-  return `https://dash.cloudflare.com/?to=/:account/api-tokens&${q}`
-}
-
-/** Cloudflare's create-token page for a user token, with the zone
- *  permissions filled in (user token links take only short keys, and there
- *  is none for the tunnel). */
-function userTokenUrl() {
-  const perms = [
-    { key: 'dns', type: 'edit' },
-    { key: 'zone', type: 'read' },
-  ]
-  const q = new URLSearchParams({
-    permissionGroupKeys: JSON.stringify(perms),
-    accountId: '*',
-    zoneId: 'all',
-    name: 'dockarr',
-  })
-  return `https://dash.cloudflare.com/profile/api-tokens?${q}`
+  /** The page that shows what this section sets up. */
+  page?: { to: '/storage' | '/backups' | '/stack'; label: string }
 }
 
 export const stepConfig: Record<string, StepConfig> = {
@@ -99,17 +71,30 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
     ],
     panel: 'services',
+    page: { to: '/stack', label: 'the Stack page' },
     panelTitle: 'Choose your services',
     actions: [],
     finish: 'Check your choice',
   },
   host: {
-    intro: 'Checks that the machine dockarr runs on is ready for the stack. Nothing here changes anything.',
+    intro: 'Checks that the machine dockarr runs on is ready for the stack. The checks change nothing.',
     points: [
       ['Docker and Compose', 'are recent enough.'],
       ['CPU, memory and disk', 'are enough for the stack, including free space where Docker keeps images.'],
       ['Ports', "the stack needs aren't used by another program."],
       ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
+    ],
+    forms: [
+      { title: 'Time zone', global: ['tz'] },
+      {
+        title: 'The app login',
+        global: ['app_username', 'app_password'],
+        needed: true,
+        steps: [
+          'One login for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each.',
+        ],
+      },
+      { title: 'Busy warnings', global: ['usage_warn_pct', 'usage_crit_pct'] },
     ],
     actions: [],
     finish: 'Check this machine',
@@ -122,6 +107,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
     forms: [{ title: 'Your scratch disk', global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'] }],
+    page: { to: '/storage', label: 'the Storage page' },
     actions: [{ action: 'prepare', label: 'Prepare folder', keys: 'p' }],
   },
   nas: {
@@ -143,7 +129,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
     ],
     forms: [
-      { title: 'Where the share is mounted', global: ['data_dir'], needed: true },
+      { title: 'The share', global: ['data_dir'], needed: true, mount: true },
       {
         title: 'Your folders on the share',
         global: [
@@ -158,21 +144,13 @@ export const stepConfig: Record<string, StepConfig> = {
         ],
       },
       { title: 'Who owns the files', global: ['puid', 'pgid'] },
-      { title: 'Space alerts', global: ['share_warn_pct', 'share_full_pct'] },
       {
         title: 'NAS monitoring',
-        global: [
-          'nas_type',
-          'nas_url',
-          'nas_username',
-          'nas_api_key',
-          'nas_password',
-          'nas_skip_tls_verify',
-          'nas_disk_temp_max',
-          'nas_forward_alerts',
-        ],
+        global: ['nas_type', 'nas_url', 'nas_username', 'nas_api_key', 'nas_password', 'nas_skip_tls_verify'],
       },
+      { title: 'Alerts', global: ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts'] },
     ],
+    page: { to: '/storage', label: 'the Storage page' },
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
       { action: 'startup', label: 'Mount at startup', keys: 'u', onlyAsFix: true },
@@ -246,11 +224,13 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       ['A few at a time:', 'at most the number of downloads below are active at once; the rest wait in the queue.'],
       ['The listen port', "follows the VPN's forwarded port, when your provider gives one."],
-      ['The app login', "below is the one username and password for every app's web UI, qBittorrent's included."],
+      [
+        'The app login',
+        "from the Host step is the one username and password for every app's web UI, qBittorrent's included.",
+      ],
     ],
     service: 'qbittorrent',
     forms: [
-      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'Downloads', keys: ['max_active_downloads'] },
       { title: 'Through the VPN', keys: ['vpn'] },
     ],
@@ -293,7 +273,7 @@ export const stepConfig: Record<string, StepConfig> = {
   apps: {
     intro: 'dockarr deploys the apps, then connects them so they work together. It does this again after every Apply.',
     points: [
-      ['Every app', 'uses the app login below for its web UI.'],
+      ['Every app', 'uses the app login from the Host step for its web UI.'],
       ['Sonarr and Radarr', 'get their library folder, and qBittorrent with their download category.'],
       [
         'Prowlarr',
@@ -319,7 +299,6 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     service: 'bazarr',
     forms: [
-      { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
       { title: 'Quality and file size', service: 'recyclarr', keys: ['quality', 'movie_size_gb', 'episode_size_gb'] },
       { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
@@ -376,6 +355,13 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Your server:', 'the apps connect to it on your network. Sonarr and Radarr have Plex rescan what they import.'],
       ['A new server:', 'dockarr runs Plex in the stack, signs it in to your account and adds the libraries.'],
       ['Tautulli', 'watches the server, with the app login.'],
+    ],
+    forms: [
+      {
+        title: 'Your Plex server',
+        global: ['plex_host', 'plex_port', 'plex_token', 'plex_subdomain'],
+        steps: ['Signing in below fills these in. Change them only if the apps reach Plex at another address.'],
+      },
     ],
     panel: 'plex',
     actions: [{ action: 'connect', label: 'Set up Plex', keys: 'd' }], // shown by the panel
@@ -449,6 +435,7 @@ export const stepConfig: Record<string, StepConfig> = {
           "Can't create account tokens (that needs Super Administrator)? A user token works for the names on your network, but Cloudflare doesn't offer the tunnel permission on user tokens, so it can't publish Seerr.",
         ],
       },
+      { title: 'This server on your network', global: ['lan_ip', 'dockarr_subdomain'] },
     ],
     panel: 'domain',
     actions: [
@@ -461,7 +448,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Your Plex account', "becomes Seerr's admin. Your Plex users sign in with their own Plex accounts."],
       ['Plex', 'is connected with its TV and Movies libraries.'],
-      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Setup → Apps).'],
+      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Settings → Apps).'],
       ['From anywhere:', 'with the tunnel on, users open its name on your domain; otherwise its port on this server.'],
     ],
     actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],
@@ -495,28 +482,18 @@ export const stepConfig: Record<string, StepConfig> = {
       { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
     ],
   },
-}
-
-/** The Setup step that sets up each service, for links from its app page. */
-export const serviceStep: Record<string, string> = {
-  gluetun: 'vpn',
-  qbittorrent: 'downloads',
-  sabnzbd: 'usenet',
-  sonarr: 'apps',
-  radarr: 'apps',
-  bazarr: 'apps',
-  flaresolverr: 'apps',
-  unpackerr: 'apps',
-  qbit_manage: 'apps',
-  cleanuparr: 'apps',
-  recyclarr: 'apps',
-  prowlarr: 'indexers',
-  plex: 'plex',
-  tautulli: 'plex',
-  traefik: 'domain',
-  cloudflared: 'domain',
-  seerr: 'requests',
-  tunarr: 'livetv',
-  dispatcharr: 'livetv',
-  mediamtx: 'livetv',
+  backups: {
+    intro: "Backs up every app's data and dockarr's own database, so you can put an app back as it was.",
+    points: [
+      ['Each app is stopped', 'for the moment its folder is read, so its databases are consistent.'],
+      ['Kept on this server,', 'and copied to a folder on the data share, which survives losing this server.'],
+      ['Restoring', 'is on the Backups page. The app’s current data is backed up first.'],
+    ],
+    forms: [
+      { title: 'Schedule', global: ['backup_daily', 'backup_hour', 'backup_keep'] },
+      { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir'] },
+    ],
+    actions: [{ action: 'run', label: 'Back up now', keys: 'b' }],
+    page: { to: '/backups', label: 'the Backups page' },
+  },
 }

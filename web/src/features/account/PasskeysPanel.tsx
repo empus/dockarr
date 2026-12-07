@@ -5,7 +5,7 @@ import { Field, Input } from '../../components/ui/Field'
 import { Panel } from '../../components/ui/Panel'
 import { formatDate } from '../../lib/format'
 import { deviceName, passkeysSupported } from '../../lib/passkey'
-import styles from './SettingsPage.module.css'
+import styles from './AccountPage.module.css'
 
 /** List, add and remove the signed-in user's passkeys. */
 export function PasskeysPanel({ index, available }: { index: number; available: boolean }) {
@@ -32,7 +32,8 @@ export function PasskeysPanel({ index, available }: { index: number; available: 
                 <div>
                   <div className={styles.name}>{p.name}</div>
                   <div className="muted mono">
-                    added {formatDate(p.createdAt)} · {p.lastUsedAt ? `last used ${formatDate(p.lastUsedAt)}` : 'never used'}
+                    added {formatDate(p.createdAt)} ·{' '}
+                    {p.lastUsedAt ? `last used ${formatDate(p.lastUsedAt)}` : 'never used'}
                   </div>
                 </div>
                 {confirming === p.id ? (
@@ -81,8 +82,8 @@ export function PasskeysPanel({ index, available }: { index: number; available: 
               'This browser does not support passkeys.'
             ) : (
               <>
-                Passkeys need dockarr at an HTTPS address with a host name. Set <code className="mono">DOCKARR_URL</code>{' '}
-                (see the installation guide).
+                Passkeys need dockarr at an HTTPS address with a host name. Set{' '}
+                <code className="mono">DOCKARR_URL</code> (see the installation guide).
               </>
             )}
           </p>

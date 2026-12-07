@@ -68,7 +68,7 @@ func TestGuard(t *testing.T) {
 	if !slices.Equal(d.calls, []string{"qbittorrent false q1,q2,q3", "sabnzbd false s1"}) || !slices.Equal(notes, []string{"true"}) {
 		t.Fatalf("at 60%%: calls %q, notes %q", d.calls, notes)
 	}
-	if len(s.guardPaused(ctx)) != 0 {
+	if len(s.pausedBy(ctx, guardKey)) != 0 {
 		t.Error("the paused list wasn't cleared")
 	}
 	round(60)

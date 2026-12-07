@@ -38,7 +38,7 @@ func (w *Wirer) SetupSeerr(ctx context.Context, out io.Writer, folders Folders, 
 	}
 	pms := r.plexServer()
 	if pms == nil {
-		return fmt.Errorf("set up Plex first (Setup → Plex)")
+		return fmt.Errorf("set up Plex first (Settings → Plex)")
 	}
 	if err := r.ready(ctx, out, "Seerr", func() error { return a.get(ctx, "/settings/public", nil) }); err != nil {
 		return err
@@ -99,7 +99,7 @@ func (r *run) seerrLinks(ctx context.Context, out io.Writer, a api, publicURL st
 	return a.send(ctx, http.MethodPost, "/settings/main", map[string]string{"applicationUrl": publicURL})
 }
 
-// wireSeerr keeps Seerr up to date once it's set up (Setup → Requests sets
+// wireSeerr keeps Seerr up to date once it's set up (Settings → Requests sets
 // it up first, signing in with Plex): its Plex server, Sonarr and Radarr,
 // its address on the domain, and its notifications (seerr_notify.go). It
 // turns on no libraries, so ones the user
@@ -116,7 +116,7 @@ func (r *run) wireSeerr(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	if !pub.Initialized {
-		fmt.Fprintln(out, "  not set up yet; Setup → Requests sets it up")
+		fmt.Fprintln(out, "  not set up yet; Settings → Requests sets it up")
 		return nil
 	}
 	var have struct {
@@ -152,7 +152,7 @@ func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) err
 		return fmt.Errorf("Seerr can't reach it: %w", err)
 	}
 	if len(opts.Profiles) == 0 || len(opts.RootFolders) == 0 {
-		return fmt.Errorf("it has no quality profile or library folder yet; run Setup → Apps first")
+		return fmt.Errorf("it has no quality profile or library folder yet; use Deploy and connect in Settings → Apps first")
 	}
 	var have []seerrArr
 	if err := a.get(ctx, "/settings/"+id, &have); err != nil {

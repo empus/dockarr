@@ -63,4 +63,4 @@ files:
                 - url: {{ .URL }}
       {{- end }}{{ end }}
       {{- end }}
-notes: Setup → Domain creates the DNS records and starts it. The certificate can take a couple of minutes the first time. acme.json in its app data folder holds the certificate; keep it.
+notes: Settings → Domain creates the DNS records and starts it. The certificate can take a couple of minutes the first time. acme.json in its app data folder holds the certificate; keep it.

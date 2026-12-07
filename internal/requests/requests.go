@@ -24,6 +24,7 @@ type Locate func(ctx context.Context, id string) (wiring.Access, error)
 // Request is one request.
 type Request struct {
 	ID          int       `json:"id"`
+	TmdbID      int       `json:"tmdbId" doc:"The film's or show's TMDB ID"`
 	Type        string    `json:"type" enum:"movie,tv"`
 	Title       string    `json:"title"`
 	Year        string    `json:"year,omitempty"`
@@ -101,7 +102,7 @@ func (c *Client) List(ctx context.Context, filter string, page int) (Page, error
 	sem := make(chan struct{}, 6)
 	out.Requests = make([]Request, len(raw.Results))
 	for i, r := range raw.Results {
-		req := Request{ID: r.ID, Type: r.Media.MediaType, Status: statuses[r.Status], Media: media[r.Media.Status],
+		req := Request{ID: r.ID, TmdbID: r.Media.TmdbID, Type: r.Media.MediaType, Status: statuses[r.Status], Media: media[r.Media.Status],
 			Seasons: []int{}, Is4K: r.Is4K, RequestedBy: r.RequestedBy.DisplayName, Created: r.CreatedAt}
 		if req.Media == "" {
 			req.Media = "unknown"

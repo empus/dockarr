@@ -9,6 +9,7 @@ import table from '../../components/ui/Table.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatAgo, formatCount, formatDate } from '../../lib/format'
 import { appName } from './labels'
+import { MediaTitle } from './MediaTitle'
 import styles from './DownloadsPage.module.css'
 
 const kinds: { value: WantedKind; label: string }[] = [
@@ -117,7 +118,13 @@ export function WantedTab({
                 return (
                   <tr key={w.id}>
                     <td className={styles.nameCell}>
-                      {w.title}
+                      <MediaTitle
+                        app={w.app}
+                        itemId={w.itemId}
+                        episodeId={w.app === 'sonarr' ? w.id : undefined}
+                        title={w.title}
+                        detail={w.detail}
+                      />
                       {w.detail && <span className="muted"> · {w.detail}</span>}
                     </td>
                     <td>

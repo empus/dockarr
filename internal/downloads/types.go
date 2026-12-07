@@ -82,11 +82,14 @@ type Download struct {
 
 // MediaInfo is what Sonarr or Radarr says a download is.
 type MediaInfo struct {
-	App     string `json:"app" enum:"sonarr,radarr"`
-	Title   string `json:"title" doc:"The series, or the film and its year"`
-	Detail  string `json:"detail" doc:"e.g. S04E10 · Title, or S04 · 10 episodes"`
-	Quality string `json:"quality"`
-	Indexer string `json:"indexer"`
+	App    string `json:"app" enum:"sonarr,radarr"`
+	ItemID int    `json:"itemId" doc:"The series' or film's ID in the app"`
+	// EpisodeID is set when the download is one episode.
+	EpisodeID int    `json:"episodeId,omitempty" doc:"The episode's ID in Sonarr, for a single episode"`
+	Title     string `json:"title" doc:"The series, or the film and its year"`
+	Detail    string `json:"detail" doc:"e.g. S04E10 · Title, or S04 · 10 episodes"`
+	Quality   string `json:"quality"`
+	Indexer   string `json:"indexer"`
 	// State is the app's tracked state: downloading, importPending,
 	// importBlocked, importing, failedPending and so on.
 	State    string   `json:"state"`
@@ -104,6 +107,7 @@ type WantedPage struct {
 type Wanted struct {
 	App       string `json:"app" enum:"sonarr,radarr"`
 	ID        int    `json:"id" doc:"The episode's or film's ID in the app"`
+	ItemID    int    `json:"itemId" doc:"The series' or film's ID in the app"`
 	Title     string `json:"title"`
 	Detail    string `json:"detail"`
 	Date      string `json:"date" doc:"Air or release date, RFC 3339; empty when unknown"`
@@ -114,14 +118,16 @@ type Wanted struct {
 
 // Finished is a finished download: imported or failed.
 type Finished struct {
-	App     string `json:"app" enum:"sonarr,radarr"`
-	Title   string `json:"title"`
-	Detail  string `json:"detail"`
-	Release string `json:"release"`
-	Quality string `json:"quality"`
-	Client  string `json:"client"`
-	Kind    string `json:"kind" enum:"imported,failed"`
-	Message string `json:"message,omitempty"`
-	Size    int64  `json:"size"`
-	Date    string `json:"date"`
+	App       string `json:"app" enum:"sonarr,radarr"`
+	ItemID    int    `json:"itemId" doc:"The series' or film's ID in the app"`
+	EpisodeID int    `json:"episodeId,omitempty" doc:"The episode's ID in Sonarr"`
+	Title     string `json:"title"`
+	Detail    string `json:"detail"`
+	Release   string `json:"release"`
+	Quality   string `json:"quality"`
+	Client    string `json:"client"`
+	Kind      string `json:"kind" enum:"imported,failed"`
+	Message   string `json:"message,omitempty"`
+	Size      int64  `json:"size"`
+	Date      string `json:"date"`
 }

@@ -15,6 +15,8 @@ make dev   # Go server on :8484, data in ./.dev/
 make web   # Vite on :5173 with hot reload, proxying /api to :8484
 ```
 
+Run both, each in its own terminal: `make web` serves only the UI. While `make dev` isn't running (or is still compiling after a restart), Vite logs `http proxy error … ECONNREFUSED` and the browser gets *Bad Gateway*.
+
 Open <http://localhost:5173>. To try the production build instead, run `make build && ./bin/dockarr` with `DOCKARR_CONFIG_DIR=./.dev`, then open :8484.
 
 `make dev` sets `DOCKARR_URL=http://localhost:5173`. Browsers treat `localhost` as secure, so passkeys work in development through the Vite server. They won't work on :8484 directly unless you change `DOCKARR_URL` to match.
@@ -25,12 +27,12 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 
 **Docker Desktop on macOS** may keep its socket at `~/.docker/run/docker.sock` and its CLI in `~/.docker/bin`. dockarr uses them automatically (`host.UseDockerDesktop`) when `DOCKER_HOST` is unset and `/var/run/docker.sock` doesn't exist. Before applying on a Mac:
 
-- Set **Stack → Shared settings** data and scratch paths to folders under your home directory (e.g. `.dev/data`), since Docker Desktop only shares `/Users` and a few others by default.
+- Set the data and scratch paths (**Settings → Media share** and **Settings → Scratch disk**) to folders under your home directory (e.g. `.dev/data`), since Docker Desktop only shares `/Users` and a few others by default.
 - Expect a warning that app data couldn't be chowned to PUID:PGID; Docker Desktop maps file ownership itself, so it's harmless there.
 - gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
 - The setup wizard treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#on-a-mac).
 
-## Setup wizard
+## Settings (the setup wizard)
 
 Steps live in `internal/setup/*_step.go`. Each step has a check function and named actions; `Service.Prepare` runs an action and then the step's checks as one task. Host access goes through `internal/host`: a `host.Machine` for the host's own shell (`DockerHost` on Linux, `Local` on a Mac, picked in `cmd/dockarr`), `host.As` (an unprivileged container as PUID:PGID with bind mounts) and `host.Exec`. Mac-specific parsing lives in `internal/setup/macos.go`. Tests use a fake `host.Docker` that scripts the answers to each kind of call, and a fake Mac machine, so no Docker is needed (`internal/setup/setup_test.go`). The UI text and controls per step are in `web/src/features/setup/steps.ts`.
 

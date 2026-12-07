@@ -131,6 +131,8 @@ type Library struct {
 // Session is a stream playing now.
 type Session struct {
 	Key              Text `json:"session_key"`
+	RatingKey        Num  `json:"rating_key" doc:"The item in Plex"`
+	Live             Num  `json:"live" doc:"1 for live TV"`
 	User             Text `json:"friendly_name"`
 	UserThumb        Text `json:"user_thumb"`
 	MediaType        Text `json:"media_type"`

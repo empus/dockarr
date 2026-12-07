@@ -2,7 +2,16 @@ import type { IconName } from '../components/ui/Icon'
 
 export type NavItem = {
   to:
-    '/' | '/setup' | '/apps' | '/downloads' | '/stats' | '/requests' | '/storage' | '/backups' | '/stack' | '/settings'
+    | '/'
+    | '/apps'
+    | '/downloads'
+    | '/stats'
+    | '/requests'
+    | '/storage'
+    | '/backups'
+    | '/stack'
+    | '/settings'
+    | '/account'
   label: string
   /** For the phone's bottom bar, when label is too long. */
   short?: string
@@ -12,13 +21,14 @@ export type NavItem = {
   services?: string[]
   /** Left off the phone's bottom bar, which has room for few; Search finds it. */
   notOnPhone?: boolean
+  /** At the bottom of the sidebar, apart from the pages. */
+  bottom?: boolean
 }
 
 /** Top-level destinations, shared by the sidebar, bottom bar and palette.
  *  Use useNavItems, which leaves out pages for services that are off. */
 export const navItems: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'overview', keys: 'g o' },
-  { to: '/setup', label: 'Setup', icon: 'setup', keys: 'g w' },
   { to: '/apps', label: 'Apps', icon: 'apps', keys: 'g a' },
   {
     to: '/downloads',
@@ -34,4 +44,5 @@ export const navItems: NavItem[] = [
   { to: '/backups', label: 'Backups', icon: 'archive', keys: 'g b', notOnPhone: true },
   { to: '/stack', label: 'Stack', icon: 'stack', keys: 'g t', notOnPhone: true },
   { to: '/settings', label: 'Settings', icon: 'settings', keys: 'g s' },
+  { to: '/account', label: 'Account', icon: 'user', keys: 'g u', notOnPhone: true, bottom: true },
 ]

@@ -28,7 +28,7 @@ type qbit struct {
 }
 
 // errQbitLogin means qBittorrent refused the app login.
-var errQbitLogin = errors.New("qBittorrent refused the app login: run Setup → qBittorrent to set it again")
+var errQbitLogin = errors.New("qBittorrent refused the app login: use Deploy and configure in Settings → qBittorrent to set it again")
 
 const qbitRetry = 10 * time.Minute
 

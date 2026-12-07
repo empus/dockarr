@@ -62,7 +62,7 @@ func (s *Service) checkScratch(ctx context.Context, w io.Writer, e *env) []Check
 	guard.Status, guard.Detail = OK, fmt.Sprintf("pause at %d%%, resume below %d%%", pause, resume)
 	if resume >= pause || pause > 98 || resume < 10 {
 		guard.Status, guard.Detail = Fail, "the resume level must be below the pause level (and pause at most 98%)"
-	} else if n := len(slices.Concat(slices.Collect(maps.Values(s.guardPaused(ctx)))...)); n > 0 {
+	} else if n := len(slices.Concat(slices.Collect(maps.Values(s.pausedBy(ctx, guardKey)))...)); n > 0 {
 		guard.Status = Warn
 		guard.Detail += fmt.Sprintf(" · downloads paused now: %d, until the disk is below %d%%", n, resume)
 	}
@@ -100,7 +100,7 @@ func (s *Service) checkScratch(ctx context.Context, w io.Writer, e *env) []Check
 	}
 
 	// Test inside incomplete/ (what qBittorrent uses) in a fresh folder, removing only our own file.
-	t := "incomplete/" + testName()
+	t := "incomplete/" + testName("check")
 	out, err := host.As(ctx, s.docker, w, e.user, []string{dir + ":/scratch"}, `cd /scratch || exit 1
 if [ ! -d incomplete ]; then echo "missing"; exit 0; fi
 mkdir `+t+` || exit 1

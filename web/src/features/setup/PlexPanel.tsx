@@ -61,8 +61,8 @@ export function PlexPanel({
   useHotkeys(
     hotkeys
       ? [
-          { keys: 'i', label: 'Sign in with Plex', group: 'Setup', run: () => !busy && signIn() },
-          ...(signedIn ? [{ keys: 'd', label: 'Set up Plex', group: 'Setup', run: () => !busy && setUp() }] : []),
+          { keys: 'i', label: 'Sign in with Plex', group: 'Settings', run: () => !busy && signIn() },
+          ...(signedIn ? [{ keys: 'd', label: 'Set up Plex', group: 'Settings', run: () => !busy && setUp() }] : []),
         ]
       : [],
   )

@@ -13,8 +13,8 @@ import styles from './AppDetailPage.module.css'
 
 /**
  * An app's own settings, as on the Stack page, with its pending change and
- * Apply (a), its Setup step's actions and checks, its names in Cloudflare,
- * and a link to the shared settings.
+ * Apply (a), its Settings section's actions and checks, its names in Cloudflare,
+ * and a link to Settings, for the settings every app shares.
  */
 export function AppSettings({ name, project, service }: { name: string; project?: string; service?: string }) {
   const { data: stack } = useStack()
@@ -79,11 +79,7 @@ export function AppSettings({ name, project, service }: { name: string; project?
       </Panel>
       <ServiceTools svc={svc} />
       <p className={styles.more}>
-        Settings every app shares (the app login, folders, categories) are on the{' '}
-        <Link to="/stack" search={{ cat: svc.category }}>
-          Stack page
-        </Link>
-        .
+        Settings every app shares (the app login, folders, categories) are in <Link to="/settings">Settings</Link>.
       </p>
       <TaskDialog taskId={task?.id ?? null} title={task?.title ?? ''} onClose={() => setTask(null)} onDone={refresh} />
     </div>

@@ -525,6 +525,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What every app knows about one film, show, episode or other item
+         * @description Name the item by its Plex rating key, by its series' or film's ID in Sonarr or Radarr (with an episode's ID in Sonarr), or by its TMDB ID and type, as Seerr knows it. The other apps are found through its TVDB, TMDB or IMDb ID. Cached for two minutes.
+         */
+        get: operations["get-media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/passkeys": {
         parameters: {
             query?: never;
@@ -1421,6 +1441,52 @@ export interface components {
              */
             readonly $schema?: string;
         };
+        Details: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Details.json
+             */
+            readonly $schema?: string;
+            /** @description The first few cast members */
+            cast: string[];
+            directors: string[];
+            episode?: components["schemas"]["EpisodeInfo"];
+            /** @description Why an app couldn't be read */
+            errors: string[];
+            genres: string[];
+            /** @enum {string} */
+            kind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "track" | "photo" | "other";
+            /** @description Where to open it */
+            links: components["schemas"]["Link"][];
+            /**
+             * Format: int64
+             * @description Running time
+             */
+            minutes?: number;
+            /** @description From Radarr */
+            movie?: components["schemas"]["MovieInfo"];
+            plex?: components["schemas"]["PlexInfo"];
+            /** @description A URL for its poster: dockarr's, or TMDB's for an item only Seerr has */
+            poster?: string;
+            /** @description Content rating, e.g. PG-13 */
+            rated?: string;
+            ratings: components["schemas"]["Rating"][];
+            /** @description From Seerr */
+            request?: components["schemas"]["RequestInfo"];
+            /** @description From Sonarr */
+            series?: components["schemas"]["SeriesInfo"];
+            /** @description The studio, or a show's network */
+            studio?: string;
+            /** @description e.g. S02E05 · Title, Season 2, or an album */
+            subtitle?: string;
+            summary?: string;
+            tagline?: string;
+            /** @description The film, show or artist */
+            title: string;
+            /** Format: int64 */
+            year?: number;
+        };
         Disk: {
             /** Format: int64 */
             badSectors?: number;
@@ -1562,6 +1628,19 @@ export interface components {
             /** @description The torrent's hash, or SABnzbd's job ID */
             id: string;
         };
+        EpisodeInfo: {
+            /** @description RFC 3339 or YYYY-MM-DD */
+            aired?: string;
+            file?: components["schemas"]["File"];
+            grabbed?: components["schemas"]["Grab"];
+            hasFile: boolean;
+            /** Format: int64 */
+            number: number;
+            /** Format: int64 */
+            season: number;
+            summary?: string;
+            title: string;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -1638,12 +1717,41 @@ export interface components {
             readonly $schema?: string;
             exports: components["schemas"]["Export"][];
         };
+        File: {
+            /** @description Audio codec and channels, e.g. EAC3 5.1 */
+            audio?: string;
+            /**
+             * Format: int64
+             * @description kbit/s
+             */
+            bitrate?: number;
+            /** @description Release group */
+            group?: string;
+            /** @description Sonarr's or Radarr's quality, e.g. Bluray-1080p */
+            quality?: string;
+            /** @description e.g. 1080p or 4K */
+            resolution?: string;
+            /** Format: int64 */
+            size?: number;
+            /** @description Video codec */
+            video?: string;
+        };
         Finished: {
             /** @enum {string} */
             app: "sonarr" | "radarr";
             client: string;
             date: string;
             detail: string;
+            /**
+             * Format: int64
+             * @description The episode's ID in Sonarr
+             */
+            episodeId?: number;
+            /**
+             * Format: int64
+             * @description The series' or film's ID in the app
+             */
+            itemId: number;
             /** @enum {string} */
             kind: "imported" | "failed";
             message?: string;
@@ -1652,6 +1760,11 @@ export interface components {
             /** Format: int64 */
             size: number;
             title: string;
+        };
+        Grab: {
+            date: string;
+            indexer?: string;
+            release?: string;
         };
         HealOutputBody: {
             /**
@@ -1863,6 +1976,11 @@ export interface components {
             section_type: string;
             thumb: string;
         };
+        Link: {
+            /** @enum {string} */
+            app: "plex" | "sonarr" | "radarr" | "seerr";
+            url: string;
+        };
         LiveStream: {
             /**
              * Format: int64
@@ -1890,9 +2008,19 @@ export interface components {
             app: "sonarr" | "radarr";
             /** @description e.g. S04E10 · Title, or S04 · 10 episodes */
             detail: string;
+            /**
+             * Format: int64
+             * @description The episode's ID in Sonarr, for a single episode
+             */
+            episodeId?: number;
             /** @enum {string} */
             health: "ok" | "warning" | "error";
             indexer: string;
+            /**
+             * Format: int64
+             * @description The series' or film's ID in the app
+             */
+            itemId: number;
             messages: string[];
             quality: string;
             state: string;
@@ -1903,6 +2031,20 @@ export interface components {
             destination: string;
             readWrite: boolean;
             source: string;
+        };
+        MovieInfo: {
+            file?: components["schemas"]["File"];
+            grabbed?: components["schemas"]["Grab"];
+            hasFile: boolean;
+            /** Format: int64 */
+            id: number;
+            monitored: boolean;
+            /** @description Quality profile */
+            profile?: string;
+            /** @description Digital or physical release date, RFC 3339 */
+            released?: string;
+            /** @description announced, inCinemas or released */
+            status: string;
         };
         NASStatus: {
             /** @description Why the last reading failed */
@@ -2095,6 +2237,44 @@ export interface components {
             /** Format: double */
             year: number;
         };
+        PlexInfo: {
+            /**
+             * Format: int64
+             * @description Unix time
+             */
+            added?: number;
+            /** @description Tautulli's plays were read */
+            counted: boolean;
+            /**
+             * Format: int64
+             * @description A show's or season's episodes in the library
+             */
+            episodes?: number;
+            /** @description A movie's, episode's or track's file */
+            file?: components["schemas"]["File"];
+            /** @description Plex's rating key */
+            key: string;
+            /**
+             * Format: int64
+             * @description Unix time of the latest play
+             */
+            last?: number;
+            library?: string;
+            /** Format: int64 */
+            plays: number;
+            /**
+             * Format: int64
+             * @description Total watch time
+             */
+            seconds: number;
+            /**
+             * Format: int64
+             * @description Of those, how many the server's owner has watched
+             */
+            watched?: number;
+            /** @description Who watched it, most plays first */
+            watchers: components["schemas"]["Watcher"][];
+        };
         PlexPinOutputBody: {
             /**
              * Format: uri
@@ -2162,6 +2342,12 @@ export interface components {
              */
             used: number;
         };
+        Rating: {
+            /** @description e.g. IMDb, Rotten Tomatoes */
+            source: string;
+            /** @description e.g. 8.3 or 93% */
+            value: string;
+        };
         Reading: {
             /** @description The NAS's own alerts; empty when it has none, or can't give them */
             alerts: components["schemas"]["Alert"][];
@@ -2203,9 +2389,26 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "declined" | "failed" | "completed";
             title: string;
+            /**
+             * Format: int64
+             * @description The film's or show's TMDB ID
+             */
+            tmdbId: number;
             /** @enum {string} */
             type: "movie" | "tv";
             year?: string;
+        };
+        RequestInfo: {
+            by: string;
+            /**
+             * Format: int64
+             * @description Requests for it, of which this is the latest
+             */
+            count: number;
+            /** @description RFC 3339 */
+            date: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "declined" | "failed" | "completed";
         };
         "Restore-backupRequest": {
             /**
@@ -2280,11 +2483,43 @@ export interface components {
              */
             kind: "missing" | "cutoff";
         };
+        Season: {
+            /**
+             * Format: int64
+             * @description Episodes with a file
+             */
+            have: number;
+            monitored: boolean;
+            /** Format: int64 */
+            number: number;
+            /**
+             * Format: int64
+             * @description Monitored episodes that have aired
+             */
+            total: number;
+        };
         Series: {
             /** @description Stable identity, e.g. movie or transcode */
             key: string;
             label: string;
             values: components["schemas"]["Tally"][];
+        };
+        SeriesInfo: {
+            /** Format: int64 */
+            id: number;
+            monitored: boolean;
+            /** @description Next episode's air time, RFC 3339 */
+            next?: string;
+            /** @description Quality profile */
+            profile?: string;
+            seasons: components["schemas"]["Season"][];
+            /**
+             * Format: int64
+             * @description On disk
+             */
+            size: number;
+            /** @description continuing, ended or upcoming */
+            status: string;
         };
         ServiceView: {
             category: string;
@@ -2320,6 +2555,11 @@ export interface components {
             full_title: string;
             grandparent_thumb: string;
             grandparent_title: string;
+            /**
+             * Format: double
+             * @description 1 for live TV
+             */
+            live: number;
             location: string;
             /** Format: double */
             media_index: number;
@@ -2332,6 +2572,11 @@ export interface components {
             /** Format: double */
             progress_percent: number;
             quality_profile: string;
+            /**
+             * Format: double
+             * @description The item in Plex
+             */
+            rating_key: number;
             session_key: string;
             /** @description playing, paused or buffering */
             state: string;
@@ -2530,6 +2775,11 @@ export interface components {
             scratch?: components["schemas"]["Space"];
             /** @description The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs */
             share?: components["schemas"]["Space"];
+            /**
+             * Format: date-time
+             * @description Since when the share hasn't accepted writes; absent while it does
+             */
+            stuck?: string;
             /**
              * Format: int64
              * @description Warn when the share is this full
@@ -2901,6 +3151,11 @@ export interface components {
              * @description The episode's or film's ID in the app
              */
             id: number;
+            /**
+             * Format: int64
+             * @description The series' or film's ID in the app
+             */
+            itemId: number;
             /** @description The episode file's quality, below the target (Sonarr only) */
             quality?: string;
             /** @description When the app last searched for it */
@@ -2917,6 +3172,11 @@ export interface components {
             items: components["schemas"]["Wanted"][];
             /** Format: int64 */
             total: number;
+        };
+        Watcher: {
+            name: string;
+            /** Format: int64 */
+            plays: number;
         };
     };
     responses: never;
@@ -4586,6 +4846,75 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-media": {
+        parameters: {
+            query?: {
+                /** @description A Plex rating key */
+                plex?: string;
+                /** @description The app that names the item by id */
+                app?: "sonarr" | "radarr" | "";
+                /** @description The series' or film's ID in the app */
+                id?: number;
+                /** @description An episode's ID in Sonarr */
+                episode?: number;
+                /** @description The film's or show's TMDB ID */
+                tmdb?: number;
+                /** @description With tmdb: a film or a show */
+                type?: "movie" | "tv" | "";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Details"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

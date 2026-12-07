@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   historyPageSize,
+  plexImage,
   usePlexHistory,
   usePlexUsers,
   type HistoryFilter,
@@ -18,6 +19,7 @@ import table from '../../components/ui/Table.module.css'
 import fields from '../../components/ui/Field.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatCount, formatDuration } from '../../lib/format'
+import { MediaButton, MediaEye } from '../media/MediaButton'
 import { Poster } from './Poster'
 import styles from './StatsPage.module.css'
 
@@ -41,6 +43,20 @@ function title(p: Play) {
     return { main: p.grandparent_title, sub: `S${p.parent_media_index}·E${p.media_index} · ${p.title}` }
   if (p.media_type === 'track') return { main: p.title, sub: `${p.grandparent_title} · ${p.parent_title}` }
   return { main: p.title, sub: p.year ? String(p.year) : '' }
+}
+
+/** A play's poster and title; eye adds the details cue. */
+function TitleCell({ p, t, eye = false }: { p: Play; t: ReturnType<typeof title>; eye?: boolean }) {
+  return (
+    <>
+      <Poster path={p.thumb} title={t.main} width={28} square={p.media_type === 'track'} />
+      <span className={styles.titleText}>
+        <strong className={styles.ellipsis}>{t.main}</strong>
+        <span className={`muted ${styles.ellipsis}`}>{t.sub}</span>
+      </span>
+      {eye && <MediaEye />}
+    </>
+  )
 }
 
 const when = (unix: number) =>
@@ -143,13 +159,23 @@ export function HistoryTab({ range }: { range: StatsRange }) {
                 return (
                   <tr key={p.row_id}>
                     <td>
-                      <span className={styles.titleCell}>
-                        <Poster path={p.thumb} title={t.main} width={28} square={p.media_type === 'track'} />
-                        <span className={styles.titleText}>
-                          <strong className={styles.ellipsis}>{t.main}</strong>
-                          <span className={`muted ${styles.ellipsis}`}>{t.sub}</span>
+                      {p.rating_key && !p.live ? (
+                        <MediaButton
+                          item={{ plex: String(p.rating_key) }}
+                          preview={{
+                            title: t.main,
+                            subtitle: t.sub,
+                            poster: p.thumb ? plexImage(p.thumb, 112, 168) : undefined,
+                          }}
+                          className={styles.titleCell}
+                        >
+                          <TitleCell p={p} t={t} eye />
+                        </MediaButton>
+                      ) : (
+                        <span className={styles.titleCell}>
+                          <TitleCell p={p} t={t} />
                         </span>
-                      </span>
+                      )}
                     </td>
                     <td>{p.friendly_name}</td>
                     <td>

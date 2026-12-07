@@ -7,7 +7,7 @@ const servesAll = ['traefik', 'cloudflared']
 
 /**
  * What can be done for a service besides its settings, on the Stack page
- * and its own page: its Setup step's actions and checks, and its names in
+ * and its own page: its Settings section's actions and checks, and its names in
  * Cloudflare.
  */
 export function ServiceTools({ svc }: { svc: ServiceView }) {

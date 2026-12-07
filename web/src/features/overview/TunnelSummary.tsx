@@ -17,15 +17,15 @@ export function TunnelSummary() {
   const [tone, label] = tunnelSummary(data)
   return (
     <section className={styles.tunnel} aria-label="Public access">
-      <LiveStatus tone={tone} label={`Public access · ${label}`}>
+      <LiveStatus card tone={tone} label={`Public access · ${label}`}>
         {data.urls.map((u) => (
           <a key={u} href={u} target="_blank" rel="noreferrer">
             {u.replace('https://', '')}
           </a>
         ))}
         {tone !== 'ok' && (
-          <Link to="/setup" search={{ step: 'domain' }}>
-            Set it up in Setup → Domain
+          <Link to="/settings" search={{ step: 'domain' }}>
+            Set it up in Settings → Domain
           </Link>
         )}
       </LiveStatus>

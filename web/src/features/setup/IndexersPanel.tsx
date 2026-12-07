@@ -33,7 +33,7 @@ export function IndexersPanel({
   const first: Protocol = !torrent && usenet ? 'usenet' : 'torrent'
 
   useHotkeys(
-    hotkeys ? [{ keys: 'a', label: 'Add indexer', group: 'Setup', run: () => setDialog({ editing: null }) }] : [],
+    hotkeys ? [{ keys: 'a', label: 'Add indexer', group: 'Settings', run: () => setDialog({ editing: null }) }] : [],
   )
 
   const runTest = (id: number) => {

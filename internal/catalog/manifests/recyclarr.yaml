@@ -194,4 +194,4 @@ settings:
 notes: >-
   Adds the chosen 1080p profile and its file sizes to Sonarr and Radarr, and syncs them after every apply and every
   night at midnight. Seerr requests with it. Shows and movies you already have keep their profile until you move them
-  (Sonarr's or Radarr's page, or Setup → Apps).
+  (Sonarr's or Radarr's page, or Settings → Apps).

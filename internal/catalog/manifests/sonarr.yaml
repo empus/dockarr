@@ -26,4 +26,4 @@ env:
 settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: Generated for you. dockarr and the other apps use it to talk to this one.}
   - {key: rename, label: Rename episodes, type: bool, default: "true", help: Imported episodes get tidy names (Show - S01E01 - Title). Files already in your library keep theirs.}
-notes: dockarr sets its login, connections and safe file handling after each deploy (Setup → Apps).
+notes: dockarr sets its login, connections and safe file handling after each deploy (Settings → Apps).

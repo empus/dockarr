@@ -40,5 +40,5 @@ env:
   QBT_USER: '{{ global "app_username" }}'
   QBT_PASS: '{{ global "app_password" }}'
 notes: >-
-  Setup → Apps writes its config.yml with every deleting and moving command turned off: no orphan or unregistered
+  Settings → Apps writes its config.yml with every deleting and moving command turned off: no orphan or unregistered
   clean-up, no recycle bin, no category moves. Seeding limits only stop torrents.

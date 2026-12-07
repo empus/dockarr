@@ -34,8 +34,8 @@ settings:
   - key: claim_token
     label: Claim token
     type: secret
-    help: dockarr fills it in when it sets up Plex (Setup → Plex). Only used on the server's first start.
+    help: dockarr fills it in when it sets up Plex (Settings → Plex). Only used on the server's first start.
 notes: >-
-  Setup → Plex signs it in to your Plex account and creates the TV and Movies libraries. It uses the host's network;
+  Settings → Plex signs it in to your Plex account and creates the TV and Movies libraries. It uses the host's network;
   on a Mac, where Docker runs in a VM, it publishes port 32400 instead. For hardware transcoding, you need Plex Pass
   and /dev/dri on the host.

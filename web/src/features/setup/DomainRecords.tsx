@@ -70,7 +70,7 @@ export function DomainRecords({
           {
             keys,
             label: 'Replace the selected DNS records',
-            group: 'Setup',
+            group: 'Settings',
             run: () => !busy && picked.length > 0 && setConfirm(true),
           },
         ]

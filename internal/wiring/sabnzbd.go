@@ -119,7 +119,7 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 	}
 	v := r.cfg.Services[sabnzbd].Values
 	if v["server_host"] == "" {
-		fmt.Fprintln(out, "  no Usenet server yet; enter yours in Setup → Usenet")
+		fmt.Fprintln(out, "  no Usenet server yet; enter yours in Settings → Usenet")
 		return nil
 	}
 	fmt.Fprintf(out, "  Usenet server %s:%s, %s connections, SSL\n", v["server_host"], v["server_port"], v["server_connections"])
