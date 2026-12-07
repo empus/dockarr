@@ -1,0 +1,13 @@
+.note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent-line);
+  font-size: 13px;
+}
+
+.note p {
+  margin: 0;
+}

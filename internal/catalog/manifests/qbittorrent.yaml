@@ -1,12 +1,12 @@
 id: qbittorrent
 name: qBittorrent
-description: Torrent client. All its traffic goes through Gluetun; if the VPN drops, it is cut off.
+description: Torrent client. All its traffic goes through Gluetun (the VPN) unless you turn that off; if the VPN drops, it is cut off.
 category: download
 image: lscr.io/linuxserver/qbittorrent
 tag: 5.3.1_v2.1.3-ls491
 default: true
 puid_env: true
-network: gluetun
+vpn: gluetun
 web_port: 8080
 ports:
   - {container: 8080, host: 8080, name: Web UI}
@@ -18,6 +18,15 @@ volumes:
   - {source: scratch, target: /scratch}
 needs_global: [app_password]
 settings:
+  - key: vpn
+    label: Route through the VPN
+    type: bool
+    default: "true"
+    help: All of qBittorrent's traffic goes through Gluetun, and stops if the VPN drops.
+    confirm_off: >-
+      Without the VPN, qBittorrent connects to peers from your own internet connection, so your real IP address is
+      visible to everyone sharing the same torrents, and to anyone monitoring them.
+    off_badge: no VPN
   - key: max_active_downloads
     label: Max active downloads
     type: int

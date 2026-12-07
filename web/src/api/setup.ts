@@ -52,11 +52,12 @@ export function useNfsExports() {
 export type VpnStatus = components['schemas']['VPNStatus']
 
 /** gluetun's state, refreshed every few seconds while shown. */
-export function useVpnStatus() {
+export function useVpnStatus(enabled = true) {
   return useQuery({
     queryKey: [...key, 'vpn'],
     queryFn: () => unwrap(api.GET('/api/setup/vpn')),
     refetchInterval: 5000,
+    enabled,
   })
 }
 

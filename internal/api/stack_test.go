@@ -49,11 +49,20 @@ func TestStackAPI(t *testing.T) {
 		t.Fatal("gluetun missing")
 		return ServiceView{}
 	}
-	if key := gluetun().Settings[0]; key.Key != "wireguard_private_key" || key.IsSet {
+	wgKey := func() SettingView {
+		for _, v := range gluetun().Settings {
+			if v.Key == "wireguard_private_key" {
+				return v
+			}
+		}
+		t.Fatal("wireguard_private_key missing")
+		return SettingView{}
+	}
+	if key := wgKey(); key.IsSet {
 		t.Fatalf("key before = %+v", key)
 	}
 	tc.call("PUT", "/api/stack/services/gluetun", map[string]any{"values": map[string]string{"wireguard_private_key": "wg-secret"}}, 204)
-	if key := gluetun().Settings[0]; !key.IsSet || key.Value != "" {
+	if key := wgKey(); !key.IsSet || key.Value != "" {
 		t.Fatalf("secret leaked or not saved: %+v", key)
 	}
 	tc.call("PUT", "/api/stack/global", map[string]any{"values": map[string]string{"app_password": "app-secret", "plex_token": "plex-secret", "plex_host": "192.168.1.5"}}, 204)

@@ -21,11 +21,42 @@ const serversJSON = `{"protonvpn":{"version":4,"servers":[
  {"vpn":"wireguard","country":"New Zealand","city":"Auckland","server_name":"NZ#1","hostname":"n.protonvpn.net","port_forward":true,"ips":["10.0.0.9"]}
 ]}}`
 
+func protonPlan(s *Service) vpnPlan {
+	p, _ := s.stack.Catalog().VPNProvider("protonvpn")
+	return vpnPlan{provider: p, kind: "wireguard", qbit: true}
+}
+
+// Providers that group servers by region, over OpenVPN, without port
+// forwarding filters: PIA's list is read by region and connection type.
+func TestServersByRegion(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	os.MkdirAll(filepath.Join(s.stack.Paths().AppData, gluetun), 0o755)
+	os.WriteFile(filepath.Join(s.stack.Paths().AppData, gluetun, "servers.json"), []byte(`{"private internet access":{"servers":[
+ {"vpn":"openvpn","region":"Netherlands","server_name":"amsterdam401","hostname":"nl.pia","port_forward":true,"ips":["10.1.0.1"]},
+ {"vpn":"openvpn","region":"Netherlands","server_name":"amsterdam402","hostname":"nl2.pia","port_forward":true,"ips":["10.1.0.2"]},
+ {"vpn":"openvpn","region":"US East","server_name":"ny","hostname":"us.pia","ips":["10.1.0.3"]}]}}`), 0o644)
+	pia, _ := s.stack.Catalog().VPNProvider("private internet access")
+	list, err := s.servers(vpnPlan{provider: pia, kind: "openvpn"})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("servers = %d, %v (port forwarding ones only)", len(list), err)
+	}
+	if v, ok := pickServer(list, list[0], []string{"netherlands"}, nil); !ok || v.Hostname != "nl2.pia" {
+		t.Errorf("picked %s in region Netherlands", v)
+	}
+	if got := list[0].String(); got != "amsterdam401 · Netherlands" {
+		t.Errorf("String() = %q", got)
+	}
+	custom, _ := s.stack.Catalog().VPNProvider("custom")
+	if _, err := s.servers(vpnPlan{provider: custom, kind: "wireguard"}); err == nil {
+		t.Error("a custom server has a server list")
+	}
+}
+
 func TestPickServer(t *testing.T) {
 	s := newService(t, &fakeDocker{})
 	os.MkdirAll(filepath.Join(s.stack.Paths().AppData, gluetun), 0o755)
 	os.WriteFile(filepath.Join(s.stack.Paths().AppData, gluetun, "servers.json"), []byte(serversJSON), 0o644)
-	list, err := s.servers()
+	list, err := s.servers(protonPlan(s))
 	if err != nil || len(list) != 4 {
 		t.Fatalf("servers = %d, %v (WireGuard with port forwarding only)", len(list), err)
 	}
@@ -88,9 +119,9 @@ func TestPinAndMove(t *testing.T) {
 	ctx := context.Background()
 	var notes []string
 	note := func(app, msg string, ok bool) { notes = append(notes, msg) }
-	pinned := func() string { p, _ := s.pinSettings(ctx); return p }
+	pinned := func() string { _, p, _ := s.pinSettings(ctx); return p }
 
-	s.healVPN(ctx, note, VPNStatus{Tunnel: "running", Port: 51820})
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "running", Port: 51820})
 	if pinned() != "a.protonvpn.net" || len(puts) != 1 || !strings.Contains(puts[0], `"hostnames":["a.protonvpn.net"]`) {
 		t.Fatalf("pinned %q, puts %q, notes %q", pinned(), puts, notes)
 	}
@@ -100,12 +131,12 @@ func TestPinAndMove(t *testing.T) {
 
 	// Failing for a while, but not long enough: it stays.
 	healthy = false
-	s.healVPN(ctx, note, VPNStatus{Tunnel: "stopped"})
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "stopped"})
 	if pinned() != "a.protonvpn.net" {
 		t.Fatalf("moved after one bad round: %q", pinned())
 	}
 	s.vpnBadSince = time.Now().Add(-6 * time.Minute)
-	s.healVPN(ctx, note, VPNStatus{Tunnel: "stopped"})
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "stopped"})
 	if pinned() != "b.protonvpn.net" || !strings.Contains(puts[len(puts)-1], "b.protonvpn.net") {
 		t.Fatalf("after 6 bad minutes pinned %q, puts %q", pinned(), puts)
 	}
@@ -117,7 +148,7 @@ func TestPinAndMove(t *testing.T) {
 	healthy = true
 	s.stack.UpdateService(ctx, gluetun, nil, map[string]string{"server_countries": "New Zealand"})
 	s.lastMove = time.Time{}
-	s.healVPN(ctx, note, VPNStatus{Tunnel: "running", Port: 51820})
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "running", Port: 51820})
 	if pinned() != "n.protonvpn.net" {
 		t.Errorf("after countries changed pinned %q", pinned())
 	}

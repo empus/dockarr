@@ -161,27 +161,46 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
   },
   vpn: {
-    intro: 'qBittorrent only ever reaches the internet through gluetun, a ProtonVPN WireGuard tunnel.',
+    intro:
+      'gluetun is a VPN tunnel with a kill switch: the apps you route through it (qBittorrent by default) only ever reach the internet through it.',
     points: [
       [
-        'Your key:',
-        'paste the private key from a ProtonVPN WireGuard config created with "NAT-PMP (Port Forwarding)" on, for a P2P server.',
+        'Your provider:',
+        'ProtonVPN, Private Internet Access, AirVPN, Mullvad, NordVPN, Surfshark, Windscribe or IVPN, or any WireGuard server of your own. WireGuard is the default; OpenVPN works for most providers too.',
       ],
-      ['Connect', 'starts the tunnel and waits for a forwarded port, so peers can reach you.'],
+      [
+        'Connect',
+        'starts the tunnel and, with ProtonVPN or Private Internet Access, waits for a forwarded port, so peers can reach you.',
+      ],
       ['The checks', "confirm your traffic leaves with the VPN's IP, not your own."],
       ['Test kill switch', 'drops the tunnel for a moment to prove nothing gets out without it.'],
       [
         'One pinned server:',
-        'dockarr pins the server the VPN connects to, so your exit IP stays the same across restarts. Private trackers can refuse a torrent whose IP changes mid-download. It moves to another server only if this one keeps failing for 5 minutes, or no longer fits your countries.',
+        'dockarr pins the server the VPN connects to, so your exit IP stays the same across restarts. Private trackers can refuse a torrent whose IP changes mid-download. It moves to another server only if this one keeps failing for 5 minutes, or no longer fits your locations.',
       ],
       ['Switch server', 'moves to another server now, in the same city or country where it can.'],
     ],
     service: 'gluetun',
     forms: [
-      { title: 'Your ProtonVPN key', keys: ['wireguard_private_key'], needed: true },
-      { title: 'Which servers', keys: ['server_countries', 'server_hostname'] },
+      {
+        title: 'Your VPN',
+        keys: [
+          'vpn_provider',
+          'vpn_type',
+          'wireguard_private_key',
+          'wireguard_addresses',
+          'wireguard_preshared_key',
+          'wireguard_endpoint_ip',
+          'wireguard_endpoint_port',
+          'wireguard_public_key',
+          'openvpn_user',
+          'openvpn_password',
+        ],
+      },
+      { title: 'Which servers', keys: ['server_countries', 'server_hostname', 'forwarded_port'] },
     ],
     panel: 'vpn',
+    panelTitle: 'Which apps use it',
     actions: [
       { action: 'deploy', label: 'Connect', keys: 'd' },
       {
@@ -201,20 +220,21 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
   },
   downloads: {
-    intro: 'dockarr deploys qBittorrent inside the VPN and configures it.',
+    intro: 'dockarr deploys qBittorrent, inside the VPN unless you turn that off, and configures it.',
     points: [
       [
         'Downloads in progress',
         "go to the scratch disk; finished ones to the share's torrents folder, in a folder per category (TV and movies).",
       ],
       ['A few at a time:', 'at most the number of downloads below are active at once; the rest wait in the queue.'],
-      ['The listen port', "follows the VPN's forwarded port."],
+      ['The listen port', "follows the VPN's forwarded port, when your provider gives one."],
       ['The app login', "below is the one username and password for every app's web UI, qBittorrent's included."],
     ],
     service: 'qbittorrent',
     forms: [
       { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'Downloads', keys: ['max_active_downloads'] },
+      { title: 'Through the VPN', keys: ['vpn'] },
     ],
     actions: [
       {
@@ -232,7 +252,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       [
         'Your provider:',
-        "enter its news server and your login below. dockarr connects over SSL; Usenet doesn't use the VPN.",
+        'enter its news server and your login below. dockarr connects over SSL, from your own connection unless you route SABnzbd through the VPN.',
       ],
       [
         'Downloads in progress',
@@ -247,6 +267,7 @@ export const stepConfig: Record<string, StepConfig> = {
         keys: ['server_host', 'server_port', 'server_username', 'server_password', 'server_connections'],
         needed: true,
       },
+      { title: 'Through the VPN', keys: ['vpn'] },
     ],
     actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
     links: ['sabnzbd'],

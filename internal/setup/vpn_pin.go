@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,10 +31,12 @@ const (
 	serverIPsLog = 300              // gluetun log lines searched for the server it connected to
 )
 
-// vpnServer is one ProtonVPN server in gluetun's server list.
+// vpnServer is one server in gluetun's server list. Some providers group
+// servers by region instead of country.
 type vpnServer struct {
 	VPN         string   `json:"vpn"`
 	Country     string   `json:"country"`
+	Region      string   `json:"region"`
 	City        string   `json:"city"`
 	Name        string   `json:"server_name"`
 	Hostname    string   `json:"hostname"`
@@ -41,40 +44,50 @@ type vpnServer struct {
 	IPs         []string `json:"ips"`
 }
 
+// place is the server's country, or its region.
+func (v vpnServer) place() string { return cmp.Or(v.Country, v.Region) }
+
 func (v vpnServer) String() string {
-	return strings.TrimSuffix(fmt.Sprintf("%s · %s, %s", v.Name, v.City, v.Country), ", ")
+	where := strings.Trim(v.City+", "+v.place(), ", ")
+	return strings.Trim(cmp.Or(v.Name, v.Hostname)+" · "+where, " ·")
 }
 
-// serverList caches gluetun's list of WireGuard servers with port forwarding,
-// re-reading it when gluetun updates the file.
+// serverList caches gluetun's list of the provider's servers for the
+// connection type (with port forwarding, when the provider gives it),
+// re-reading it when gluetun updates the file or the VPN settings change.
 type serverList struct {
 	mod  time.Time
+	key  string
 	list []vpnServer
 }
 
-func (s *Service) servers() ([]vpnServer, error) {
+func (s *Service) servers(p vpnPlan) ([]vpnServer, error) {
+	if !p.provider.Servers {
+		return nil, errors.New("a custom server has no server list")
+	}
 	path := filepath.Join(s.stack.Paths().AppData, gluetun, "servers.json")
 	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("gluetun's server list: %w", err)
 	}
+	key := p.provider.ID + "|" + p.kind
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if fi.ModTime().Equal(s.serverList.mod) {
+	if fi.ModTime().Equal(s.serverList.mod) && s.serverList.key == key {
 		return s.serverList.list, nil
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("gluetun's server list: %w", err)
 	}
-	var f struct {
-		ProtonVPN struct{ Servers []vpnServer } `json:"protonvpn"`
-	}
+	var f map[string]struct{ Servers []vpnServer }
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, fmt.Errorf("gluetun's server list: %w", err)
 	}
-	list := slices.DeleteFunc(f.ProtonVPN.Servers, func(v vpnServer) bool { return v.VPN != "wireguard" || !v.PortForward })
-	s.serverList = serverList{fi.ModTime(), list}
+	list := slices.DeleteFunc(f[p.provider.ID].Servers, func(v vpnServer) bool {
+		return (v.VPN != "" && v.VPN != p.kind) || (p.native() && !v.PortForward) || v.Hostname == ""
+	})
+	s.serverList = serverList{fi.ModTime(), key, list}
 	return list, nil
 }
 
@@ -90,24 +103,29 @@ func byHostname(h string) func(vpnServer) bool {
 	return func(v vpnServer) bool { return strings.EqualFold(v.Hostname, h) }
 }
 
-// pinSettings returns the pinned server's hostname and the countries setting.
-func (s *Service) pinSettings(ctx context.Context) (pinned string, countries []string) {
-	cfg, err := s.stack.Config(ctx)
-	if err != nil || cfg.Services[gluetun] == nil {
-		return "", nil
+// pinSettings returns the VPN's setup, the pinned server's hostname and the
+// locations setting.
+func (s *Service) pinSettings(ctx context.Context) (p vpnPlan, pinned string, countries []string) {
+	e, err := s.env(ctx)
+	if err != nil || e.cfg.Services[gluetun] == nil {
+		return vpnPlan{}, "", nil
 	}
-	v := cfg.Services[gluetun].Values
+	p = s.plan(e)
+	v := e.cfg.Services[gluetun].Values
 	for c := range strings.SplitSeq(v["server_countries"], ",") {
 		if c = strings.TrimSpace(c); c != "" {
 			countries = append(countries, c)
 		}
 	}
-	return v[pinKey], countries
+	return p, v[pinKey], countries
 }
 
 // connectedServer finds the server gluetun last connected to, from its log.
-func (s *Service) connectedServer(ctx context.Context, list []vpnServer) (vpnServer, bool) {
-	const marker = "[wireguard] Connecting to "
+func (s *Service) connectedServer(ctx context.Context, p vpnPlan, list []vpnServer) (vpnServer, bool) {
+	marker := "[wireguard] Connecting to "
+	if p.kind == "openvpn" {
+		marker = "link remote: [AF_INET]"
+	}
 	out, err := s.docker.Run(ctx, nil, "logs", "--tail", fmt.Sprint(serverIPsLog), gluetun)
 	if err == nil && !strings.Contains(out, marker) {
 		out, err = s.docker.Run(ctx, nil, "logs", gluetun) // capped by the log options at 30 MB
@@ -135,7 +153,7 @@ func (s *Service) liveHostnames(ctx context.Context) ([]string, error) {
 // network, and gluetun's port command gives it the new forwarded port.
 func (s *Service) setLive(ctx context.Context, hostname string) error {
 	body, _ := json.Marshal(map[string]any{"provider": map[string]any{"server_selection": map[string]any{
-		"hostnames": []string{hostname}, "countries": []string{}}}})
+		"hostnames": []string{hostname}, "countries": []string{}, "regions": []string{}}}})
 	_, err := s.inGluetun(ctx, "http://127.0.0.1:8000/v1/vpn/settings", "-T", "90",
 		"--method=PUT", "--header=Content-Type: application/json", "--body-data="+string(body))
 	if err != nil {
@@ -150,13 +168,12 @@ func (s *Service) pin(ctx context.Context, v vpnServer) error {
 	if err := s.stack.UpdateService(ctx, gluetun, nil, map[string]string{pinKey: v.Hostname}); err != nil {
 		return err
 	}
-	return s.stack.Record(ctx, gluetun, "SERVER_HOSTNAMES", "SERVER_COUNTRIES")
+	return s.stack.Record(ctx, gluetun, "SERVER_HOSTNAMES", "SERVER_COUNTRIES", "SERVER_REGIONS")
 }
 
-// pickServer chooses where to move: a port-forwarding server in the countries
-// setting, or else in the current server's country (any country if none is
-// left), preferring the same city; not the current one or one that failed
-// recently.
+// pickServer chooses where to move: a server in the locations setting, or
+// else in the current server's country or region (anywhere if none is left),
+// preferring the same city; not the current one or one that failed recently.
 func pickServer(list []vpnServer, from vpnServer, countries []string, failed map[string]time.Time) (vpnServer, bool) {
 	ok := func(v vpnServer) bool {
 		t, bad := failed[v.Hostname]
@@ -164,9 +181,9 @@ func pickServer(list []vpnServer, from vpnServer, countries []string, failed map
 	}
 	inCountries := func(v vpnServer) bool {
 		if len(countries) > 0 {
-			return slices.ContainsFunc(countries, func(c string) bool { return strings.EqualFold(c, v.Country) })
+			return slices.ContainsFunc(countries, func(c string) bool { return strings.EqualFold(c, v.place()) })
 		}
-		return from.Country == "" || v.Country == from.Country
+		return from.place() == "" || v.place() == from.place()
 	}
 	pick := func(match func(vpnServer) bool) (vpnServer, bool) {
 		var c []vpnServer
@@ -206,9 +223,9 @@ func (s *Service) moveServer(ctx context.Context, list []vpnServer, from vpnServ
 	if !ok {
 		where := strings.Join(countries, ", ")
 		if where == "" {
-			where = "any country"
+			where = "any location"
 		}
-		return vpnServer{}, errors.New("no other port-forwarding server to move to in " + where)
+		return vpnServer{}, errors.New("no other server to move to in " + where)
 	}
 	if err := s.setLive(ctx, next.Hostname); err != nil {
 		return vpnServer{}, err
@@ -223,31 +240,34 @@ func (s *Service) moveServer(ctx context.Context, list []vpnServer, from vpnServ
 func (s *Service) switchServer(ctx context.Context, w io.Writer, _ *env, _ Input) error {
 	s.healMu.Lock()
 	defer s.healMu.Unlock()
-	list, err := s.servers()
+	p, pinned, countries := s.pinSettings(ctx)
+	if !p.provider.Servers {
+		return &InputError{"a custom server can't be switched here; change it in Gluetun's settings"}
+	}
+	list, err := s.servers(p)
 	if err != nil {
 		return err
 	}
-	pinned, countries := s.pinSettings(ctx)
 	from, ok := findServer(list, byHostname(pinned))
 	if !ok {
-		from, _ = s.connectedServer(ctx, list)
+		from, _ = s.connectedServer(ctx, p, list)
 	}
 	fmt.Fprintf(w, "› Moving the VPN off %s\n", strings.TrimSpace(from.String()+" "+pinned))
 	next, err := s.moveServer(ctx, list, from, countries)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "› Pinned %s (%s). Waiting for the tunnel and a forwarded port\n", next, next.Hostname)
-	if !s.waitVPN(ctx, w, "the VPN on the new server", 2*time.Minute, func() bool { return s.vpnUp(ctx) && s.forwardedPort(ctx) > 0 }) {
-		return errors.New("the new server didn't connect with a forwarded port within 2 minutes; Switch server again to try another")
+	fmt.Fprintf(w, "› Pinned %s (%s). Waiting for the tunnel\n", next, next.Hostname)
+	if !s.waitVPN(ctx, w, "the VPN on the new server", 2*time.Minute, func() bool { return s.vpnUp(ctx) && (!p.native() || s.forwardedPort(ctx) > 0) }) {
+		return errors.New("the new server didn't connect within 2 minutes; Switch server again to try another")
 	}
 	return s.SyncQbit(ctx, w)
 }
 
 // healVPN pins the server once the VPN works, and moves to another when the
 // pinned one keeps failing or no longer fits the settings.
-func (s *Service) healVPN(ctx context.Context, note Note, v VPNStatus) {
-	healthy := v.Tunnel == "running" && v.Port > 0
+func (s *Service) healVPN(ctx context.Context, note Note, p vpnPlan, v VPNStatus) {
+	healthy := p.healthy(v)
 	s.mu.Lock()
 	if healthy {
 		s.vpnBadSince = time.Time{}
@@ -261,13 +281,13 @@ func (s *Service) healVPN(ctx context.Context, note Note, v VPNStatus) {
 	moved := s.lastMove
 	s.mu.Unlock()
 
-	list, err := s.servers()
+	_, pinned, countries := s.pinSettings(ctx)
+	list, err := s.servers(p)
 	if err != nil {
 		return
 	}
-	pinned, countries := s.pinSettings(ctx)
 	if pinned == "" {
-		cur, ok := s.connectedServer(ctx, list)
+		cur, ok := s.connectedServer(ctx, p, list)
 		if !healthy || !ok {
 			return
 		}
@@ -287,11 +307,16 @@ func (s *Service) healVPN(ctx context.Context, note Note, v VPNStatus) {
 	var why string
 	switch {
 	case !known:
-		why = pinned + " is no longer in gluetun's list of port-forwarding servers"
-	case len(countries) > 0 && !slices.ContainsFunc(countries, func(c string) bool { return strings.EqualFold(c, cur.Country) }):
-		why = cur.String() + " isn't in your server countries (" + strings.Join(countries, ", ") + ")"
-	case badFor >= failingFor:
+		why = pinned + " is no longer in gluetun's list of " + p.provider.Name + " servers"
+		if p.native() {
+			why = pinned + " is no longer in gluetun's list of port-forwarding servers"
+		}
+	case len(countries) > 0 && !slices.ContainsFunc(countries, func(c string) bool { return strings.EqualFold(c, cur.place()) }):
+		why = cur.String() + " isn't in your server locations (" + strings.Join(countries, ", ") + ")"
+	case badFor >= failingFor && p.native():
 		why = fmt.Sprintf("%s has had no working tunnel or forwarded port for %s", cur, badFor.Round(time.Minute))
+	case badFor >= failingFor:
+		why = fmt.Sprintf("%s has had no working tunnel for %s", cur, badFor.Round(time.Minute))
 	}
 	if why == "" {
 		// gluetun restarted with an older setting: put it back on the pinned server.

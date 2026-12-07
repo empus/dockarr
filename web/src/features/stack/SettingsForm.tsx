@@ -1,24 +1,35 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import type { SettingView } from '../../api/stack'
 import { Button } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
+import { savedValues, visible, warnsOff } from './settings'
 import styles from './SettingsForm.module.css'
 
 /**
  * Edits catalog settings of any type. Only changed values are saved; an empty
  * value resets to the default. Secrets are never shown: typing replaces one.
+ * Settings that don't apply to the values chosen (their `when`) are hidden;
+ * all is the service's whole set, when the form shows only some of them.
+ * A switch with a confirmOff asks before turning off, and warns while off.
+ * note shows under the fields, given the values being edited.
  */
 export function SettingsForm({
   settings,
+  all = settings,
   onSave,
   saving,
   error,
+  note,
 }: {
   settings: SettingView[]
+  all?: SettingView[]
   onSave: (values: Record<string, string>) => void
   saving: boolean
   error?: string
+  note?: (values: Record<string, string>) => ReactNode
 }) {
   const serverState = JSON.stringify(settings.map((s) => [s.key, s.value, s.isSet]))
   const initial = useMemo(
@@ -28,9 +39,13 @@ export function SettingsForm({
   )
   const [draft, setDraft] = useState(initial)
   useEffect(() => setDraft(initial), [initial])
+  const [confirm, setConfirm] = useState<SettingView | null>(null)
 
+  const values = { ...savedValues(all), ...draft }
+  const shown = settings.filter((s) => visible(s, values))
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => v !== initial[k]))
   const dirty = Object.keys(changed).length > 0
+  const set = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (dirty) onSave(changed)
@@ -39,16 +54,19 @@ export function SettingsForm({
   return (
     <form className={styles.form} onSubmit={submit}>
       <div className={styles.grid}>
-        {settings.map((s) => (
+        {shown.map((s) => (
           <SettingField
             key={s.key}
             s={s}
             value={draft[s.key] ?? ''}
-            onChange={(v) => setDraft((d) => ({ ...d, [s.key]: v }))}
+            onChange={(v) =>
+              s.confirmOff && v === 'false' && draft[s.key] !== 'false' ? setConfirm(s) : set(s.key, v)
+            }
             onClear={() => onSave({ [s.key]: '' })}
           />
         ))}
       </div>
+      {note?.(values)}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -64,7 +82,43 @@ export function SettingsForm({
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </div>
+      <ConfirmOff setting={confirm} onConfirm={(s) => set(s.key, 'false')} onClose={() => setConfirm(null)} />
     </form>
+  )
+}
+
+/** Asks before turning off a switch that protects something. */
+export function ConfirmOff({
+  setting,
+  title,
+  onConfirm,
+  onClose,
+}: {
+  setting: SettingView | null
+  title?: string
+  onConfirm: (s: SettingView) => void
+  onClose: () => void
+}) {
+  return (
+    <ConfirmDialog
+      open={setting !== null}
+      title={title || `Turn off “${setting?.label ?? ''}”?`}
+      confirmLabel="Turn off"
+      tone="warn"
+      onConfirm={() => setting && onConfirm(setting)}
+      onClose={onClose}
+    >
+      <p className="muted">{setting?.confirmOff}</p>
+    </ConfirmDialog>
+  )
+}
+
+/** The standing warning of a switch that's off. */
+export function OffWarning({ s }: { s: SettingView }) {
+  return (
+    <Notice tone="warn">
+      <p>{s.confirmOff}</p>
+    </Notice>
   )
 }
 
@@ -92,6 +146,7 @@ function SettingField({
       <div className={styles.field}>
         <Switch label={s.label} checked={value === 'true'} onChange={(e) => onChange(String(e.target.checked))} />
         {s.help && <p className={styles.help}>{s.help}</p>}
+        {warnsOff(s, value) && <OffWarning s={s} />}
       </div>
     )
   }
@@ -107,11 +162,12 @@ function SettingField({
     <div className={styles.field}>
       <Field label={label}>
         {s.type === 'enum' ? (
-          <Select value={value} onChange={(e) => onChange(e.target.value)}>
-            {(s.options ?? []).map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </Select>
+          <Select
+            label={s.label}
+            value={value}
+            options={(s.options ?? []).map((o) => ({ value: o, label: s.optionLabels?.[o] ?? o }))}
+            onChange={onChange}
+          />
         ) : (
           <Input
             type={secret ? 'password' : s.type === 'int' ? 'number' : 'text'}

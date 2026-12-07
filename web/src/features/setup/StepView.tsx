@@ -7,6 +7,9 @@ import { Stage, Stages, stageStates } from '../../components/ui/Stages'
 import { appUrl } from '../../lib/appUrl'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
+import { savedValues, visible } from '../stack/settings'
+import { VpnProviderNote } from '../stack/VpnProviderNote'
+import { VpnRouting } from '../stack/VpnRouting'
 import { DomainPanel } from './DomainPanel'
 import { IndexersPanel } from './IndexersPanel'
 import { NasMountForm } from './NasMountForm'
@@ -73,6 +76,7 @@ export function StepView({
 
   const svc = cfg.service ? stack.services.find((s) => s.id === cfg.service) : undefined
   const domain = stack.global.find((s) => s.key === 'domain')?.value || 'your domain'
+  const saved = savedValues(svc?.settings ?? [])
   const forms = (cfg.forms ?? [])
     .map((f) => ({
       ...f,
@@ -81,7 +85,7 @@ export function StepView({
         ...(f.keys ?? []).flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []),
       ],
     }))
-    .filter((f) => f.settings.length > 0)
+    .filter((f) => f.settings.some((s) => visible(s, saved)))
   const saveSettings = async (values: Record<string, string>) => {
     const isGlobal = (k: string) => stack.global.some((s) => s.key === k)
     const pick = (global: boolean) => Object.fromEntries(Object.entries(values).filter(([k]) => isGlobal(k) === global))
@@ -97,11 +101,11 @@ export function StepView({
   }
 
   // Stages in order, each with whether it's done.
-  const panelStage = cfg.panel === 'services' || cfg.panel === 'indexers'
+  const panelStage = cfg.panel === 'services' || cfg.panel === 'indexers' || cfg.panel === 'vpn'
   const done = [
-    ...forms.map((f) => f.settings.filter((s) => f.needed || s.required).every(filled)),
+    ...forms.map((f) => f.settings.filter((s) => visible(s, saved) && (f.needed || s.required)).every(filled)),
     ...(needsMount ? [false] : []),
-    ...(panelStage ? [cfg.panel === 'services' || canContinue] : []),
+    ...(panelStage ? [cfg.panel !== 'indexers' || canContinue] : []),
     ...(ownsActions ? [] : [canContinue]),
   ]
   const states = stageStates(done)
@@ -194,9 +198,15 @@ export function StepView({
             )}
             <SettingsForm
               settings={f.settings}
+              all={svc?.settings}
               saving={saveGlobal.isPending || saveService.isPending}
               error={(saveGlobal.error ?? saveService.error)?.message}
               onSave={saveSettings}
+              note={
+                f.keys?.includes('vpn_provider')
+                  ? (values) => <VpnProviderNote providers={stack.vpnProviders} values={values} />
+                  : undefined
+              }
             />
           </Stage>
         ))}
@@ -215,6 +225,7 @@ export function StepView({
         {panelStage && (
           <Stage title={cfg.panelTitle} state={states[forms.length + (needsMount ? 1 : 0)]}>
             {cfg.panel === 'services' && <ServicesPanel stack={stack} onChange={recheck} />}
+            {cfg.panel === 'vpn' && <VpnRouting stack={stack} />}
             {cfg.panel === 'indexers' && (
               <IndexersPanel
                 torrent={!!stack.services.find((s) => s.id === 'qbittorrent')?.enabled}

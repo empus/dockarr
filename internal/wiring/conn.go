@@ -40,17 +40,24 @@ func Join(ctx context.Context, d host.Docker) bool {
 	return err == nil || strings.Contains(err.Error(), "already exists")
 }
 
+// url is how the stack's apps reach an app's web UI, e.g.
+// http://sonarr:8989, or http://gluetun:8080 for qBittorrent inside the VPN.
+func (r *run) url(id string) string {
+	mf, _ := r.Stack.Catalog().Get(id)
+	return stack.InternalURL(mf, r.cfg)
+}
+
 // locate returns the base URL dockarr uses for an app's web port, by name
 // on the stack network when dockarr joined it, else through its published
-// host port. qBittorrent's port lives in gluetun's network namespace, so on
-// the network it's reached at gluetun's name.
+// host port. An app routed through the VPN lives in gluetun's network
+// namespace, so on the network it's reached at gluetun's name.
 func (r *run) locate(id string) (string, error) {
 	mf, ok := r.Stack.Catalog().Get(id)
 	if !ok || mf.WebPort == 0 {
 		return "", fmt.Errorf("%s has no web port", id)
 	}
 	if r.joined {
-		return stack.InternalURL(mf), nil
+		return r.url(id), nil
 	}
 	for _, p := range mf.Ports {
 		if p.Container == mf.WebPort {

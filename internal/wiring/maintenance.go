@@ -14,8 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/empus/dockarr/internal/stack"
 )
 
 // qbitManageConfig is qbit_manage's config.yml. Only tagging is on: every
@@ -34,7 +32,7 @@ const qbitManageConfig = `commands:
   skip_cleanup: true
   skip_qb_version_check: true
 qbt:
-  host: gluetun:8080
+  host: %s
   user: !ENV QBT_USER
   pass: !ENV QBT_PASS
 settings:
@@ -64,7 +62,8 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 		cats = append(cats, fmt.Sprintf("  %s: /data/%s", strconv.Quote(c), r.folders(ctx, r.cfg.Global["torrents_dir"]+"/"+c)))
 		nohl = append(nohl, fmt.Sprintf("  %s: {}", strconv.Quote(c)))
 	}
-	body := fmt.Sprintf(qbitManageConfig, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"))
+	host := strings.TrimPrefix(r.url("qbittorrent"), "http://")
+	body := fmt.Sprintf(qbitManageConfig, host, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"))
 	sum := sha256.Sum256([]byte(body))
 	mark := "# Written by dockarr (settings " + hex.EncodeToString(sum[:6]) + "). qbit_manage may add its defaults; dockarr rewrites this file when its settings change.\n"
 	file := filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
@@ -132,7 +131,7 @@ func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 		mf, _ := r.Stack.Catalog().Get(id)
 		version := map[string]int{"sonarr": 4, "radarr": 6}[id]
 		fmt.Fprintf(out, "  connecting %s\n", mf.Name)
-		inst := map[string]any{"enabled": true, "name": mf.Name, "url": stack.InternalURL(mf), "apiKey": r.cfg.Services[id].Values["api_key"], "version": version}
+		inst := map[string]any{"enabled": true, "name": mf.Name, "url": r.url(id), "apiKey": r.cfg.Services[id].Values["api_key"], "version": version}
 		if err := a.send(ctx, http.MethodPost, "/configuration/"+id+"/instances", inst); err != nil {
 			return fmt.Errorf("connect %s: %w", mf.Name, err)
 		}
@@ -141,19 +140,27 @@ func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 		return nil
 	}
 	var dc struct {
-		Clients []struct{ TypeName string } `json:"clients"`
+		Clients []map[string]any `json:"clients"`
 	}
 	if err := a.get(ctx, "/configuration/download_client", &dc); err != nil {
 		return err
 	}
+	host := r.url("qbittorrent")
 	for _, c := range dc.Clients {
-		if strings.EqualFold(c.TypeName, "qBittorrent") {
+		if name, _ := c["typeName"].(string); !strings.EqualFold(name, "qBittorrent") {
+			continue
+		}
+		// Connected before: only follow qBittorrent into or out of the VPN.
+		if have, _ := c["host"].(string); strings.TrimSuffix(have, "/") == host {
 			return nil
 		}
+		fmt.Fprintf(out, "  pointing Cleanuparr's qBittorrent at %s\n", host)
+		c["host"] = host // the password comes back masked, which Cleanuparr keeps
+		return a.send(ctx, http.MethodPut, fmt.Sprintf("/configuration/download_client/%v", c["id"]), c)
 	}
 	fmt.Fprintln(out, "  connecting qBittorrent")
 	return a.send(ctx, http.MethodPost, "/configuration/download_client", map[string]any{
-		"enabled": true, "name": "qBittorrent", "typeName": "qBittorrent", "host": "http://gluetun:8080",
+		"enabled": true, "name": "qBittorrent", "typeName": "qBittorrent", "host": host,
 		"username": r.cfg.Global["app_username"], "password": r.cfg.Global["app_password"],
 	})
 }

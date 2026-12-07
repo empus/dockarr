@@ -32,7 +32,8 @@ type ServiceView struct {
 	Image       string        `json:"image" doc:"Image with tag"`
 	Default     bool          `json:"default"`
 	Requires    []string      `json:"requires"`
-	Network     string        `json:"network,omitempty"`
+	Network     string        `json:"network,omitempty" doc:"Service whose network it shares now, e.g. gluetun while routed through the VPN"`
+	VPN         string        `json:"vpn,omitempty" doc:"VPN service it can be routed through, with its vpn setting"`
 	WebPort     int           `json:"webPort,omitempty"`
 	Notes       string        `json:"notes,omitempty"`
 	Enabled     bool          `json:"enabled"`
@@ -53,6 +54,8 @@ type stackOutput struct {
 		Global     []SettingView `json:"global"`
 		Services   []ServiceView `json:"services"`
 		Compose    ComposeStatus `json:"compose"`
+		// The providers the VPN service connects to, for its provider setting.
+		VPNProviders []catalog.VPNProvider `json:"vpnProviders"`
 	}
 }
 
@@ -76,12 +79,13 @@ func (s *Server) registerStack() {
 		cat := s.Stack.Catalog()
 		out := &stackOutput{}
 		out.Body.Project, out.Body.Categories, out.Body.Compose = stack.Project, catalog.Categories, s.Compose
-		out.Body.Global = views(cat.Global, cfg.Global, nil)
-		for _, m := range cat.Services {
+		out.Body.Global, out.Body.VPNProviders = views(cat.Global, cfg.Global, nil), cat.VPNProviders
+		for i := range cat.Services {
+			m := &cat.Services[i]
 			sc := cfg.Services[m.ID]
 			out.Body.Services = append(out.Body.Services, ServiceView{
 				ID: m.ID, Name: m.Name, Description: m.Description, Category: m.Category, Image: m.Image + ":" + m.Tag,
-				Default: m.Default, Requires: append([]string{}, m.Requires...), Network: m.Network, WebPort: m.WebPort,
+				Default: m.Default, Requires: stack.RequiresOf(m, cfg), Network: stack.NetworkOf(m, cfg), VPN: m.VPN, WebPort: m.WebPort,
 				Notes: m.Notes, Enabled: sc.Enabled, Settings: views(m.Settings, sc.Values, sc.Stored),
 			})
 		}

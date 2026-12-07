@@ -116,7 +116,7 @@ export function OverviewPage() {
         <Stat label="Network in" value={formatRate(live.reduce((n, s) => n + s.rxRate, 0))} />
       </div>
 
-      {vpnOn && <VpnSummary />}
+      <VpnSummary vpn={vpnOn} />
       {tunnelOn && <TunnelSummary />}
 
       {plexStats && <ActivityPanel link />}

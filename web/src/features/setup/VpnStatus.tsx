@@ -9,7 +9,31 @@ export function vpnSummary(v: Status): [Tone, string] {
   if (!v.container.startsWith('running')) return ['err', `gluetun is ${v.container}`]
   if (v.tunnel !== 'running') return ['err', `Tunnel ${v.tunnel || 'not answering'}`]
   if (!v.exitIp) return ['warn', 'Connecting…']
-  return [v.port ? 'ok' : 'warn', 'Connected']
+  return [v.port || v.forwarding !== 'native' ? 'ok' : 'warn', 'Connected']
+}
+
+/** The VPN's connection, exit IP, forwarded port and pinned server, as LiveStatus items. */
+export function VpnFacts({ v }: { v: Status }) {
+  const port = v.port
+    ? `port ${v.port}`
+    : v.forwarding === 'none'
+      ? 'no port forwarding'
+      : v.forwarding === 'manual'
+        ? 'no forwarded port set'
+        : 'no forwarded port'
+  return (
+    <>
+      {v.provider && v.tunnel === 'running' && <span>{v.provider}</span>}
+      {v.exitIp && (
+        <span>
+          exit <Mono>{v.exitIp}</Mono>
+          {v.location && ` · ${v.location}`}
+        </span>
+      )}
+      {v.tunnel === 'running' && <span>{port}</span>}
+      {v.server && <span>pinned to {v.server}</span>}
+    </>
+  )
 }
 
 /**
@@ -30,14 +54,7 @@ export function VpnStatus({ busy, onChange }: { busy: boolean; onChange: () => v
   const [tone, label] = vpnSummary(data)
   return (
     <LiveStatus tone={tone} label={label}>
-      {data.exitIp && (
-        <span>
-          exit <Mono>{data.exitIp}</Mono>
-          {data.location && ` · ${data.location}`}
-        </span>
-      )}
-      {data.tunnel === 'running' && <span>{data.port ? `port ${data.port}` : 'no forwarded port'}</span>}
-      {data.server && <span>pinned to {data.server}</span>}
+      <VpnFacts v={data} />
     </LiveStatus>
   )
 }

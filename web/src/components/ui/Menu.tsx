@@ -61,6 +61,12 @@ export function Menu({
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[e.key]
     if (e.key === 'Tab') close(false)
+    if (e.key === 'Escape') {
+      // Closes only the menu, not a dialog it's in.
+      e.preventDefault()
+      e.stopPropagation()
+      close(true)
+    }
     if (to === undefined) return
     e.preventDefault()
     buttons[(to + buttons.length) % buttons.length]?.focus()

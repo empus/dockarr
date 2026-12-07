@@ -9,6 +9,7 @@ import {
 } from '../../api/plexStats'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Select } from '../../components/ui/Field'
 import { Kbd } from '../../components/ui/Kbd'
 import { Panel } from '../../components/ui/Panel'
 import { Segmented } from '../../components/ui/Segmented'
@@ -88,17 +89,20 @@ export function HistoryTab({ range }: { range: StatsRange }) {
           </span>
           <Segmented label="Media type" value={f.type} options={types} onChange={(type) => set({ type })} />
         </div>
-        <label className={styles.filter}>
-          <span className="label">User</span>
-          <select className={fields.input} value={f.user} onChange={(e) => set({ user: e.target.value })}>
-            <option value="">Everyone</option>
-            {users.map((u) => (
-              <option key={u.user_id} value={String(u.user_id)}>
-                {u.friendly_name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.filter}>
+          <span className="label" aria-hidden="true">
+            User
+          </span>
+          <Select
+            label="User"
+            value={f.user}
+            options={[
+              { value: '', label: 'Everyone' },
+              ...users.map((u) => ({ value: String(u.user_id), label: u.friendly_name })),
+            ]}
+            onChange={(user) => set({ user })}
+          />
+        </div>
         <label className={`${styles.filter} ${styles.search}`}>
           <span className="label">
             Search <Kbd keys="/" />

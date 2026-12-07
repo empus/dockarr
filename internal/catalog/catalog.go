@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-//go:embed manifests/*.yaml global.yaml
+//go:embed manifests/*.yaml global.yaml vpn_providers.yaml
 var files embed.FS
 
 // Setting types.
@@ -49,6 +49,28 @@ type Setting struct {
 	Options  []string `yaml:"options" json:"options,omitempty"`
 	Required bool     `yaml:"required" json:"required,omitempty"`
 	Generate bool     `yaml:"generate" json:"generate,omitempty" doc:"A random value is created automatically; no need to enter one"`
+	// OptionLabels names an enum's options for people, e.g. "private
+	// internet access" → "Private Internet Access".
+	OptionLabels map[string]string `yaml:"option_labels" json:"optionLabels,omitempty"`
+	// When shows (and uses) the setting only while each listed setting of
+	// the same service has one of the listed values. Otherwise it's hidden,
+	// not required, and renders as empty.
+	When map[string][]string `yaml:"when" json:"when,omitempty" doc:"Shown and used only while each listed setting of the same service has one of these values"`
+	// ConfirmOff is asked before a bool is turned off, and shown as a
+	// warning while it's off; OffBadge marks the service while it's off.
+	ConfirmOff string `yaml:"confirm_off" json:"confirmOff,omitempty" doc:"Ask this before turning the switch off, and show it as a warning while off"`
+	OffBadge   string `yaml:"off_badge" json:"offBadge,omitempty" doc:"Shown on the service while the switch is off, e.g. \"no VPN\""`
+}
+
+// Visible reports whether a setting applies, given its service's values
+// (see Setting.When).
+func Visible(s Setting, values map[string]string) bool {
+	for k, allowed := range s.When {
+		if !slices.Contains(allowed, values[k]) {
+			return false
+		}
+	}
+	return true
 }
 
 // Port is a published container port. Its host side is a setting named
@@ -76,18 +98,38 @@ type ConfigFile struct {
 	Content string `yaml:"content"`
 }
 
+// INIPatch sets keys in an INI file the app itself writes, in its app data
+// folder, keeping everything else. dockarr applies it while the app is
+// stopped, before starting it. Values are templates; Add lists items to add
+// to a comma-separated value. An empty value leaves the key alone.
+type INIPatch struct {
+	File    string            `yaml:"file"`
+	Section string            `yaml:"section"`
+	Set     map[string]string `yaml:"set"`
+	Add     map[string]string `yaml:"add"`
+}
+
+// VPNKey is the bool setting that routes a service with a VPN (see
+// Manifest.VPN) through it.
+const VPNKey = "vpn"
+
 // Manifest describes one deployable service.
 type Manifest struct {
-	ID          string    `yaml:"id" json:"id"`
-	Name        string    `yaml:"name" json:"name"`
-	Description string    `yaml:"description" json:"description"`
-	Category    string    `yaml:"category" json:"category"`
-	Image       string    `yaml:"image" json:"image"`
-	Tag         string    `yaml:"tag" json:"tag"`
-	Default     bool      `yaml:"default" json:"default" doc:"Enabled on a new install"`
-	Requires    []string  `yaml:"requires" json:"requires"`
-	NeedsGlobal []string  `yaml:"needs_global" json:"-"` // shared settings that must be set before it's applied, e.g. app_password
-	Network     string    `yaml:"network" json:"network,omitempty" doc:"Service whose network this one shares (e.g. gluetun)"`
+	ID          string   `yaml:"id" json:"id"`
+	Name        string   `yaml:"name" json:"name"`
+	Description string   `yaml:"description" json:"description"`
+	Category    string   `yaml:"category" json:"category"`
+	Image       string   `yaml:"image" json:"image"`
+	Tag         string   `yaml:"tag" json:"tag"`
+	Default     bool     `yaml:"default" json:"default" doc:"Enabled on a new install"`
+	Requires    []string `yaml:"requires" json:"requires"`
+	NeedsGlobal []string `yaml:"needs_global" json:"-"` // shared settings that must be set before it's applied, e.g. app_password
+	Network     string   `yaml:"network" json:"network,omitempty" doc:"Service whose network this one shares (e.g. gluetun)"`
+	// VPN is the VPN service whose network this one can share, chosen by its
+	// "vpn" bool setting (see stack.NetworkOf). VPNPort is its web port
+	// there, when its usual one would clash with another app inside the VPN.
+	VPN         string    `yaml:"vpn" json:"-"`
+	VPNPort     int       `yaml:"vpn_port" json:"-"`
 	HostNetwork bool      `yaml:"host_network" json:"hostNetwork,omitempty" doc:"Runs on the host's network; its ports are the host's"`
 	Public      bool      `yaml:"public" json:"public,omitempty" doc:"Published to the internet through the Cloudflare tunnel when that's on"`
 	WebPort     int       `yaml:"web_port" json:"webPort,omitempty" doc:"Container port of the web UI"`
@@ -111,16 +153,19 @@ type Manifest struct {
 	Volumes     []Volume          `yaml:"volumes" json:"-"`
 	Env         map[string]string `yaml:"env" json:"-"` // values are text/template; see stack.Render
 	Files       []ConfigFile      `yaml:"files" json:"-"`
+	INI         *INIPatch         `yaml:"ini" json:"-"`
 
 	templates map[string]*template.Template
 	files     map[string]*template.Template
+	ini       map[string]*template.Template // "set:<key>" and "add:<key>"
 }
 
 // Catalog is the loaded, validated set of manifests.
 type Catalog struct {
-	Services []Manifest // sorted by category order, then name
-	Global   []Setting  // settings shared by all services
-	byID     map[string]*Manifest
+	Services     []Manifest    // sorted by category order, then name
+	Global       []Setting     // settings shared by all services
+	VPNProviders []VPNProvider // the VPN providers gluetun connects to
+	byID         map[string]*Manifest
 }
 
 // Categories in display order.
@@ -131,13 +176,17 @@ var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // TemplateFuncs are the names usable in env templates. stack.Render supplies
 // the implementations; these stubs let manifests be parsed and checked here.
 var TemplateFuncs = template.FuncMap{
-	"setting":  func(string) string { return "" },
-	"secret":   func(string) string { return "" },
-	"secretOf": func(string, string) string { return "" },
-	"global":   func(string) string { return "" },
-	"enabled":  func(string) bool { return false },
-	"routes":   func() any { return nil },
-	"pbkdf2":   func(string) string { return "" },
+	"setting":   func(string) string { return "" },
+	"secret":    func(string) string { return "" },
+	"secretOf":  func(string, string) string { return "" },
+	"global":    func(string) string { return "" },
+	"enabled":   func(string) bool { return false },
+	"routes":    func() any { return nil },
+	"pbkdf2":    func(string) string { return "" },
+	"provider":  func(string) string { return "" },
+	"routed":    func(string) bool { return false },
+	"webPort":   func() int { return 0 },
+	"hasSuffix": strings.HasSuffix,
 }
 
 // Load parses and validates the embedded catalog.
@@ -154,6 +203,9 @@ func LoadFS(fsys fs.FS) (*Catalog, error) {
 		return nil, fmt.Errorf("global.yaml: %w", err)
 	}
 	if err := checkSettings("global", c.Global); err != nil {
+		return nil, err
+	}
+	if c.VPNProviders, err = loadProviders(fsys); err != nil {
 		return nil, err
 	}
 
@@ -225,7 +277,7 @@ func (c *Catalog) prepare(m *Manifest) error {
 	case !slices.Contains(Categories, m.Category):
 		return fmt.Errorf("unknown category %q", m.Category)
 	}
-	for _, dep := range append(slices.Clone(m.Requires), m.Network) {
+	for _, dep := range append(slices.Clone(m.Requires), m.Network, m.VPN) {
 		if _, ok := c.byID[dep]; dep != "" && (!ok || dep == m.ID) {
 			return fmt.Errorf("unknown or self dependency %q", dep)
 		}
@@ -238,8 +290,14 @@ func (c *Catalog) prepare(m *Manifest) error {
 	if m.Network != "" && !slices.Contains(m.Requires, m.Network) {
 		m.Requires = append(m.Requires, m.Network)
 	}
-	if m.HostNetwork && m.Network != "" {
-		return fmt.Errorf("host_network and network are exclusive")
+	if m.HostNetwork && (m.Network != "" || m.VPN != "") || (m.Network != "" && m.VPN != "") {
+		return fmt.Errorf("host_network, network and vpn are exclusive")
+	}
+	if s, ok := findSetting(m.Settings, VPNKey); m.VPN != "" && (!ok || s.Type != TypeBool) {
+		return fmt.Errorf("vpn needs a bool setting %q", VPNKey)
+	}
+	if m.VPNPort != 0 && (m.VPN == "" || m.WebPort == 0) {
+		return fmt.Errorf("vpn_port needs vpn and web_port")
 	}
 	for _, p := range m.Ports {
 		if p.Container <= 0 || p.Host <= 0 || p.Host > 65535 || (p.Protocol != "" && p.Protocol != "tcp" && p.Protocol != "udp") {
@@ -279,6 +337,9 @@ func (c *Catalog) prepare(m *Manifest) error {
 	if err := checkSettings(m.ID, m.Settings); err != nil {
 		return err
 	}
+	if err := c.checkProviders(m); err != nil {
+		return err
+	}
 	m.templates, m.files = map[string]*template.Template{}, map[string]*template.Template{}
 	for k, v := range m.Env {
 		t, err := template.New(k).Funcs(TemplateFuncs).Option("missingkey=error").Parse(v)
@@ -294,8 +355,27 @@ func (c *Catalog) prepare(m *Manifest) error {
 		}
 		m.files[f.Path] = t
 	}
+	if m.INI != nil {
+		if p := path.Clean(m.INI.File); p != m.INI.File || path.IsAbs(p) || strings.HasPrefix(p, "..") || m.INI.Section == "" {
+			return fmt.Errorf("invalid ini %q", m.INI.File)
+		}
+		m.ini = map[string]*template.Template{}
+		for kind, kv := range map[string]map[string]string{"set": m.INI.Set, "add": m.INI.Add} {
+			for k, v := range kv {
+				t, err := template.New(k).Funcs(TemplateFuncs).Option("missingkey=error").Parse(v)
+				if err != nil {
+					return fmt.Errorf("ini %s: %w", k, err)
+				}
+				m.ini[kind+":"+k] = t
+			}
+		}
+	}
 	return nil
 }
+
+// INITemplate returns the parsed template of an INI patch value: kind is
+// "set" or "add".
+func (m *Manifest) INITemplate(kind, key string) *template.Template { return m.ini[kind+":"+key] }
 
 func checkSettings(owner string, settings []Setting) error {
 	seen := map[string]bool{}
@@ -312,6 +392,24 @@ func checkSettings(owner string, settings []Setting) error {
 			return fmt.Errorf("%s: only secrets without a default can be generated (%s)", owner, s.Key)
 		case s.Default != "" && Validate(s, s.Default) != nil:
 			return fmt.Errorf("%s: setting %s: bad default: %w", owner, s.Key, Validate(s, s.Default))
+		case s.ConfirmOff != "" && s.Type != TypeBool, s.OffBadge != "" && s.Type != TypeBool:
+			return fmt.Errorf("%s: only bool settings can confirm being turned off (%s)", owner, s.Key)
+		}
+		for k := range s.OptionLabels {
+			if !slices.Contains(s.Options, k) {
+				return fmt.Errorf("%s: setting %s labels unknown option %q", owner, s.Key, k)
+			}
+		}
+		for k, vals := range s.When {
+			dep, ok := findSetting(settings, k)
+			if !ok || k == s.Key {
+				return fmt.Errorf("%s: setting %s depends on unknown setting %q", owner, s.Key, k)
+			}
+			for _, v := range vals {
+				if err := Validate(dep, v); err != nil || v == "" {
+					return fmt.Errorf("%s: setting %s: when %s=%q: %v", owner, s.Key, k, v, err)
+				}
+			}
 		}
 		seen[s.Key] = true
 	}

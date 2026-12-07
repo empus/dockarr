@@ -1893,6 +1893,7 @@
             "type": "string"
           },
           "network": {
+            "description": "Service whose network it shares now, e.g. gluetun while routed through the VPN",
             "type": "string"
           },
           "notes": {
@@ -1909,6 +1910,10 @@
               "$ref": "#/components/schemas/SettingView"
             },
             "type": "array"
+          },
+          "vpn": {
+            "description": "VPN service it can be routed through, with its vpn setting",
+            "type": "string"
           },
           "webPort": {
             "format": "int64",
@@ -2046,6 +2051,10 @@
       "SettingView": {
         "additionalProperties": false,
         "properties": {
+          "confirmOff": {
+            "description": "Ask this before turning the switch off, and show it as a warning while off",
+            "type": "string"
+          },
           "default": {
             "type": "string"
           },
@@ -2065,6 +2074,16 @@
           },
           "label": {
             "type": "string"
+          },
+          "offBadge": {
+            "description": "Shown on the service while the switch is off, e.g. \"no VPN\"",
+            "type": "string"
+          },
+          "optionLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "options": {
             "items": {
@@ -2089,6 +2108,16 @@
           },
           "value": {
             "type": "string"
+          },
+          "when": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Shown and used only while each listed setting of the same service has one of these values",
+            "type": "object"
           }
         },
         "required": [
@@ -2198,6 +2227,12 @@
               "$ref": "#/components/schemas/ServiceView"
             },
             "type": "array"
+          },
+          "vpnProviders": {
+            "items": {
+              "$ref": "#/components/schemas/VPNProvider"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -2205,7 +2240,8 @@
           "categories",
           "global",
           "services",
-          "compose"
+          "compose",
+          "vpnProviders"
         ],
         "type": "object"
       },
@@ -2832,6 +2868,62 @@
         ],
         "type": "object"
       },
+      "VPNProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "id": {
+            "description": "gluetun's name for it, e.g. protonvpn",
+            "type": "string"
+          },
+          "locations": {
+            "description": "How servers are chosen by place",
+            "enum": [
+              "countries",
+              "regions",
+              "none"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "portForwarding": {
+            "enum": [
+              "native",
+              "manual",
+              "none"
+            ],
+            "type": "string"
+          },
+          "servers": {
+            "description": "gluetun lists its servers, so dockarr can pin one",
+            "type": "boolean"
+          },
+          "types": {
+            "description": "Connection types it supports: wireguard, openvpn",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "url": {
+            "description": "Where to get the login or WireGuard config",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "types",
+          "portForwarding",
+          "locations",
+          "servers"
+        ],
+        "type": "object"
+      },
       "VPNStatus": {
         "additionalProperties": false,
         "properties": {
@@ -2851,6 +2943,14 @@
           "exitIp": {
             "type": "string"
           },
+          "forwarding": {
+            "enum": [
+              "native",
+              "manual",
+              "none"
+            ],
+            "type": "string"
+          },
           "location": {
             "description": "The exit IP's city and country",
             "type": "string"
@@ -2859,6 +2959,10 @@
             "description": "The forwarded port, 0 if none",
             "format": "int64",
             "type": "integer"
+          },
+          "provider": {
+            "description": "The connection, e.g. \"WireGuard to ProtonVPN\"",
+            "type": "string"
           },
           "server": {
             "description": "The pinned server, e.g. \"AU#354 · Brisbane, Australia\"",

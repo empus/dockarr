@@ -30,7 +30,8 @@ func TestVPNStatus(t *testing.T) {
 	}})
 
 	got := s.VPN(context.Background())
-	want := VPNStatus{Container: "running healthy", Tunnel: "running", ExitIP: "203.0.113.7", Location: "Zurich, Switzerland", Port: 51820}
+	want := VPNStatus{Container: "running healthy", Tunnel: "running", ExitIP: "203.0.113.7", Location: "Zurich, Switzerland", Port: 51820,
+		Provider: "WireGuard to ProtonVPN", Forwarding: "native"}
 	if got != want {
 		t.Fatalf("VPN() = %+v, want %+v", got, want)
 	}
@@ -70,11 +71,19 @@ func TestSyncQbit(t *testing.T) {
 	if err := s.SyncQbit(context.Background(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"listen_port":61467,"current_network_interface":"tun0","random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":3}`
+	want := `{"current_network_interface":"tun0","random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":3,"listen_port":61467}`
 	if posted != want {
 		t.Fatalf("posted %s, want %s", posted, want)
 	}
 	ctx := context.Background()
+	// Off the VPN: any interface, and qBittorrent keeps its own port.
+	s.stack.UpdateService(ctx, qbit, nil, map[string]string{"vpn": "false"})
+	if err := s.SyncQbit(ctx, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"current_network_interface":"","random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":3}`; posted != want {
+		t.Fatalf("off the VPN, posted %s, want %s", posted, want)
+	}
 	if unsent, err := s.Unsent(ctx); err != nil || unsent {
 		t.Fatalf("Unsent right after syncing = %v, %v", unsent, err)
 	}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/stack"
 )
@@ -21,8 +22,7 @@ const (
 )
 
 // inGluetun runs wget inside gluetun's network namespace, where gluetun's
-// control server (:8000) and qBittorrent's API (:8080) listen on localhost.
-// Neither is published, and qBittorrent trusts localhost.
+// control server (:8000) listens on localhost. It isn't published.
 func (s *Service) inGluetun(ctx context.Context, url string, wgetArgs ...string) ([]byte, error) {
 	// One try: gluetun's GNU wget otherwise retries up to 20 times.
 	args := append([]string{"wget", "-qO-", "-T", "10", "-t", "1"}, wgetArgs...)
@@ -79,22 +79,39 @@ func (s *Service) forwardedPort(ctx context.Context) int {
 	return pf.Port
 }
 
-// deployVPN applies gluetun (or starts it) and waits for the tunnel and a
-// forwarded port.
+// deployVPN applies gluetun (or starts it) and waits for the tunnel and,
+// when the provider gives one, a forwarded port.
 func (s *Service) deployVPN(ctx context.Context, w io.Writer, e *env, _ Input) error {
+	p := s.plan(e)
+	if p.provider.ID == "" {
+		return &InputError{"choose your VPN provider above"}
+	}
+	if !p.provider.HasType(p.kind) {
+		return &InputError{fmt.Sprintf("%s doesn't support %s here; choose %s", p.provider.Name, p.kind, strings.Join(p.provider.Types, " or "))}
+	}
 	if err := s.applyOrStart(ctx, w, gluetun); err != nil {
 		return err
 	}
-	fmt.Fprintln(w, "› Waiting for the VPN to connect (gluetun's log follows)")
+	fmt.Fprintf(w, "› Waiting for the VPN to connect: %s (gluetun's log follows)\n", p)
 	if !s.waitVPN(ctx, w, "the VPN to connect", 120*time.Second, func() bool { return s.vpnUp(ctx) }) {
 		return errors.New("the VPN didn't connect within 2 minutes; check the gluetun logs above or in Apps → gluetun")
 	}
-	fmt.Fprintln(w, "› Connected. Waiting for a forwarded port")
-	if !s.waitVPN(ctx, w, "a forwarded port", 60*time.Second, func() bool { return s.forwardedPort(ctx) > 0 }) {
-		fmt.Fprintln(w, "No forwarded port yet. The WireGuard config must have NAT-PMP (port forwarding) on.")
-		return nil
+	if p.native() {
+		fmt.Fprintln(w, "› Connected. Waiting for a forwarded port")
+		if !s.waitVPN(ctx, w, "a forwarded port", 60*time.Second, func() bool { return s.forwardedPort(ctx) > 0 }) {
+			fmt.Fprintln(w, "No forwarded port yet. "+noPortHint(p))
+			return nil
+		}
 	}
 	return s.SyncQbit(ctx, w)
+}
+
+// noPortHint says why the provider may not have forwarded a port.
+func noPortHint(p vpnPlan) string {
+	if p.provider.ID == "protonvpn" && p.kind == "wireguard" {
+		return "Use a ProtonVPN WireGuard config created with NAT-PMP (port forwarding) on; P2P servers only."
+	}
+	return "Check that your " + p.provider.Name + " plan includes port forwarding."
 }
 
 // pending reports whether a service has stack changes not applied yet.
@@ -139,11 +156,12 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 	pf := Check{ID: "portforward", Label: "Port forwarded"}
 	srv := Check{ID: "server", Label: "Pinned server", Fix: "switch"}
 	ks := s.killSwitchResult()
+	p := s.plan(e)
 
 	status, health, err := s.containerState(ctx, gluetun)
 	switch {
 	case err != nil:
-		run.Status, run.Detail = Fail, "not deployed yet. Save the WireGuard key, then Connect."
+		run.Status, run.Detail = Fail, "not deployed yet. Enter your VPN login above, then Connect."
 	case status != "running":
 		run.Status, run.Detail = Fail, status
 	default:
@@ -168,7 +186,7 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 	case st.Status != "running" || health != "healthy":
 		tunnel.Status, tunnel.Detail = Fail, "VPN is "+st.Status+", container "+health+". Check the gluetun logs."
 	default:
-		tunnel.Status, tunnel.Detail, tunnel.Fix = OK, "WireGuard to ProtonVPN", ""
+		tunnel.Status, tunnel.Detail, tunnel.Fix = OK, p.String(), ""
 	}
 	if err := s.control(ctx, "/v1/publicip/ip", &exit); err != nil || exit.IP == "" {
 		ip.Status, ip.Detail = Fail, "unknown"
@@ -185,12 +203,17 @@ func (s *Service) checkVPN(ctx context.Context, w io.Writer, e *env) []Check {
 			leak.Status, leak.Detail = OK, "your own IP is "+own
 		}
 	}
-	if port := s.forwardedPort(ctx); port > 0 {
+	switch port := s.forwardedPort(ctx); {
+	case !p.native():
+		pf = manualPortCheck(pf, p)
+	case port > 0:
 		pf.Status, pf.Detail = OK, fmt.Sprintf("port %d", port)
-	} else {
-		pf.Status, pf.Detail = Fail, "none. Use a ProtonVPN WireGuard config created with NAT-PMP (port forwarding) on; P2P servers only."
+	default:
+		pf.Status, pf.Detail = Fail, "none. "+noPortHint(p)
 	}
-	if name := s.pinnedServer(ctx); name != "" {
+	if !p.provider.Servers {
+		srv.Status, srv.Detail, srv.Fix = Skip, "your own server, so there's nothing to pin", ""
+	} else if name := s.pinnedServer(ctx); name != "" {
 		srv.Status, srv.Detail = OK, name+"; your exit IP stays the same across restarts. dockarr moves to another server only if this one keeps failing."
 	} else {
 		srv.Status, srv.Detail, srv.Fix = Warn, "none yet. dockarr pins the server within a minute or two of the VPN connecting.", ""
@@ -294,6 +317,20 @@ func (s *Service) gluetunLogs(ctx context.Context, w io.Writer, since time.Time)
 	}
 }
 
+// manualPortCheck reports the forwarded port of a provider that doesn't
+// hand one out itself.
+func manualPortCheck(c Check, p vpnPlan) Check {
+	switch {
+	case p.provider.PortForwarding == catalog.ForwardNone:
+		c.Status, c.Detail = Skip, p.provider.Name+" doesn't forward ports, so peers can't connect in; downloads still work."
+	case p.port > 0:
+		c.Status, c.Detail = OK, fmt.Sprintf("port %d, the one you reserved; the VPN's firewall lets it in", p.port)
+	default:
+		c.Status, c.Detail = Skip, "none set. To let peers connect in, reserve a port with "+p.provider.Name+" and enter it in Gluetun's settings."
+	}
+	return c
+}
+
 // VPNStatus is gluetun's state right now, for the VPN step's live view.
 type VPNStatus struct {
 	Container string `json:"container" doc:"gluetun's container state and health, e.g. \"running healthy\", or \"not deployed\""`
@@ -302,15 +339,18 @@ type VPNStatus struct {
 	Location  string `json:"location,omitempty" doc:"The exit IP's city and country"`
 	Port      int    `json:"port,omitempty" doc:"The forwarded port, 0 if none"`
 	Server    string `json:"server,omitempty" doc:"The pinned server, e.g. \"AU#354 · Brisbane, Australia\""`
+	Provider  string `json:"provider,omitempty" doc:"The connection, e.g. \"WireGuard to ProtonVPN\""`
+	// How it gets a forwarded port, so a missing one is shown as expected.
+	Forwarding string `json:"forwarding,omitempty" enum:"native,manual,none"`
 }
 
 // pinnedServer describes the pinned server, or "" when none is pinned.
 func (s *Service) pinnedServer(ctx context.Context) string {
-	pinned, _ := s.pinSettings(ctx)
-	if pinned == "" {
+	p, pinned, _ := s.pinSettings(ctx)
+	if pinned == "" || !p.provider.Servers {
 		return ""
 	}
-	list, _ := s.servers()
+	list, _ := s.servers(p)
 	if v, ok := findServer(list, byHostname(pinned)); ok {
 		return v.String()
 	}
@@ -325,6 +365,13 @@ func (s *Service) VPN(ctx context.Context) VPNStatus {
 		return VPNStatus{Container: "not deployed"}
 	}
 	v := VPNStatus{Container: strings.TrimSpace(status + " " + health), Server: s.pinnedServer(ctx)}
+	if e, err := s.env(ctx); err == nil {
+		p := s.plan(e)
+		v.Provider, v.Forwarding = p.String(), p.provider.PortForwarding
+		if !p.native() {
+			v.Port = p.port
+		}
+	}
 	if status != "running" {
 		return v
 	}
@@ -333,7 +380,9 @@ func (s *Service) VPN(ctx context.Context) VPNStatus {
 	var ip exitIP
 	wg.Go(func() { s.control(ctx, "/v1/vpn/status", &st) })
 	wg.Go(func() { s.control(ctx, "/v1/publicip/ip", &ip) })
-	wg.Go(func() { v.Port = s.forwardedPort(ctx) })
+	if v.Forwarding == catalog.ForwardNative {
+		wg.Go(func() { v.Port = s.forwardedPort(ctx) })
+	}
 	wg.Wait()
 	v.Tunnel, v.ExitIP = st.Status, ip.IP
 	v.Location = strings.Trim(ip.City+", "+ip.Country, ", ")
