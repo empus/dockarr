@@ -4,7 +4,8 @@
 // qBittorrent on gluetun's network and the VPN's port, asks trackers again
 // for stalled torrents, clears the backoff Sonarr, Radarr and Prowlarr put
 // on download clients and indexers once their dependency works again, and
-// turns on new Live TV channels in Plex.
+// turns on new Live TV channels in Plex. It watches the apps' health, and
+// sends what it can't fix to Discord and Pushover (notify.go).
 //
 // It's a repair layer, not something the stack depends on: while dockarr is
 // stopped the stack keeps running, it just isn't repaired.
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/wiring"
 )
@@ -39,16 +41,18 @@ type Event struct {
 
 // Job runs the self-heal rounds and keeps their events in memory.
 type Job struct {
-	setup *setup.Service
-	wirer *wiring.Wirer
+	setup  *setup.Service
+	wirer  *wiring.Wirer
+	notify func(context.Context, notify.Message) error // nil sends nothing
 
 	mu      sync.Mutex
 	events  []Event // newest first
 	lastRun time.Time
+	told    map[string]bool // app + message of each problem sent and not over yet
 }
 
 // New returns the job; start it with Run.
-func New(s *setup.Service, w *wiring.Wirer) *Job { return &Job{setup: s, wirer: w} }
+func New(s *setup.Service, w *wiring.Wirer) *Job { return &Job{setup: s, wirer: w, notify: s.Notify} }
 
 // Run runs a round every minute until ctx ends.
 func (j *Job) Run(ctx context.Context) {
@@ -71,6 +75,7 @@ func (j *Job) Once(ctx context.Context) {
 	if j.setup.Running() != nil {
 		return
 	}
+	j.setup.WatchApps(ctx, j.note)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
 	j.mu.Lock()
@@ -81,7 +86,17 @@ func (j *Job) Once(ctx context.Context) {
 func (j *Job) note(app, msg string, ok bool) {
 	slog.Info("self-heal", "app", app, "ok", ok, "message", msg)
 	j.mu.Lock()
-	defer j.mu.Unlock()
+	fresh := j.record(app, msg, ok)
+	kind, send := j.alert(app, msg, ok, fresh)
+	j.mu.Unlock()
+	if send && j.notify != nil {
+		go j.send(notify.Message{Kind: kind, Title: app, Text: msg})
+	}
+}
+
+// record adds an event, or updates a recent one with the same message, and
+// reports whether it's new. Call with mu held.
+func (j *Job) record(app, msg string, ok bool) (fresh bool) {
 	now := time.Now()
 	if i := slices.IndexFunc(j.events, func(e Event) bool {
 		return e.App == app && e.Message == msg && now.Sub(e.Time) < mergeWith
@@ -90,12 +105,13 @@ func (j *Job) note(app, msg string, ok bool) {
 		e.Time, e.OK = now, ok
 		e.Count++
 		j.events = append([]Event{e}, slices.Delete(j.events, i, i+1)...)
-		return
+		return false
 	}
 	j.events = append([]Event{{Time: now, App: app, Message: msg, OK: ok, Count: 1}}, j.events...)
 	if len(j.events) > keep {
 		j.events = j.events[:keep]
 	}
+	return true
 }
 
 // Events returns the recent events, newest first, and when the last round ran.

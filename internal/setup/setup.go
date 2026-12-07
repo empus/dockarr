@@ -16,6 +16,7 @@ import (
 
 	"github.com/empus/dockarr/internal/cloudflare"
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/plex"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
@@ -110,6 +111,8 @@ type Service struct {
 	machine host.Machine // where the stack's folders, mounts and ports are
 	wirer   *wiring.Wirer
 	http    *http.Client
+	// notifier sends alerts; its URLs are replaceable in tests.
+	notifier notify.Client
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
 	// /cdn-cgi/trace format). These URLs are replaceable in tests.
 	TraceURL      string
@@ -135,6 +138,7 @@ type Service struct {
 	lastMove      time.Time            // last automatic server move
 	vpnSeen       VPNStatus            // the VPN at the last heal round
 	announced     map[string]time.Time // torrent hash → last re-announce by dockarr
+	appsDown      map[string]int       // app → heal rounds in a row it has been unhealthy or restarting
 }
 
 // New wires the wizard.
@@ -149,6 +153,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		Wait:          2 * time.Second,
 		results:       map[string]Step{},
 	}
+	s.notifier = notify.Client{HTTP: s.http, DiscordAPI: notify.DiscordAPI, PushoverAPI: notify.PushoverAPI}
 	s.steps = []stepDef{
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},
@@ -163,6 +168,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
+		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify}, nil},
 	}
 	return s
 }
