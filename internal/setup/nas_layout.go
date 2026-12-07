@@ -164,6 +164,7 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		{ID: "hardlink", Label: "Hardlinks from downloads to the library"},
 		{ID: "owner", Label: "Ownership of new files"},
 		{ID: "space", Label: "Free space"},
+		{ID: "alerts", Label: "Space alerts"},
 	}
 	result := func() []Check { return append([]Check{mount, fstab}, checks...) }
 	skipAll := func(detail string) []Check {
@@ -250,6 +251,11 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		checks[6].Detail = fmt.Sprintf("%.0f GB free of %.0f GB", float64(free)/gib, float64(total)/gib)
 	} else {
 		checks[6].Status, checks[6].Detail = Warn, "couldn't read usage"
+	}
+	if warn, full, ok := shareLevels(e); ok {
+		checks[7].Status, checks[7].Detail = OK, fmt.Sprintf("you're told at %d%% full, and again at %d%%", warn, full)
+	} else {
+		checks[7].Status, checks[7].Detail = Fail, "the warning level must be at least 1% and below the full level, which is at most 100%"
 	}
 	return result()
 }

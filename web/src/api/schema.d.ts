@@ -991,6 +991,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How full the data share and scratch disk are, the share's history and when it's full */
+        get: operations["get-storage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system": {
         parameters: {
             query?: never;
@@ -1396,6 +1413,23 @@ export interface components {
              * @example https://example.com/api/schemas/Decline-requestResponse.json
              */
             readonly $schema?: string;
+        };
+        Disk: {
+            /**
+             * Format: int64
+             * @description Bytes the stack can still use
+             */
+            free: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
         };
         DomainState: {
             /**
@@ -2378,6 +2412,40 @@ export interface components {
             skipped: boolean;
             title: string;
         };
+        Storage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Storage.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date-time
+             * @description When the disks were last read
+             */
+            checkedAt?: string;
+            /**
+             * Format: int64
+             * @description When the share is full at the last 30 days' rate; absent while it isn't growing or there's less than a week of history
+             */
+            daysToFull?: number;
+            /**
+             * Format: int64
+             * @description Warn again, urgently, when it's this full
+             */
+            fullPct: number;
+            /** @description The share's usage per day, oldest first */
+            history: components["schemas"]["UsagePoint"][];
+            /** @description The scratch disk; absent until qBittorrent or SABnzbd runs */
+            scratch?: components["schemas"]["Disk"];
+            /** @description The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs */
+            share?: components["schemas"]["Disk"];
+            /**
+             * Format: int64
+             * @description Warn when the share is this full
+             */
+            warnPct: number;
+        };
         StreamSetup: {
             /**
              * Format: uri
@@ -2572,6 +2640,23 @@ export interface components {
             errors: string[];
             rollbacks: components["schemas"]["Rollback"][];
             updates: components["schemas"]["Update"][];
+        };
+        UsagePoint: {
+            /**
+             * Format: date-time
+             * @description Midnight UTC
+             */
+            day: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
         };
         User: {
             /** Format: double */
@@ -5694,6 +5779,35 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storage"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

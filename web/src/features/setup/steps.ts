@@ -158,6 +158,7 @@ export const stepConfig: Record<string, StepConfig> = {
         ],
       },
       { title: 'Who owns the files', global: ['puid', 'pgid'] },
+      { title: 'Space alerts', global: ['share_warn_pct', 'share_full_pct'] },
     ],
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },

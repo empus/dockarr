@@ -143,6 +143,7 @@ type Service struct {
 	vpnSeen       VPNStatus            // the VPN at the last heal round
 	announced     map[string]time.Time // torrent hash → last re-announce by dockarr
 	appsDown      map[string]int       // app → heal rounds in a row it has been unhealthy or restarting
+	disks         diskState            // the share and scratch disk at the last heal round
 }
 
 // New wires the wizard.

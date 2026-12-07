@@ -10,6 +10,17 @@ export function formatBytes(n: number): string {
   return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)}${units[i]}`
 }
 
+/** A disk size in decimal units, as NAS boxes show it, e.g. 9.03 TB. */
+export function formatSize(n: number): string {
+  const units = ['B', 'kB', 'MB', 'GB', 'TB', 'PB']
+  let i = 0
+  while (n >= 1000 && i < units.length - 1) {
+    n /= 1000
+    i++
+  }
+  return `${i === 0 ? n : n.toPrecision(3)} ${units[i]}`
+}
+
 /** Bytes per second, e.g. 18.4 MB/s. */
 export function formatRate(bytesPerSec: number): string {
   const mb = bytesPerSec / 1_000_000

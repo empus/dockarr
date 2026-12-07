@@ -80,6 +80,18 @@
   default: "30"
   required: true
   help: Sonarr and Radarr empty the recycle bin of files older than this. 0 keeps them until you delete them.
+- key: share_warn_pct
+  label: Warn when the share is (% full)
+  type: int
+  default: "85"
+  required: true
+  help: dockarr tells you once when the data share gets this full, with how long it lasts at the last month's rate, and again when it's back below.
+- key: share_full_pct
+  label: Warn again at (% full)
+  type: int
+  default: "95"
+  required: true
+  help: A second, more urgent warning. Imports fail once the share is full.
 - key: scratch_dir
   label: Scratch disk (host path)
   type: path

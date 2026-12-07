@@ -757,6 +757,32 @@
         },
         "type": "object"
       },
+      "Disk": {
+        "additionalProperties": false,
+        "properties": {
+          "free": {
+            "description": "Bytes the stack can still use",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "used",
+          "free"
+        ],
+        "type": "object"
+      },
       "DomainState": {
         "additionalProperties": false,
         "properties": {
@@ -3261,6 +3287,61 @@
         ],
         "type": "object"
       },
+      "Storage": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Storage.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "checkedAt": {
+            "description": "When the disks were last read",
+            "format": "date-time",
+            "type": "string"
+          },
+          "daysToFull": {
+            "description": "When the share is full at the last 30 days' rate; absent while it isn't growing or there's less than a week of history",
+            "format": "int64",
+            "type": "integer"
+          },
+          "fullPct": {
+            "description": "Warn again, urgently, when it's this full",
+            "format": "int64",
+            "type": "integer"
+          },
+          "history": {
+            "description": "The share's usage per day, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/UsagePoint"
+            },
+            "type": "array"
+          },
+          "scratch": {
+            "$ref": "#/components/schemas/Disk",
+            "description": "The scratch disk; absent until qBittorrent or SABnzbd runs"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Disk",
+            "description": "The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"
+          },
+          "warnPct": {
+            "description": "Warn when the share is this full",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "warnPct",
+          "fullPct",
+          "history"
+        ],
+        "type": "object"
+      },
       "StreamSetup": {
         "additionalProperties": false,
         "properties": {
@@ -3742,6 +3823,32 @@
           "updates",
           "rollbacks",
           "errors"
+        ],
+        "type": "object"
+      },
+      "UsagePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Midnight UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "total": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "used",
+          "total"
         ],
         "type": "object"
       },
@@ -8140,6 +8247,42 @@
         "summary": "Every Plex user Tautulli knows, with all-time totals",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/storage": {
+      "get": {
+        "operationId": "get-storage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Storage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "How full the data share and scratch disk are, the share's history and when it's full",
+        "tags": [
+          "storage"
         ]
       }
     },

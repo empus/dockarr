@@ -43,6 +43,14 @@ type Setting struct {
 	Secret bool
 }
 
+// ShareUsage is how full the data share was on a day (UTC). A day has one
+// record, updated through the day.
+type ShareUsage struct {
+	Day   time.Time // midnight UTC
+	Used  int64     // bytes
+	Total int64     // bytes
+}
+
 // Store is implemented by every supported database engine.
 type Store interface {
 	// CountUsers returns how many accounts exist (0 means first-run setup).
@@ -77,6 +85,12 @@ type Store interface {
 	Settings(ctx context.Context) ([]Setting, error)
 	// SaveSettings upserts put and removes del in one transaction.
 	SaveSettings(ctx context.Context, put []Setting, del []string) error
+
+	// SaveShareUsage records the share's usage for u.Day, replacing what that
+	// day had.
+	SaveShareUsage(ctx context.Context, u ShareUsage) error
+	// ShareUsageSince returns the days from since on, oldest first.
+	ShareUsageSince(ctx context.Context, since time.Time) ([]ShareUsage, error)
 
 	// Backup writes a consistent copy of the whole database to a new file at
 	// path, while the app keeps running.

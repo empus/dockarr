@@ -5,8 +5,9 @@
 // for stalled torrents, clears the backoff Sonarr, Radarr and Prowlarr put
 // on download clients and indexers once their dependency works again, and
 // turns on new Live TV channels in Plex. It pauses downloads while the
-// scratch disk is too full (setup/guard.go). It watches the apps' health, and
-// sends what it can't fix to Discord and Pushover (notify.go).
+// scratch disk is too full (setup/guard.go). It watches the apps' health and
+// how full the data share is (setup/storage.go), and sends what it can't fix
+// to Discord and Pushover (notify.go).
 //
 // It's a repair layer, not something the stack depends on: while dockarr is
 // stopped the stack keeps running, it just isn't repaired.
@@ -80,6 +81,7 @@ func (j *Job) Once(ctx context.Context) {
 		return
 	}
 	j.setup.WatchApps(ctx, j.note)
+	j.setup.WatchStorage(ctx, j.note)
 	j.setup.Guard(ctx, j.dl, j.note)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
