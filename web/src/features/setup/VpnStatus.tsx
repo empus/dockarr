@@ -3,7 +3,8 @@ import type { Tone } from '../../components/ui/Led'
 import { LiveStatus, Mono } from '../../components/ui/LiveStatus'
 import { useRecheckOnChange } from './useRecheckOnChange'
 
-function summary(v: Status): [Tone, string] {
+/** gluetun's state as a light and a few words. */
+export function vpnSummary(v: Status): [Tone, string] {
   if (v.container === 'not deployed') return ['off', 'Not deployed']
   if (!v.container.startsWith('running')) return ['err', `gluetun is ${v.container}`]
   if (v.tunnel !== 'running') return ['err', `Tunnel ${v.tunnel || 'not answering'}`]
@@ -26,7 +27,7 @@ export function VpnStatus({ busy, onChange }: { busy: boolean; onChange: () => v
       </p>
     )
   if (!data) return null
-  const [tone, label] = summary(data)
+  const [tone, label] = vpnSummary(data)
   return (
     <LiveStatus tone={tone} label={label}>
       {data.exitIp && (

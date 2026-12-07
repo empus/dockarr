@@ -74,9 +74,17 @@ export function usePlexPin() {
 
 export type DnsRecord = components['schemas']['DNSRecord']
 
-/** Each app's name on the domain, the record it needs and any records in its way. */
+export const domainKey = [...key, 'domain'] as const
+
+/** Each app's name on the domain, the record it needs and any records in its
+ *  way, and dockarr's records no app uses any more. It reads Cloudflare, so
+ *  it isn't refetched more than once a minute unless something changes. */
 export function useDomainRecords() {
-  return useQuery({ queryKey: [...key, 'domain'], queryFn: () => unwrap(api.GET('/api/setup/domain')) })
+  return useQuery({
+    queryKey: domainKey,
+    queryFn: () => unwrap(api.GET('/api/setup/domain')),
+    staleTime: 60_000,
+  })
 }
 
 export type TunnelState = components['schemas']['TunnelState']

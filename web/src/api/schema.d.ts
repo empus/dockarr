@@ -467,7 +467,7 @@ export interface paths {
         put?: never;
         /**
          * Run a step's checks (action "check") or one of its actions, then its checks
-         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, downloads/deploy, downloads/syncport, apps/deploy, indexers/sync.
+         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, indexers/sync, plex/signin, plex/connect, domain/connect, domain/tunnel, domain/sync, requests/connect.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -815,6 +815,8 @@ export interface components {
              * @example https://example.com/api/schemas/Apply-stackRequest.json
              */
             readonly $schema?: string;
+            /** @description Then bring Cloudflare's DNS in step with the apps' names, as GET /api/setup/domain lists them */
+            dns?: boolean;
             /** @description Only these services (plus anything they need that isn't deployed yet). Empty means all. */
             services?: string[];
         };
@@ -980,13 +982,15 @@ export interface components {
             /** @description The records in the way, e.g. "A 192.168.1.9"; replacing changes the first and deletes the rest */
             have: string[];
             host: string;
+            /** @description The app's service ID (or dockarr, plex); empty for a name no app uses */
+            id: string;
             /** @description Published through the tunnel (set up by the tunnel action) rather than served on the LAN (the connect action) */
             public: boolean;
             /**
-             * @description ok; missing or stale (setting up fixes it); taken (records dockarr didn't create, replaced only when asked); waiting (for the tunnel)
+             * @description ok; missing or stale (syncing fixes it); taken (records dockarr didn't create, replaced only when asked); waiting (for the tunnel); unused (dockarr's record of a name no app uses now, which syncing removes)
              * @enum {string}
              */
-            state: "ok" | "missing" | "stale" | "taken" | "waiting";
+            state: "ok" | "missing" | "stale" | "taken" | "waiting" | "unused";
             /** @description The record dockarr sets, e.g. "A 192.168.1.5" */
             want: string;
         };
@@ -1000,6 +1004,8 @@ export interface components {
             /** @description Why the records can't be read */
             error?: string;
             records: components["schemas"]["DNSRecord"][];
+            /** @description The tunnel doesn't route the public names as they are now; syncing updates it */
+            tunnelOutdated: boolean;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -1219,7 +1225,7 @@ export interface components {
             pin?: number;
             /** @description Plex server to use: a server ID from GET /api/setup/plex, or "stack" (plex connect) */
             plex?: string;
-            /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect or tunnel) */
+            /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync) */
             replace?: string[];
             /** @description NAS host name or IP (mount) */
             server?: string;

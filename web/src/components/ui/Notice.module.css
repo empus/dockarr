@@ -14,3 +14,12 @@
   flex: 1 1 320px;
   margin: 0;
 }
+
+.notice ul {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}

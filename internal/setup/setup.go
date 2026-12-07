@@ -56,7 +56,7 @@ type Input struct {
 	Options string   `json:"options,omitempty" doc:"NFS mount options (mount); empty uses the defaults"`
 	Pin     int      `json:"pin,omitempty" doc:"Plex sign-in PIN to wait for (signin)"`
 	Plex    string   `json:"plex,omitempty" doc:"Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)"`
-	Replace []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect or tunnel)"`
+	Replace []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync)"`
 }
 
 // ErrBusy means another setup task is running.
@@ -160,7 +160,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}, nil},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
 		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
-		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic}, []string{"traefik", stack.TunnelService}},
+		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
 	}
 	return s

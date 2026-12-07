@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,8 +43,9 @@ func (f *fakeCloudflare) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ok([]any{})
 	case p == "/zones/z1/dns_records" && r.Method == http.MethodGet:
 		var out []cloudflare.Record
+		q := r.URL.Query()
 		for _, x := range f.records {
-			if x.Name == r.URL.Query().Get("name.exact") {
+			if (q.Has("name.exact") && x.Name == q.Get("name.exact")) || (q.Has("comment.exact") && x.Comment == q.Get("comment.exact")) {
 				out = append(out, x)
 			}
 		}
@@ -73,6 +75,8 @@ func (f *fakeCloudflare) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/accounts/a1/cfd_tunnel" && r.Method == http.MethodPost:
 		f.tunnels = append(f.tunnels, cloudflare.Tunnel{ID: "t1", Name: "dockarr", Status: "inactive"})
 		ok(f.tunnels[0])
+	case p == "/accounts/a1/cfd_tunnel/t1/configurations" && r.Method == http.MethodGet:
+		ok(json.RawMessage(cmp.Or(f.ingress, "{}")))
 	case p == "/accounts/a1/cfd_tunnel/t1/configurations":
 		var b strings.Builder
 		io.Copy(&b, r.Body)
@@ -227,5 +231,73 @@ func TestSetupDomain(t *testing.T) {
 	}
 	if c := checks(t, s, "domain")["cloudflare"]; c.Status != Fail || !strings.Contains(c.Detail, "Authentication error") {
 		t.Errorf("bad token check = %+v", c)
+	}
+}
+
+// Sync DNS adds and updates names without restarting anything, routes the
+// tunnel, and removes dockarr's records that no name uses, but only those
+// pointing here: anyone else's records, and dockarr's pointing elsewhere,
+// stay.
+func TestSyncDNS(t *testing.T) {
+	d := &fakeDocker{
+		shell: func(string) (string, error) { return "192.168.1.50\n", nil },
+		other: func(args []string) (string, error) { return "running", nil },
+	}
+	s := newService(t, d)
+	cf := &fakeCloudflare{
+		records: []cloudflare.Record{
+			{ID: "gone", Type: "A", Name: "oldname.example.com", Content: "192.168.1.50", Comment: managedBy},
+			{ID: "gonepub", Type: "CNAME", Name: "ask.example.com", Content: "t1.cfargotunnel.com", Proxied: true, Comment: managedBy},
+			{ID: "other", Type: "A", Name: "nas.example.com", Content: "192.168.1.9", Comment: managedBy},
+			{ID: "user", Type: "A", Name: "www.example.com", Content: "192.168.1.50"},
+		},
+		tunnels: []cloudflare.Tunnel{{ID: "t1", Name: "dockarr", Status: "healthy"}},
+	}
+	srv := httptest.NewServer(cf)
+	defer srv.Close()
+	s.CloudflareAPI = srv.URL
+	ctx := context.Background()
+	if err := run(t, s, "domain", "sync", Input{}); err == nil {
+		t.Error("synced without a domain")
+	}
+	on := true
+	s.stack.UpdateGlobal(ctx, map[string]string{"domain": "example.com", "cloudflare_api_token": "cftoken", "lan_ip": "192.168.1.50"})
+	s.stack.UpdateService(ctx, "cloudflared", &on, nil)
+	s.stack.UpdateService(ctx, "seerr", &on, map[string]string{"aliases": "request"})
+
+	st, err := s.DomainRecords(ctx)
+	if err != nil || !st.TunnelOutdated {
+		t.Fatalf("before: %v, %+v", err, st)
+	}
+	states := map[string]string{}
+	for _, r := range st.Records {
+		states[r.Host] = r.State
+	}
+	if states["oldname.example.com"] != "unused" || states["ask.example.com"] != "unused" || states["sonarr.example.com"] != "missing" {
+		t.Errorf("states = %v", states)
+	}
+	if _, ok := states["nas.example.com"]; ok {
+		t.Error("lists dockarr's record pointing elsewhere as unused")
+	}
+
+	var out strings.Builder
+	if err := s.SyncDNS(ctx, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	for h, want := range map[string]string{"sonarr.example.com": "192.168.1.50", "seerr.example.com": "t1.cfargotunnel.com",
+		"request.example.com": "t1.cfargotunnel.com", "nas.example.com": "192.168.1.9", "www.example.com": "192.168.1.50",
+		"oldname.example.com": "", "ask.example.com": ""} {
+		if got := cf.record(h).Content; got != want {
+			t.Errorf("%s = %q, want %q", h, got, want)
+		}
+	}
+	if !strings.Contains(cf.ingress, "request.example.com") {
+		t.Errorf("ingress = %s", cf.ingress)
+	}
+	if st, _ := s.DomainRecords(ctx); st.TunnelOutdated || slices.ContainsFunc(st.Records, func(r DNSRecord) bool { return r.State != "ok" }) {
+		t.Errorf("after: %+v", st)
+	}
+	if fmt.Sprint(d.calls) != "[]" {
+		t.Errorf("sync DNS ran docker: %v", d.calls)
 	}
 }

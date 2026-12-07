@@ -1,20 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
 import { useAppPorts, useSaveGlobal, useSaveService, type SettingView, type StackView } from '../../api/stack'
 import { Button, buttonClass } from '../../components/ui/Button'
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Icon } from '../../components/ui/Icon'
 import { Stage, Stages, stageStates } from '../../components/ui/Stages'
 import { appUrl } from '../../lib/appUrl'
 import { useHotkeys } from '../../lib/hotkeys'
 import { SettingsForm } from '../stack/SettingsForm'
-import { CheckList } from './CheckList'
 import { DomainPanel } from './DomainPanel'
 import { IndexersPanel } from './IndexersPanel'
 import { NasMountForm } from './NasMountForm'
 import { PlexPanel } from './PlexPanel'
 import { ServicesPanel } from './ServicesPanel'
-import { stepConfig, type StepAction } from './steps'
+import { StepChecks } from './StepChecks'
+import { stepConfig } from './steps'
 import { VpnStatus } from './VpnStatus'
 import styles from './SetupPage.module.css'
 
@@ -53,7 +52,6 @@ export function StepView({
   const cfg = stepConfig[step.id] ?? { intro: '', actions: [] }
   const saveGlobal = useSaveGlobal()
   const saveService = useSaveService()
-  const [confirm, setConfirm] = useState<StepAction | null>(null)
   const ports = useAppPorts()
   const links = (cfg.links ?? []).flatMap((id) => {
     const svc = stack.services.find((s) => s.id === id)
@@ -71,7 +69,6 @@ export function StepView({
   const needsMount = failing.some((c) => c.fix === 'mount')
   const ownsActions = cfg.panel === 'plex' || cfg.panel === 'domain' // these panels show their own buttons
   const actions = ownsActions ? [] : cfg.actions.filter((a) => !a.onlyAsFix || wanted.has(a.action))
-  const trigger = (a: StepAction) => (a.confirm ? setConfirm(a) : onRun(a.action))
   const recheck = () => onRun('check')
 
   const svc = cfg.service ? stack.services.find((s) => s.id === cfg.service) : undefined
@@ -121,37 +118,22 @@ export function StepView({
       : (actions.find((a) => wanted.has(a.action)) ?? (step.checkedAt && failing.length === 0 ? undefined : actions[0]))
   const checkFirst = !ownsActions && finalState !== 'done' && !main
 
-  useHotkeys([
-    { keys: 'c', label: 'Run checks', group: 'Setup', run: () => !busy && recheck() },
-    ...actions.map((a) => ({ keys: a.keys, label: a.label, group: 'Setup', run: () => !busy && trigger(a) })),
-    ...(onContinue ? [{ keys: 'n', label: 'Continue', group: 'Setup', run: () => canContinue && onContinue() }] : []),
-  ])
+  useHotkeys(
+    onContinue ? [{ keys: 'n', label: 'Continue', group: 'Setup', run: () => canContinue && onContinue() }] : [],
+  )
 
   const results: ReactNode = (
     <>
       {cfg.panel === 'vpn' && <VpnStatus busy={busy} onChange={recheck} />}
-      <div className={styles.row}>
-        {actions.map((a) => (
-          <Button
-            key={a.action}
-            variant={a === main ? 'primary' : 'default'}
-            shortcut={a.keys}
-            onClick={() => trigger(a)}
-            disabled={busy}
-          >
-            {a.label}
-          </Button>
-        ))}
-        <Button variant={checkFirst ? 'primary' : 'default'} shortcut="c" onClick={recheck} disabled={busy}>
-          {checking ? 'Checking…' : 'Run checks'}
-        </Button>
-      </div>
-      {step.checks.length > 0 ? (
-        <CheckList checks={step.checks} />
-      ) : (
-        <p className="muted">{checking ? 'Checking…' : 'Not checked yet.'}</p>
-      )}
-      {step.checkedAt && <p className={styles.when}>Checked {new Date(step.checkedAt).toLocaleTimeString()}</p>}
+      <StepChecks
+        step={step}
+        actions={actions}
+        main={main}
+        checkFirst={checkFirst}
+        busy={busy}
+        checking={checking}
+        onRun={onRun}
+      />
       {links.length > 0 && (
         <nav className={styles.row} aria-label="Open the apps">
           {links.map((l) => (
@@ -286,16 +268,6 @@ export function StepView({
           <span className="muted">Fix the failed checks to continue.</span>
         )}
       </div>
-
-      <ConfirmDialog
-        open={confirm !== null}
-        title={confirm?.label ?? ''}
-        confirmLabel={confirm?.label ?? ''}
-        onConfirm={() => confirm && onRun(confirm.action)}
-        onClose={() => setConfirm(null)}
-      >
-        <p className="muted">{confirm?.confirm}</p>
-      </ConfirmDialog>
     </section>
   )
 }

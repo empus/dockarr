@@ -110,6 +110,7 @@ func TestQbitManageConfig(t *testing.T) {
 type fakeSeerr struct {
 	mu    sync.Mutex
 	admin bool
+	ready bool           // its setup is finished
 	got   map[string]any // last body per method+path
 }
 
@@ -122,11 +123,13 @@ func (f *fakeSeerr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply := func(v any) { json.NewEncoder(w).Encode(v) }
 	switch p := strings.TrimPrefix(r.URL.Path, "/api/v1"); {
 	case p == "/settings/public":
-		reply(map[string]bool{"initialized": false})
+		reply(map[string]bool{"initialized": f.ready})
 	case p == "/auth/plex":
 		f.admin = true
 	case !f.admin:
 		w.WriteHeader(http.StatusForbidden)
+	case p == "/settings/plex" && r.Method == http.MethodGet:
+		reply(map[string]any{"ip": "192.168.1.9", "port": 32400})
 	case p == "/settings/plex/library/sync":
 		reply([]map[string]any{{"id": "1", "name": "TV Shows", "enabled": false}})
 	case p == "/settings/sonarr/test":
@@ -171,6 +174,44 @@ func TestSetupSeerr(t *testing.T) {
 	}
 	if _, ok := f.got["POST /api/v1/settings/initialize"]; !ok {
 		t.Error("not initialized")
+	}
+}
+
+// Once Seerr is set up, wiring keeps its Plex server, Sonarr and public
+// address current without turning on libraries; before, it leaves Seerr
+// alone.
+func TestWireSeerr(t *testing.T) {
+	w, stk, _ := newTestWirer(t, &recDocker{})
+	ctx := context.Background()
+	f := &fakeSeerr{got: map[string]any{}}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	off := false
+	stk.UpdateService(ctx, "radarr", &off, nil)
+	stk.UpdateService(ctx, "seerr", nil, map[string]string{"port_5055": port(srv)})
+	folders := func(_ context.Context, rel string) string { return strings.ToUpper(rel) }
+	var out bytes.Buffer
+	r, err := w.start(ctx, folders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.wireSeerr(ctx, &out); err != nil || len(f.got) != 1 {
+		t.Fatalf("before setup: %v, calls %v", err, f.got)
+	}
+	f.ready, f.admin = true, true
+	if err := r.wireSeerr(ctx, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if b := f.got["POST /api/v1/settings/plex"].(map[string]any); b["ip"] != "192.168.1.5" {
+		t.Errorf("Plex server = %v", b)
+	}
+	if _, ok := f.got["POST /api/v1/settings/sonarr"]; !ok {
+		t.Error("Sonarr not added")
+	}
+	for _, k := range []string{"POST /api/v1/settings/plex/library/sync", "POST /api/v1/settings/initialize"} {
+		if _, ok := f.got[k]; ok {
+			t.Errorf("called %s", k)
+		}
 	}
 }
 

@@ -79,6 +79,15 @@ func (w *Wirer) SetupSeerr(ctx context.Context, out io.Writer, folders Folders, 
 		return fmt.Errorf("Plex has no TV or Movies library yet")
 	}
 	a.send(ctx, http.MethodPost, "/settings/plex/sync", map[string]bool{"start": true})
+	if err := r.seerrLinks(ctx, out, a, publicURL); err != nil {
+		return err
+	}
+	return a.do(ctx, http.MethodPost, "/settings/initialize", nil, "", nil)
+}
+
+// seerrLinks adds or updates Sonarr and Radarr in Seerr, and sets the
+// address its users open (when there is one).
+func (r *run) seerrLinks(ctx context.Context, out io.Writer, a api, publicURL string) error {
 	for _, id := range []string{"sonarr", "radarr"} {
 		if r.enabled(id) {
 			if err := r.seerrArr(ctx, out, a, id); err != nil {
@@ -86,13 +95,44 @@ func (w *Wirer) SetupSeerr(ctx context.Context, out io.Writer, folders Folders, 
 			}
 		}
 	}
-	if publicURL != "" {
-		fmt.Fprintf(out, "  public address %s\n", publicURL)
-		if err := a.send(ctx, http.MethodPost, "/settings/main", map[string]string{"applicationUrl": publicURL}); err != nil {
-			return err
+	if publicURL == "" {
+		return nil
+	}
+	fmt.Fprintf(out, "  public address %s\n", publicURL)
+	return a.send(ctx, http.MethodPost, "/settings/main", map[string]string{"applicationUrl": publicURL})
+}
+
+// wireSeerr keeps Seerr up to date once it's set up (Setup → Requests sets
+// it up first, signing in with Plex): its Plex server, Sonarr and Radarr,
+// and its address on the domain. It turns on no libraries, so ones the user
+// turned off in Seerr stay off.
+func (r *run) wireSeerr(ctx context.Context, out io.Writer) error {
+	a, err := r.seerr()
+	if err != nil {
+		return err
+	}
+	var pub struct {
+		Initialized bool `json:"initialized"`
+	}
+	if err := r.ready(ctx, out, "Seerr", func() error { return a.get(ctx, "/settings/public", &pub) }); err != nil {
+		return err
+	}
+	if !pub.Initialized {
+		fmt.Fprintln(out, "  not set up yet; Setup → Requests sets it up")
+		return nil
+	}
+	var have struct {
+		IP   string `json:"ip"`
+		Port int    `json:"port"`
+	}
+	port, _ := strconv.Atoi(r.plexPort())
+	if host := r.cfg.Global["plex_host"]; host != "" && a.get(ctx, "/settings/plex", &have) == nil && (have.IP != host || have.Port != port) {
+		fmt.Fprintf(out, "  Plex server %s:%d\n", host, port)
+		if err := a.send(ctx, http.MethodPost, "/settings/plex", map[string]any{"ip": host, "port": port, "useSsl": false}); err != nil {
+			return fmt.Errorf("connect to Plex: %w", err)
 		}
 	}
-	return a.do(ctx, http.MethodPost, "/settings/initialize", nil, "", nil)
+	return r.seerrLinks(ctx, out, a, r.publicURL("seerr"))
 }
 
 // seerrArr adds or updates Sonarr or Radarr in Seerr, with dockarr's quality

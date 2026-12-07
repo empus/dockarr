@@ -13,30 +13,40 @@ const status: Record<DnsRecord['state'], [Tone, string]> = {
   stale: ['warn', 'out of date'],
   taken: ['err', 'in the way'],
   waiting: ['off', 'waits for the tunnel'],
+  unused: ['warn', 'no app uses it'],
 }
 
 /**
- * The names on the LAN, or the public ones: what each record is now and what
- * dockarr sets, folded into a summary unless a record is in the way. Records
- * dockarr didn't create are left alone unless you select them and replace
- * them (with action), after a confirmation that lists every change. stamp
- * changes after every check, so the records are read again.
+ * The names on the LAN or the public ones (or both, or one app's): what each
+ * record is now and what dockarr sets, folded into a summary unless a record
+ * is in the way. dockarr's own records that no app uses any more are listed
+ * too; setting up the names removes them. Records dockarr didn't create are
+ * left alone unless you select them and replace them (with action), after a
+ * confirmation that lists every change. stamp changes after every check, so
+ * the records are read again.
  */
 export function DomainRecords({
   public: isPublic,
+  app,
   action,
   keys,
   busy,
   stamp,
+  open,
   onRun,
 }: {
-  public: boolean
-  /** The step's action that sets up these names. */
+  /** Only the public names, or only the LAN ones; both when left out. */
+  public?: boolean
+  /** Only this app's names (its service ID). */
+  app?: string
+  /** The domain step's action that sets up these names. */
   action: string
-  /** Shortcut for replacing the selected records. */
+  /** Shortcut for replacing the selected records; none registers no shortcut. */
   keys?: string
   busy: boolean
   stamp?: string
+  /** Start unfolded. */
+  open?: boolean
   onRun: (action: string, input?: SetupInput) => void
 }) {
   const { data, error, refetch } = useDomainRecords()
@@ -48,7 +58,9 @@ export function DomainRecords({
     setPicked([])
   }, [stamp, refetch])
 
-  const records = data?.records.filter((r) => r.public === isPublic) ?? []
+  const records =
+    data?.records.filter((r) => (isPublic === undefined || r.public === isPublic) && (!app || r.id === app)) ?? []
+  const unused = records.filter((r) => r.state === 'unused').length
   const taken = records.filter((r) => r.state === 'taken')
   const set = records.filter((r) => r.state === 'ok').length
   const toggle = (host: string, on: boolean) => setPicked((p) => (on ? [...p, host] : p.filter((h) => h !== host)))
@@ -73,8 +85,14 @@ export function DomainRecords({
     <Collapsible
       key={taken.length > 0 ? 'in the way' : 'fine'}
       title="DNS records"
-      summary={`${set} of ${records.length} set${taken.length > 0 ? ` · ${taken.length} in the way` : ''}`}
-      defaultOpen={taken.length > 0}
+      summary={[
+        `${set} of ${records.length - unused} set`,
+        taken.length > 0 && `${taken.length} in the way`,
+        unused > 0 && `${unused} no longer used`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      defaultOpen={open || taken.length > 0}
     >
       <div className={styles.records}>
         <div className={styles.scroll}>

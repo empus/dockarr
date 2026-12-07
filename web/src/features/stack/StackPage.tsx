@@ -9,6 +9,9 @@ import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
 import { Collapsible } from '../../components/ui/Collapsible'
 import { useHotkeys } from '../../lib/hotkeys'
+import { DnsPanel } from '../dns/DnsPanel'
+import { useDnsChanges } from '../dns/useDnsChanges'
+import { useStepAction } from '../setup/useStepAction'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
@@ -23,6 +26,8 @@ export function StackPage() {
   const { data: plan } = usePlan()
   const { data: containers } = useContainers()
   const apply = useApply()
+  const dns = useDnsChanges().changes
+  const stepAction = useStepAction()
   const saveGlobal = useSaveGlobal()
   const refresh = useRefreshStack()
   const [reviewing, setReviewing] = useState(false)
@@ -60,7 +65,14 @@ export function StackPage() {
   const run = (services?: string[]) => {
     setReviewing(false)
     const title = services ? `Applying ${services.map((s) => names[s] ?? s).join(', ')}` : 'Applying all changes'
-    apply.mutate(services, { onSuccess: (id) => setTask({ id, title }) })
+    apply.mutate({ services }, { onSuccess: (id) => setTask({ id, title }) })
+  }
+  // Everything in the review: the stack's changes, then Cloudflare's DNS;
+  // or only the DNS, when the stack has no changes.
+  const runAll = () => {
+    setReviewing(false)
+    if (changes.size === 0) stepAction.run('domain', 'sync')
+    else apply.mutate({ dns: dns.length > 0 }, { onSuccess: (id) => setTask({ id, title: 'Applying all changes' }) })
   }
 
   const sharedSummary = stack.global
@@ -75,25 +87,23 @@ export function StackPage() {
         title="Stack"
         actions={
           <Button variant="primary" shortcut="a" onClick={() => setReviewing(true)}>
-            Review & apply{changes.size > 0 && ` (${changes.size})`}
+            Review & apply{changes.size + dns.length > 0 && ` (${changes.size + dns.length})`}
           </Button>
         }
       />
 
       <div className={styles.summary}>
-        {changes.size > 0 ? (
-          <Badge tone="accent">{changes.size} pending</Badge>
-        ) : plan?.unsent ? (
-          <Badge tone="accent">settings to send</Badge>
-        ) : (
-          <Badge tone="ok">in sync</Badge>
-        )}
+        {changes.size > 0 && <Badge tone="accent">{changes.size} pending</Badge>}
+        {plan?.unsent && <Badge tone="accent">settings to send</Badge>}
+        {dns.length > 0 && <Badge tone="accent">DNS to sync</Badge>}
+        {changes.size === 0 && !plan?.unsent && dns.length === 0 && <Badge tone="ok">in sync</Badge>}
         {issues.length > 0 && <Badge tone="err">{issues.length} to fix</Badge>}
         <span className="muted">
           Changes are saved as you make them, but nothing happens to running containers until you apply.
         </span>
       </div>
       <UnsentNotice onStarted={(id, title) => setTask({ id, title })} />
+      <DnsPanel records={false} hotkeys />
       {!stack.compose.available && (
         <p role="alert" className={styles.warning}>
           docker compose is not available to dockarr: {stack.compose.error}
@@ -181,12 +191,14 @@ export function StackPage() {
       <ReviewDialog
         open={reviewing}
         plan={plan}
+        dns={dns}
         names={names}
-        blocked={blocked}
-        onApply={() => run()}
+        blocked={changes.size > 0 ? blocked : undefined}
+        onApply={runAll}
         onClose={() => setReviewing(false)}
       />
       <TaskDialog taskId={task?.id ?? null} title={task?.title ?? ''} onClose={() => setTask(null)} onDone={refresh} />
+      {stepAction.dialog}
     </>
   )
 }

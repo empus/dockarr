@@ -135,6 +135,14 @@ func (c *Client) Records(ctx context.Context, zone, name string) ([]Record, erro
 	return out, err
 }
 
+// Commented returns the zone's records with this exact comment, e.g. the
+// ones dockarr created.
+func (c *Client) Commented(ctx context.Context, zone, comment string) ([]Record, error) {
+	var out []Record
+	err := c.call(ctx, http.MethodGet, "/zones/"+zone+"/dns_records?per_page=1000&comment.exact="+url.QueryEscape(comment), nil, &out)
+	return out, err
+}
+
 // CreateRecord adds a record.
 func (c *Client) CreateRecord(ctx context.Context, zone string, r Record) error {
 	return c.call(ctx, http.MethodPost, "/zones/"+zone+"/dns_records", r, nil)
@@ -176,6 +184,17 @@ func (c *Client) TunnelToken(ctx context.Context, account, id string) (string, e
 	var tok string
 	err := c.call(ctx, http.MethodGet, "/accounts/"+account+"/cfd_tunnel/"+id+"/token", nil, &tok)
 	return tok, err
+}
+
+// Ingress returns the tunnel's rules.
+func (c *Client) Ingress(ctx context.Context, account, id string) ([]Ingress, error) {
+	var out struct {
+		Config struct {
+			Ingress []Ingress `json:"ingress"`
+		} `json:"config"`
+	}
+	err := c.call(ctx, http.MethodGet, "/accounts/"+account+"/cfd_tunnel/"+id+"/configurations", nil, &out)
+	return out.Config.Ingress, err
 }
 
 // SetIngress replaces the tunnel's rules. The last rule must be a catch-all

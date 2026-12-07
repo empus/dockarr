@@ -25,8 +25,9 @@ var Helpers = []string{"flaresolverr", "unpackerr", "qbit_manage", "cleanuparr",
 
 // wireOrder is the order Wire configures in: SABnzbd first (Sonarr and
 // Radarr test its categories), then the apps, then the helpers that connect
-// to them.
-var wireOrder = append(append([]string{sabnzbd}, Apps...), "qbit_manage", "cleanuparr", "recyclarr")
+// to them, then Seerr (once it's set up), which requests from Sonarr and
+// Radarr.
+var wireOrder = append(append([]string{sabnzbd}, Apps...), "qbit_manage", "cleanuparr", "recyclarr", "seerr")
 
 // Touches reports whether applying these services (none means all) can
 // change how the apps are connected.
@@ -160,6 +161,8 @@ func (r *run) wireOne(ctx context.Context, out io.Writer, id string) error {
 		return r.wireCleanuparr(ctx, out)
 	case "recyclarr":
 		return r.syncRecyclarr(ctx, out)
+	case "seerr":
+		return r.wireSeerr(ctx, out)
 	}
 	return r.wireArr(ctx, out, id)
 }

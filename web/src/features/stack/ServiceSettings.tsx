@@ -6,7 +6,7 @@ import styles from './ServiceSettings.module.css'
 export function ServiceSettings({ svc }: { svc: ServiceView }) {
   const save = useSaveService()
   return (
-    <>
+    <div>
       {svc.notes && <p className={styles.notes}>{svc.notes}</p>}
       {svc.settings.length > 0 ? (
         <SettingsForm
@@ -18,6 +18,6 @@ export function ServiceSettings({ svc }: { svc: ServiceView }) {
       ) : (
         <p className="muted">It has no settings of its own.</p>
       )}
-    </>
+    </div>
   )
 }
