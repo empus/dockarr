@@ -53,6 +53,7 @@ export function DomainPanel({
   const states = ready ? stageStates([namesDone, publicDone, done]) : (['todo', 'todo', 'todo'] as const)
 
   const names = seerr?.settings.filter((s) => s.key === 'subdomain' || s.key === 'aliases') ?? []
+  const tunnelName = svc(TUNNEL)?.settings.filter((s) => s.key === 'tunnel_name') ?? []
   const lanIP = stack.global.find((s) => s.key === 'lan_ip')?.value
   const saved = () => onChange()
   const failedSave = () => {} // the form shows the mutation's error
@@ -135,6 +136,11 @@ export function DomainPanel({
               settings={names}
               saving={saveService.isPending}
               onSave={(values) => saveService.mutateAsync({ id: 'seerr', values }).then(saved, failedSave)}
+            />
+            <SettingsForm
+              settings={tunnelName}
+              saving={saveService.isPending}
+              onSave={(values) => saveService.mutateAsync({ id: TUNNEL, values }).then(saved, failedSave)}
             />
             <div className={styles.row}>
               <Button

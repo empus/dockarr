@@ -20,12 +20,10 @@ import (
 // the LAN) and, optionally, a Cloudflare tunnel that publishes Seerr to the
 // internet (domain_tunnel.go).
 
-const (
-	tunnelName = "dockarr"
-	managedBy  = "managed by dockarr" // the comment on records dockarr creates; it changes only those
-)
+const managedBy = "managed by dockarr" // the comment on records dockarr creates; it changes only those
 
 var (
+	tunnelPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 	labelPattern  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )
