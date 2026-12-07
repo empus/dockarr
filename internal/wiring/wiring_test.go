@@ -32,6 +32,7 @@ type fakeArr struct {
 	key       string
 	host      map[string]any
 	mm        map[string]any
+	naming    map[string]any
 	roots     []map[string]any
 	providers map[string][]provider
 	tags      []map[string]any
@@ -40,8 +41,9 @@ type fakeArr struct {
 
 func newFakeArr(key string) *fakeArr {
 	return &fakeArr{key: key, nextID: 1, providers: map[string][]provider{},
-		host: map[string]any{"id": 1.0, "username": "", "password": "", "bindAddress": "*"},
-		mm:   map[string]any{"id": 1.0, "recycleBin": "", "copyUsingHardlinks": true, "setPermissionsLinux": false, "deleteEmptyFolders": false}}
+		host:   map[string]any{"id": 1.0, "username": "", "password": "", "bindAddress": "*"},
+		mm:     map[string]any{"id": 1.0, "recycleBin": "", "copyUsingHardlinks": true, "setPermissionsLinux": false, "deleteEmptyFolders": false},
+		naming: map[string]any{"id": 1.0, "renameEpisodes": false, "renameMovies": false, "standardEpisodeFormat": "{Series Title}"}}
 }
 
 var schemas = map[string]string{"downloadclient": "QBittorrent", "applications": "Sonarr Radarr", "indexerProxy": "FlareSolverr"}
@@ -84,6 +86,11 @@ func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.mm = body
 		}
 		reply(f.mm)
+	case parts[0] == "config" && parts[1] == "naming":
+		if r.Method == http.MethodPut {
+			f.naming = body
+		}
+		reply(f.naming)
 	case path == "/rootfolder":
 		if r.Method == http.MethodPost {
 			f.roots = append(f.roots, map[string]any{"path": body["path"], "accessible": true})
@@ -261,6 +268,9 @@ func TestWireAndCheck(t *testing.T) {
 	if son.mm["recycleBin"] != "/data/Recycle" || son.host["username"] != "admin" {
 		t.Errorf("sonarr mm = %v, host = %v", son.mm, son.host)
 	}
+	if son.naming["renameEpisodes"] != true || fakes["radarr"].naming["renameMovies"] != true || son.naming["standardEpisodeFormat"] != "{Series Title}" {
+		t.Errorf("naming: sonarr %v, radarr %v", son.naming, fakes["radarr"].naming)
+	}
 	pr := fakes["prowlarr"]
 	if apps := pr.providers["applications"]; len(apps) != 2 || apps[0].field("baseUrl") != "http://sonarr:8989" || apps[1].field("prowlarrUrl") != "http://prowlarr:9696" {
 		t.Errorf("prowlarr apps = %v", apps)
@@ -297,4 +307,25 @@ func TestWireAndCheck(t *testing.T) {
 func md5hex(s string) string {
 	sum := md5.Sum([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+func TestFingerprint(t *testing.T) {
+	cfg := &stack.Config{
+		Global:   map[string]string{"recycle_days": "7", "domain": "example.com"},
+		Services: map[string]*stack.ServiceConfig{"sonarr": {Enabled: true, Values: map[string]string{"rename": "true"}}},
+	}
+	before := Fingerprint(cfg)
+	cfg.Global["domain"] = "example.org" // not sent to the apps
+	if Fingerprint(cfg) != before {
+		t.Error("an unwired setting changed the fingerprint")
+	}
+	cfg.Services["sonarr"].Values["rename"] = "false"
+	if Fingerprint(cfg) == before {
+		t.Error("an app setting didn't change the fingerprint")
+	}
+	cfg.Services["sonarr"].Values["rename"] = "true"
+	cfg.Global["recycle_days"] = "30"
+	if Fingerprint(cfg) == before {
+		t.Error("a shared setting didn't change the fingerprint")
+	}
 }

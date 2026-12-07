@@ -70,9 +70,19 @@ func TestSyncQbit(t *testing.T) {
 	if err := s.SyncQbit(context.Background(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"listen_port":61467,"current_network_interface":"tun0","random_port":false,"upnp":false}`
+	want := `{"listen_port":61467,"current_network_interface":"tun0","random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":3}`
 	if posted != want {
 		t.Fatalf("posted %s, want %s", posted, want)
+	}
+	ctx := context.Background()
+	if unsent, err := s.Unsent(ctx); err != nil || unsent {
+		t.Fatalf("Unsent right after syncing = %v, %v", unsent, err)
+	}
+	if err := s.stack.UpdateService(ctx, "qbittorrent", nil, map[string]string{"max_active_downloads": "5"}); err != nil {
+		t.Fatal(err)
+	}
+	if unsent, err := s.Unsent(ctx); err != nil || !unsent {
+		t.Fatalf("Unsent after a changed setting = %v, %v", unsent, err)
 	}
 	if !TouchesQbit([]string{"gluetun"}) || !TouchesQbit(nil) || TouchesQbit([]string{"sonarr"}) {
 		t.Fatal("TouchesQbit: gluetun, qbittorrent and a full apply restart qBittorrent; sonarr doesn't")

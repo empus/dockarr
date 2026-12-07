@@ -234,15 +234,26 @@ const vpnInterface = "tun0"
 
 // syncPort does what gluetun's port forwarding up command does: sets
 // qBittorrent's listen port to the forwarded port, on the tunnel's interface.
-func (s *Service) syncPort(ctx context.Context, w io.Writer, _ *env, _ Input) error {
+func (s *Service) syncPort(ctx context.Context, w io.Writer, e *env, _ Input) error {
 	port := s.forwardedPort(ctx)
 	if port == 0 {
 		return errors.New("gluetun has no forwarded port yet")
 	}
-	fmt.Fprintf(w, "Setting qBittorrent's listen port to %d, on the VPN's interface %s\n", port, vpnInterface)
-	prefs := fmt.Sprintf(`{"listen_port":%d,"current_network_interface":%q,"random_port":false,"upnp":false}`, port, vpnInterface)
-	_, err := s.qbitAPI(ctx, "app/setPreferences", "--post-data=json="+prefs)
-	return err
+	if e == nil {
+		var err error
+		if e, err = s.env(ctx); err != nil {
+			return err
+		}
+	}
+	max, _ := strconv.Atoi(e.service(qbit, "max_active_downloads"))
+	fmt.Fprintf(w, "Setting qBittorrent's listen port to %d, on the VPN's interface %s, and %d active downloads\n", port, vpnInterface, max)
+	prefs := fmt.Sprintf(`{"listen_port":%d,"current_network_interface":%q,"random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":%d}`,
+		port, vpnInterface, max)
+	if _, err := s.qbitAPI(ctx, "app/setPreferences", "--post-data=json="+prefs); err != nil {
+		return err
+	}
+	s.note(ctx, w, qbitKey, qbitFingerprint(e))
+	return nil
 }
 
 // TouchesQbit reports whether applying these services (none means all) can

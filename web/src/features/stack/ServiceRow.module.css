@@ -76,12 +76,6 @@
   background: var(--bg);
 }
 
-.notes {
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 @media (max-width: 640px) {
   .main {
     flex-wrap: wrap;

@@ -527,6 +527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stack/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the current settings to the running apps, without restarting them */
+        post: operations["connect-apps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stack/global": {
         parameters: {
             query?: never;
@@ -1315,11 +1332,11 @@ export interface components {
             /** @description PublicKeyCredential.toJSON() from the browser */
             credential: unknown;
         };
-        Plan: {
+        PlanView: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/api/schemas/Plan.json
+             * @example https://example.com/api/schemas/PlanView.json
              */
             readonly $schema?: string;
             changes: components["schemas"]["Change"][];
@@ -1328,6 +1345,8 @@ export interface components {
             /** @description Unified diff of the compose file (secrets live in separate env files) */
             diff: string;
             issues: components["schemas"]["Issue"][];
+            /** @description Settings changed since dockarr last sent them to the apps; connect the apps to send them */
+            unsent: boolean;
         };
         Play: {
             friendly_name: string;
@@ -3359,6 +3378,35 @@ export interface operations {
             };
         };
     };
+    "connect-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "update-stack-global": {
         parameters: {
             query?: never;
@@ -3414,7 +3462,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["PlanView"];
                 };
             };
             /** @description Error */

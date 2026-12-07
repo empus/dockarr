@@ -13,6 +13,7 @@ import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
 import { SettingsForm } from './SettingsForm'
+import { UnsentNotice } from './UnsentNotice'
 import { categoryLabels } from './categories'
 import styles from './StackPage.module.css'
 
@@ -80,12 +81,19 @@ export function StackPage() {
       />
 
       <div className={styles.summary}>
-        {changes.size > 0 ? <Badge tone="accent">{changes.size} pending</Badge> : <Badge tone="ok">in sync</Badge>}
+        {changes.size > 0 ? (
+          <Badge tone="accent">{changes.size} pending</Badge>
+        ) : plan?.unsent ? (
+          <Badge tone="accent">settings to send</Badge>
+        ) : (
+          <Badge tone="ok">in sync</Badge>
+        )}
         {issues.length > 0 && <Badge tone="err">{issues.length} to fix</Badge>}
         <span className="muted">
           Changes are saved as you make them, but nothing happens to running containers until you apply.
         </span>
       </div>
+      <UnsentNotice onStarted={(id, title) => setTask({ id, title })} />
       {!stack.compose.available && (
         <p role="alert" className={styles.warning}>
           docker compose is not available to dockarr: {stack.compose.error}

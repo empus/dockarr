@@ -63,9 +63,11 @@ Steps link to each app's own web UI. Sign in to any of them with the app login.
 
 dockarr sets up the apps so they work together without configuring them by hand. It does this in step 8 (and the Usenet and Plex steps) and again after every **Apply** that touches an app, so a changed setting (a new password, a renamed folder) reaches every app.
 
+Some settings only reach the apps this way and change nothing in `compose.yaml`: the library folders, categories and recycle bin, SABnzbd's Usenet server, Bazarr's OpenSubtitles login, qBittorrent's download limit, and Sonarr's and Radarr's **Rename** settings. After you change one, the Stack page (and the app's Settings tab) says so and offers **Connect apps** (`w`), which sends them to the running apps without restarting anything. dockarr notes what it last sent, so it knows. qBittorrent's login and folders are written to its config file while it's stopped, so they change only with **Deploy and configure** in Setup → qBittorrent.
+
 | App | What dockarr sets |
 |---|---|
-| **Sonarr, Radarr** | The app login. The library folder (`tv`, `movies`) as root folder. qBittorrent as download client, with the TV or movie category. A recycle bin (`/data/recycle`, emptied after 30 days), so deleted or replaced files can be recovered. Hardlinks instead of copies. Permission changes and empty-folder clean-up off, so existing files keep their owner and permissions |
+| **Sonarr, Radarr** | The app login. The library folder (`tv`, `movies`) as root folder. qBittorrent as download client, with the TV or movie category. A recycle bin (`/data/recycle`, emptied after 30 days), so deleted or replaced files can be recovered. Hardlinks instead of copies. Permission changes and empty-folder clean-up off, so existing files keep their owner and permissions. Renaming of imported files (*Rename Episodes*, *Rename Movies*) on, so new files get the apps' standard names; turn it off with the app's **Rename** setting. Files already in the library keep their names |
 | **Prowlarr** | The app login. Sonarr and Radarr as apps, with full sync: indexers you add in Prowlarr appear in both. FlareSolverr as a proxy for indexers you tag `flaresolverr` |
 | **Bazarr** | The app login. Connections to Sonarr and Radarr. English subtitles: English turned on, an *English* language profile, used by default for new series and movies, and subtitle sources that need no account (subtitles inside the media file, Gestdown and TVsubtitles for TV, YIFY Subtitles for movies), plus OpenSubtitles.com when you give it a login. Languages, profiles and sources you add yourself are kept, and so are your own default profiles |
 | **Sonarr, Radarr** (more) | SABnzbd as a second download client, when it's on. A Plex connection that has Plex rescan what they import, rename or delete, once Plex is set up |
@@ -142,6 +144,7 @@ Selecting an app opens its detail page:
 |---|---|
 | **Logs** (`1`) | The last 500 lines, then new lines as they arrive. Filter text with highlighted matches, level chips (info, warn, error, debug), follow (`f`), wrap (`w`), full width (`x`, the arrows button), and download. Scrolling up pauses follow. While a filter or a level hides lines, the filter box turns orange with a match count and a clear button, and the chosen level's chip takes its colour; switched-on toggles are orange too. |
 | **Info** (`2`) | Networks, published ports, restart policy, and mounts |
+| **Settings** (`3`) | The app's own settings, the same as on the Stack page. A pending change shows with **Apply** (`a`) for just this app, and settings not yet sent to the apps with **Connect apps** (`w`). Links lead to the shared settings on the Stack page and to the app's Setup step, for its tests and sign-ins |
 
 - The **Resources** panel shows live CPU and memory graphs, with memory against its limit. On a phone, it and the container details come above the logs.
 - **Wide** (`x`) on the logs gives them the full window width and moves the side panels below them. Press it again, or **Narrow**, to go back. The choice is remembered in this browser.
@@ -177,6 +180,7 @@ Changes are saved as you make them, but **nothing happens to running containers 
 ### Review and apply
 
 - The header shows how many changes are pending. **Review & apply** (`a`) shows each change (add, update, remove, or secrets only), anything that needs fixing first, and the exact `compose.yaml` diff. Secret values are never shown in the diff.
+- **Connect apps** (`w`) appears when settings changed that make no compose change (see [App wiring](#app-wiring)); the header then says *settings to send*.
 - **Apply all** applies every pending change. An app's own **Apply** button applies just that app, plus any app it depends on that isn't deployed yet (applying qBittorrent also deploys gluetun).
 - The output of `docker compose` streams into a dialog. You can close it; the apply carries on. When the apply touches an app dockarr connects (Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, SABnzbd, FlareSolverr, qbit_manage, Cleanuparr, Recyclarr), dockarr then [wires the apps](#app-wiring) again, in the same output.
 - Turning an app on or off, or changing a subdomain, also changes Traefik's routes (a config file in its app data), so Traefik shows a pending change too.
@@ -199,7 +203,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `g o` / `g w` / `g a` / `g c` / `g t` / `g s` | Go to Overview / Setup / Apps / Statistics / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
-| `1`–`9` | Focus a numbered panel (on app pages, `1`/`2` switch tabs) |
+| `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |
 | `/` | Focus the page's filter box |
 | `s` / `r` / `u` | On an app page: start or stop, restart, update |
 | `a` | On the Stack page: review and apply changes |
@@ -207,6 +211,8 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `e` | On the Stack page: show or hide the shared settings |
 | `x` | On an app's logs: full width or back |
 | `v` | On the Apps page: table or cards |
+| `w` | On the Stack page or an app's Settings tab: connect apps (send changed settings) |
+| `a` | On an app's Settings tab: apply that app's pending change |
 | `o` / `u` / `m` / `h` | On the Statistics page: Overview / Users / Media / History |
 | `d` / `t` | On the Statistics page: choose dates / switch between plays and watch time |
 | `b` / `n` / `p` | On the Statistics page: back to all users / next / previous page of history |

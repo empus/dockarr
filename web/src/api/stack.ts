@@ -5,7 +5,7 @@ import type { components } from './schema'
 export type StackView = components['schemas']['StackOutputBody']
 export type ServiceView = components['schemas']['ServiceView']
 export type SettingView = components['schemas']['SettingView']
-export type Plan = components['schemas']['Plan']
+export type Plan = components['schemas']['PlanView']
 export type TaskInfo = components['schemas']['Info']
 
 const keys = {
@@ -72,6 +72,13 @@ export function useApply() {
   return useMutation({
     mutationFn: (services?: string[]) =>
       unwrap(api.POST('/api/stack/apply', { body: { services } })).then((r) => r.taskId),
+  })
+}
+
+/** Sends the current settings to the running apps, restarting nothing. Resolves to the task ID. */
+export function useConnect() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/stack/connect')).then((r) => r.taskId),
   })
 }
 

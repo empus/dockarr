@@ -252,7 +252,7 @@ func (s *Service) setupPlex(ctx context.Context, w io.Writer, e *env, in Input) 
 	if err := s.deploy(ctx, w, e, "tautulli"); err != nil {
 		return err
 	}
-	return s.wirer.Wire(ctx, w, s.folders(e))
+	return s.wire(ctx, w, e)
 }
 
 // startPlex deploys Plex, claiming it for the account on its first start,
