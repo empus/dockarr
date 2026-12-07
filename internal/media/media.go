@@ -1,8 +1,9 @@
 // Package media gathers what each app knows about one film, show or other
 // library item for its details panel: Plex's metadata and file, Tautulli's
 // plays, Sonarr's or Radarr's view of it, and Seerr's request. An item is
-// named by its Plex rating key or by its ID in Sonarr or Radarr; the other
-// apps are found through its TVDB, TMDB or IMDb ID.
+// named by its Plex rating key, its ID in Sonarr or Radarr, or its TMDB ID
+// (through Seerr); the other apps are found through its TVDB, TMDB or IMDb
+// ID.
 package media
 
 import (
@@ -25,17 +26,20 @@ const (
 	Radarr = "radarr"
 )
 
-// Ref names an item: by its Plex rating key, or by its series' or film's ID
-// in Sonarr or Radarr (with an episode's ID in Sonarr).
+// Ref names an item: by its Plex rating key, by its series' or film's ID
+// in Sonarr or Radarr (with an episode's ID in Sonarr), or by its TMDB ID
+// and type (movie or tv), as Seerr knows it.
 type Ref struct {
 	Plex    string
 	App     string
 	ID      int
 	Episode int
+	TMDB    int
+	Type    string
 }
 
 func (r Ref) key() string {
-	return fmt.Sprintf("%s|%s|%d|%d", r.Plex, r.App, r.ID, r.Episode)
+	return fmt.Sprintf("%s|%s|%d|%d|%d|%s", r.Plex, r.App, r.ID, r.Episode, r.TMDB, r.Type)
 }
 
 // ErrNotFound means the app that names the item doesn't have it.
@@ -84,8 +88,9 @@ type lookup struct {
 	show bool              // a show, season or episode (else a film)
 	// The episode's season and number, to find it in the other app.
 	season, episode int
-	episodeID       int // in Sonarr
-	profileID       int // the series' or film's quality profile
+	episodeID       int  // in Sonarr
+	profileID       int  // the series' or film's quality profile
+	seerrRead       bool // Seerr named the item, so its request is known
 	mu              sync.Mutex
 }
 
@@ -139,8 +144,18 @@ func (s *Service) Lookup(ctx context.Context, ref Ref) (Details, error) {
 			return Details{}, err
 		}
 		l.findInPlex(ctx)
+	case ref.TMDB > 0:
+		l.ids["tmdb"], l.show, l.d.Kind = strconv.Itoa(ref.TMDB), ref.Type == "tv", "movie"
+		if l.show {
+			l.d.Kind = "show"
+		}
+		if err := l.fromSeerr(ctx); err != nil {
+			return Details{}, err
+		}
+		l.fromArr(ctx)
+		l.findInPlex(ctx)
 	default:
-		return Details{}, errors.New("name an item by its Plex key, or its Sonarr or Radarr ID")
+		return Details{}, errors.New("name an item by its Plex key, its Sonarr or Radarr ID, or its TMDB ID")
 	}
 
 	var wg sync.WaitGroup

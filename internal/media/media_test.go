@@ -67,7 +67,8 @@ func TestLookupPlexMovie(t *testing.T) {
 			"year":2023,"summary":"The bomb.","duration":10800000,"contentRating":"R","thumb":"/library/metadata/42/thumb/1",
 			"rating":9.3,"ratingImage":"rottentomatoes://image.rating.ripe","librarySectionTitle":"Movies","addedAt":1700000000,
 			"Genre":[{"tag":"Drama"}],"Director":[{"tag":"Christopher Nolan"}],"Role":[{"tag":"Cillian Murphy"}],
-			"Guid":[{"id":"imdb://tt15398776"},{"id":"tmdb://872585"}],
+			"guid":"plex://movie/5d776d1847dd6e001f6f2f11","Guid":[{"id":"imdb://tt15398776"},{"id":"tmdb://872585"}],
+			"Rating":[{"image":"imdb://image.rating","value":8.3,"type":"audience"}],
 			"Media":[{"videoResolution":"1080","videoCodec":"hevc","audioCodec":"eac3","audioChannels":6,"Part":[{"size":9400000000}]}]}]}}`,
 	})
 	radarr := fake(t, map[string]string{
@@ -185,6 +186,31 @@ func TestLookupSonarrEpisode(t *testing.T) {
 	}
 	if links["sonarr"] != "/series/severance" || !strings.HasSuffix(links["plex"], "%2Flibrary%2Fmetadata%2F915") {
 		t.Errorf("links: %v", links)
+	}
+}
+
+// A request no other app has yet is described by Seerr.
+func TestLookupSeerrRequest(t *testing.T) {
+	seerr := fake(t, map[string]string{
+		"/api/v1/tv/95396": `{"name":"Severance","overview":"Work.","firstAirDate":"2022-02-17","episodeRunTime":[50],
+			"posterPath":"/sev.jpg","voteAverage":8.4,"genres":[{"name":"Drama"}],"networks":[{"name":"Apple TV+"}],
+			"externalIds":{"imdbId":"tt11280740","tvdbId":371980},"credits":{"cast":[{"name":"Adam Scott"}]},
+			"mediaInfo":{"requests":[{"status":1,"createdAt":"2026-12-01T09:00:00Z","requestedBy":{"displayName":"sam"}}]}}`,
+	})
+	sonarr := fake(t, map[string]string{"/api/v3/series?tvdbId=371980": `[]`})
+	d, err := service(t, nil, sonarr, nil, seerr, nil).Lookup(context.Background(), Ref{TMDB: 95396, Type: "tv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Kind != "show" || d.Title != "Severance" || d.Year != 2022 || d.Minutes != 50 || d.Studio != "Apple TV+" ||
+		d.Poster != "https://image.tmdb.org/t/p/w342/sev.jpg" || len(d.Cast) != 1 || ratings(d) != "TMDB 8.4" {
+		t.Errorf("basics: %+v", d)
+	}
+	if d.Request == nil || d.Request.By != "sam" || d.Request.Status != "pending" || d.Series != nil {
+		t.Errorf("request %+v, series %+v", d.Request, d.Series)
+	}
+	if len(d.Links) != 1 || d.Links[0].URL != "/tv/95396" || len(d.Errors) != 0 {
+		t.Errorf("links %+v, errors %v", d.Links, d.Errors)
 	}
 }
 

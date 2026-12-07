@@ -858,7 +858,7 @@
             "$ref": "#/components/schemas/PlexInfo"
           },
           "poster": {
-            "description": "A dockarr URL for its poster",
+            "description": "A URL for its poster: dockarr's, or TMDB's for an item only Seerr has",
             "type": "string"
           },
           "rated": {
@@ -3077,6 +3077,11 @@
           "title": {
             "type": "string"
           },
+          "tmdbId": {
+            "description": "The film's or show's TMDB ID",
+            "format": "int64",
+            "type": "integer"
+          },
           "type": {
             "enum": [
               "movie",
@@ -3090,6 +3095,7 @@
         },
         "required": [
           "id",
+          "tmdbId",
           "type",
           "title",
           "status",
@@ -7189,7 +7195,7 @@
     },
     "/api/media": {
       "get": {
-        "description": "Name the item by its Plex rating key, or by its series' or film's ID in Sonarr or Radarr (with an episode's ID in Sonarr). The other apps are found through its TVDB, TMDB or IMDb ID. Cached for two minutes.",
+        "description": "Name the item by its Plex rating key, by its series' or film's ID in Sonarr or Radarr (with an episode's ID in Sonarr), or by its TMDB ID and type, as Seerr knows it. The other apps are found through its TVDB, TMDB or IMDb ID. Cached for two minutes.",
         "operationId": "get-media",
         "parameters": [
           {
@@ -7241,6 +7247,33 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The film's or show's TMDB ID",
+            "explode": false,
+            "in": "query",
+            "name": "tmdb",
+            "schema": {
+              "description": "The film's or show's TMDB ID",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "With tmdb: a film or a show",
+            "explode": false,
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "With tmdb: a film or a show",
+              "enum": [
+                "movie",
+                "tv",
+                ""
+              ],
+              "type": "string"
             }
           }
         ],

@@ -136,6 +136,64 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 	return out, nil
 }
 
+// grabs reads the app's latest n grabs by download ID, to name torrents it
+// has already imported: they've left its queue but still seed.
+func (a arr) grabs(ctx context.Context, n int) (map[string]MediaInfo, error) {
+	q := url.Values{"page": {"1"}, "pageSize": {strconv.Itoa(n)}, "sortKey": {"date"}, "sortDirection": {"descending"},
+		"eventType": {"1"}} // grabbed
+	if a.app == Sonarr {
+		q.Set("includeSeries", "true")
+		q.Set("includeEpisode", "true")
+	} else {
+		q.Set("includeMovie", "true")
+	}
+	var res struct {
+		Records []struct {
+			DownloadID string            `json:"downloadId"`
+			Quality    quality           `json:"quality"`
+			Data       map[string]string `json:"data"`
+			SeriesID   int               `json:"seriesId"`
+			MovieID    int               `json:"movieId"`
+			Episode    *episode          `json:"episode"`
+			Series     *series           `json:"series"`
+			Movie      *movie            `json:"movie"`
+		} `json:"records"`
+	}
+	if err := a.get(ctx, "/history?"+q.Encode(), &res); err != nil {
+		return nil, err
+	}
+	media := map[string]MediaInfo{}
+	eps := map[string][]episode{}
+	for _, r := range res.Records {
+		key := strings.ToLower(r.DownloadID)
+		if key == "" {
+			continue
+		}
+		if _, ok := media[key]; !ok {
+			m := MediaInfo{App: a.app, ItemID: r.SeriesID + r.MovieID, Quality: r.Quality.Quality.Name,
+				Indexer: r.Data["indexer"], State: "imported", Health: "ok", Messages: []string{}}
+			switch {
+			case r.Movie != nil:
+				m.Title = r.Movie.title()
+			case r.Series != nil:
+				m.Title = r.Series.Title
+			}
+			media[key] = m
+		}
+		if r.Episode != nil {
+			eps[key] = append(eps[key], *r.Episode)
+		}
+	}
+	for key, m := range media {
+		m.Detail = episodes(eps[key])
+		if len(eps[key]) == 1 {
+			m.EpisodeID = eps[key][0].ID
+		}
+		media[key] = m
+	}
+	return media, nil
+}
+
 func (r queueRecord) item() Download {
 	it := Download{ID: r.DownloadID, Client: Sab, Name: r.Title, Status: r.Status, Size: int64(r.Size),
 		Done: int64(r.Size - r.SizeLeft), ETA: timespan(r.TimeLeft), Message: r.ErrorMessage}

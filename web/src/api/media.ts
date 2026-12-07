@@ -5,9 +5,11 @@ import type { components } from './schema'
 export type MediaDetails = components['schemas']['Details']
 export type MediaLink = components['schemas']['Link']
 
-/** An item, named by its Plex rating key or by its series' or film's ID in
- *  Sonarr or Radarr (with an episode's ID in Sonarr). */
-export type MediaRef = { plex: string } | { app: 'sonarr' | 'radarr'; id: number; episode?: number }
+/** An item, named by its Plex rating key, by its series' or film's ID in
+ *  Sonarr or Radarr (with an episode's ID in Sonarr), or by its TMDB ID as
+ *  Seerr knows it. */
+export type MediaRef =
+  { plex: string } | { app: 'sonarr' | 'radarr'; id: number; episode?: number } | { tmdb: number; type: 'movie' | 'tv' }
 
 /** What the page already shows about an item, while its details load. */
 export type MediaPreview = { title: string; subtitle?: string; poster?: string }

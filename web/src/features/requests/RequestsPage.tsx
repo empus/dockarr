@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Pager } from '../../components/ui/Pager'
 import { Segmented } from '../../components/ui/Segmented'
 import { formatAgo, formatCount } from '../../lib/format'
+import { MediaButton, MediaEye, PosterEye } from '../media/MediaButton'
 import styles from './RequestsPage.module.css'
 
 const filters: { value: RequestFilter; label: string }[] = [
@@ -86,17 +87,30 @@ export function RequestsPage() {
             const busy = decide.isPending && decide.variables?.id === r.id
             const m = media[r.media]
             const [label, tone] = status[r.status]
+            const details = {
+              item: { tmdb: r.tmdbId, type: r.type },
+              preview: { title: r.title, subtitle: r.year, poster: r.poster ? poster(r.poster) : undefined },
+            }
             return (
               <li key={r.id} className={styles.item}>
-                {r.poster ? (
-                  <img className={styles.poster} src={poster(r.poster)} alt="" loading="lazy" />
-                ) : (
-                  <div className={styles.poster} aria-hidden />
-                )}
+                <MediaButton {...details} decorative>
+                  <PosterEye>
+                    {r.poster ? (
+                      <img className={styles.poster} src={poster(r.poster)} alt="" loading="lazy" />
+                    ) : (
+                      <span className={styles.poster} aria-hidden />
+                    )}
+                  </PosterEye>
+                </MediaButton>
                 <div className={styles.body}>
                   <div className={styles.title}>
-                    {r.title}
-                    {r.year && <span className="muted"> ({r.year})</span>}
+                    <MediaButton {...details}>
+                      <strong>
+                        {r.title}
+                        {r.year && <span className="muted"> ({r.year})</span>}
+                      </strong>
+                      <MediaEye />
+                    </MediaButton>
                   </div>
                   <div className={`muted ${styles.meta}`}>
                     {[

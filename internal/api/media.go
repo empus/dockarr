@@ -18,8 +18,9 @@ func (s *Server) registerMedia() {
 	huma.Register(s.api, huma.Operation{
 		OperationID: "get-media", Method: http.MethodGet, Path: "/api/media", Tags: []string{"media"},
 		Summary: "What every app knows about one film, show, episode or other item",
-		Description: "Name the item by its Plex rating key, or by its series' or film's ID in Sonarr or Radarr " +
-			"(with an episode's ID in Sonarr). The other apps are found through its TVDB, TMDB or IMDb ID. " +
+		Description: "Name the item by its Plex rating key, by its series' or film's ID in Sonarr or Radarr " +
+			"(with an episode's ID in Sonarr), or by its TMDB ID and type, as Seerr knows it. " +
+			"The other apps are found through its TVDB, TMDB or IMDb ID. " +
 			"Cached for two minutes.",
 		Security: secured, Errors: []int{404, 422, 502},
 	}, func(ctx context.Context, in *struct {
@@ -27,11 +28,19 @@ func (s *Server) registerMedia() {
 		App     string `query:"app" enum:"sonarr,radarr," doc:"The app that names the item by id"`
 		ID      int    `query:"id" minimum:"0" doc:"The series' or film's ID in the app"`
 		Episode int    `query:"episode" minimum:"0" doc:"An episode's ID in Sonarr"`
+		TMDB    int    `query:"tmdb" minimum:"0" doc:"The film's or show's TMDB ID"`
+		Type    string `query:"type" enum:"movie,tv," doc:"With tmdb: a film or a show"`
 	}) (*struct{ Body media.Details }, error) {
-		if (in.Plex == "") == (in.App == "" || in.ID == 0) || (in.Episode > 0 && in.App != media.Sonarr) {
-			return nil, huma.Error422UnprocessableEntity("give plex, or app and id (and episode only for Sonarr)")
+		named := 0
+		for _, ok := range []bool{in.Plex != "", in.App != "" && in.ID > 0, in.TMDB > 0 && in.Type != ""} {
+			if ok {
+				named++
+			}
 		}
-		d, err := s.media.Lookup(ctx, media.Ref{Plex: in.Plex, App: in.App, ID: in.ID, Episode: in.Episode})
+		if named != 1 || (in.Episode > 0 && in.App != media.Sonarr) {
+			return nil, huma.Error422UnprocessableEntity("give plex, app and id (and episode only for Sonarr), or tmdb and type")
+		}
+		d, err := s.media.Lookup(ctx, media.Ref{Plex: in.Plex, App: in.App, ID: in.ID, Episode: in.Episode, TMDB: in.TMDB, Type: in.Type})
 		return &struct{ Body media.Details }{d}, mediaErr(err)
 	})
 

@@ -66,6 +66,11 @@ type Metadata struct {
 		ID string `json:"id"`
 	} `json:"Guid"`
 	Media []Media `json:"Media"`
+	// Plex also sends "guid" (its own ID, a string) and "Rating" (a list).
+	// Go matches JSON names regardless of case, so without fields of their
+	// own they'd land in Guid and rating, and fail to decode.
+	PlexGUID string     `json:"guid"`
+	Ratings  []struct{} `json:"Rating"`
 }
 
 // IDs returns the item's IDs in other databases, by scheme: tvdb, tmdb, imdb.

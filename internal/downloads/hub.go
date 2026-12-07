@@ -29,9 +29,13 @@ type Hub struct {
 
 	mu   sync.Mutex
 	subs map[chan Snapshot]struct{}
-	last Snapshot
-	stop context.CancelFunc
-	poke chan struct{}
+	// grabbed is Sonarr's and Radarr's latest grabs by download ID, read
+	// every grabsEvery, to name what's seeding.
+	grabbed   map[string]MediaInfo
+	grabbedAt time.Time
+	last      Snapshot
+	stop      context.CancelFunc
+	poke      chan struct{}
 }
 
 // New returns a hub that finds the apps with locate.
@@ -128,9 +132,17 @@ func (h *Hub) publish(snap Snapshot) {
 
 // arrQueues is what Sonarr's and Radarr's queues hold, by download ID.
 type arrQueues struct {
-	byID   map[string]*tracked
-	errors []string
+	byID    map[string]*tracked
+	grabbed map[string]MediaInfo
+	errors  []string
 }
+
+const (
+	// grabsEvery is how often the apps' grab history is read, and grabsRead
+	// how many of each app's latest grabs.
+	grabsEvery = 5 * time.Minute
+	grabsRead  = 1000
+)
 
 // read reads the clients, and the apps' queues unless given, and joins them.
 func (h *Hub) read(ctx context.Context, queues *arrQueues) (Snapshot, *arrQueues) {
@@ -186,14 +198,20 @@ func (h *Hub) read(ctx context.Context, queues *arrQueues) (Snapshot, *arrQueues
 		snap.Clients = append(snap.Clients, r.client)
 		snap.Items = append(snap.Items, r.items...)
 	}
-	snap.Items = join(snap.Items, queues.byID, read)
+	snap.Items = join(snap.Items, queues, read)
 	return snap, queues
 }
 
-// queues reads Sonarr's and Radarr's queues; an app that's off or can't be
-// read adds nothing.
+// queues reads Sonarr's and Radarr's queues, and every few minutes their
+// grabs; an app that's off or can't be read adds nothing.
 func (h *Hub) queues(ctx context.Context) *arrQueues {
-	out := &arrQueues{byID: map[string]*tracked{}, errors: []string{}}
+	h.mu.Lock()
+	grabbed, stale := h.grabbed, time.Since(h.grabbedAt) >= grabsEvery
+	if stale {
+		h.grabbedAt, grabbed = time.Now(), map[string]MediaInfo{}
+	}
+	h.mu.Unlock()
+	out := &arrQueues{byID: map[string]*tracked{}, grabbed: grabbed, errors: []string{}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, id := range []string{Sonarr, Radarr} {
@@ -202,6 +220,10 @@ func (h *Hub) queues(ctx context.Context) *arrQueues {
 			var q map[string]*tracked
 			if err == nil {
 				q, err = a.queue(ctx)
+			}
+			var g map[string]MediaInfo
+			if err == nil && stale {
+				g, _ = a.grabs(ctx, grabsRead) // only names what's seeding: tried again later
 			}
 			mu.Lock()
 			defer mu.Unlock()
@@ -214,9 +236,17 @@ func (h *Hub) queues(ctx context.Context) *arrQueues {
 			for k, t := range q {
 				out.byID[k] = t
 			}
+			for k, m := range g {
+				out.grabbed[k] = m
+			}
 		})
 	}
 	wg.Wait()
+	if stale {
+		h.mu.Lock()
+		h.grabbed = out.grabbed
+		h.mu.Unlock()
+	}
 	slices.Sort(out.errors)
 	return out
 }
@@ -229,11 +259,13 @@ func (h *Hub) arr(ctx context.Context, app string) (arr, error) {
 	return arr{hc: h.hc, app: app, base: a.Base, key: a.Key}, nil
 }
 
-// join labels each download with what Sonarr or Radarr says it is. A
-// download the apps still track but its client couldn't be read is shown
-// with the apps' numbers. SABnzbd's finished jobs stay only while an app
-// still has to import them.
-func join(items []Download, queues map[string]*tracked, read map[string]bool) []Download {
+// join labels each download with what Sonarr or Radarr says it is: from
+// their queues, or for a torrent they've imported, their grabs. A download
+// the apps still track but its client couldn't be read is shown with the
+// apps' numbers. SABnzbd's finished jobs stay only while an app still has to
+// import them.
+func join(items []Download, arrs *arrQueues, read map[string]bool) []Download {
+	queues := arrs.byID
 	out := []Download{}
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -241,6 +273,8 @@ func join(items []Download, queues map[string]*tracked, read map[string]bool) []
 		if t := queues[key]; t != nil {
 			m := t.media
 			it.Media, seen[key] = &m, true
+		} else if m, ok := arrs.grabbed[key]; ok && it.Client == Qbit && (it.State == Seeding || it.State == Done) {
+			it.Media = &m
 		}
 		if it.Client == Sab && (it.State == Done || it.State == Failed) && it.Media == nil {
 			continue

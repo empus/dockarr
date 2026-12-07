@@ -10,7 +10,7 @@ type Details struct {
 	Year      int      `json:"year,omitempty"`
 	Summary   string   `json:"summary,omitempty"`
 	Tagline   string   `json:"tagline,omitempty"`
-	Poster    string   `json:"poster,omitempty" doc:"A dockarr URL for its poster"`
+	Poster    string   `json:"poster,omitempty" doc:"A URL for its poster: dockarr's, or TMDB's for an item only Seerr has"`
 	Minutes   int      `json:"minutes,omitempty" doc:"Running time"`
 	Rated     string   `json:"rated,omitempty" doc:"Content rating, e.g. PG-13"`
 	Genres    []string `json:"genres"`

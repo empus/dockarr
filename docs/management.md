@@ -160,11 +160,11 @@ Stats refresh every 3 seconds over a live stream. The container list refreshes e
 The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SABnzbd are doing, live, with what Sonarr and Radarr say each download is. It appears while any of the four is on, and shows only what's turned on. The header has the total download and upload speed.
 
 - **Active** (`a`): every download in progress, newest first, and finished ones Sonarr or Radarr hasn't imported yet. Each has the show and episode (or season pack) or the film, its quality, the release name, which app sent it and which client has it; a progress bar; the percentage, size, speed and time left; and where it comes from: the indexer (from Sonarr or Radarr), the torrent's tracker, its seeds and peers, and whether it goes through the VPN. Why it's stuck shows under it: a stalled torrent, or Sonarr's or Radarr's reason for not importing (e.g. *Not an upgrade*). Downloads no app sent are marked *Manual*. With both clients on, **All**, **Torrents** or **Usenet** narrows the list.
-- **Seeding** (`s`): finished torrents still in qBittorrent, with size, ratio, uploaded, upload speed, how long they've seeded and the tracker.
+- **Seeding** (`s`): finished torrents still in qBittorrent, with size, ratio, uploaded, upload speed, how long they've seeded and the tracker. A torrent Sonarr or Radarr grabbed shows the show and episode or the film it is, from their last 1,000 grabs each.
 - **Wanted** (`w`): what Sonarr or Radarr still wants: **Missing** episodes (newest first) and films, or ones **Below target** (below their quality profile's cutoff). Unreleased films are marked *Not released yet*. **Search** asks the app to search your indexers for one; **Search all** (`S`) for the whole list, after asking, because many searches at once can hit private trackers' limits. `n` and `p` page through it.
 - **Recent** (`r`): the last 50 imports and failed downloads from Sonarr and Radarr.
 
-Click the title of a download, wanted item or recent import that Sonarr or Radarr knows to see its [details](#media-details).
+Click the title of a download, seeding torrent, wanted item or recent import that Sonarr or Radarr knows to see its [details](#media-details).
 
 **Pause** and **resume** act on the download in its client. **Remove** asks first. It's offered only for downloads still in progress: it deletes what they've downloaded so far and never touches finished files or your library. One Sonarr or Radarr sent is removed through that app, so it knows; *Don't grab this release again, and search for another* (on by default) blocklists the release. A download no app sent is removed in its client.
 
@@ -189,7 +189,7 @@ The charts are built from up to 100,000 plays per range; a longer history shows 
 
 ## Media details
 
-Clicking a film, show, episode or track on the Overview's *Playing now*, the Downloads page or the Statistics page opens its details. An eye appears beside a title, or over a poster, when you hover it or tab to it; `↵` opens it from the keyboard and `esc` closes it. Nothing opens a new tab until you choose an app.
+Clicking a film, show, episode or track on the Overview's *Playing now*, the Downloads, Statistics or Requests page opens its details. A request no other app has yet is described by Seerr. An eye appears beside a title, or over a poster, when you hover it or tab to it; `↵` opens it from the keyboard and `esc` closes it. Nothing opens a new tab until you choose an app.
 
 - **The item:** poster, title (and episode, season or album), year, running time, content rating, genres, studio or network, ratings (IMDb, TMDB, Rotten Tomatoes, Metacritic, as each app has them), director and cast, and the summary (**More** shows all of it).
 - **Open in:** buttons to open it in **Plex** (`p`), **Sonarr** (`s`) or **Radarr** (`r`), and **Seerr** (`e`) when someone requested it, each in a new tab. Only the apps that have it show: a film gets Plex and Radarr, an episode Plex and Sonarr (its series' page, as Sonarr has none per episode), music only Plex. Plex opens in its own web app at its address on your network; the others at their HTTPS name with Traefik on, else their port.
@@ -204,6 +204,8 @@ Each section shows only when its app is on and has the item. An app that can't b
 ## Requests
 
 **Requests** (`g r`, shown while Seerr is on) lists what your Plex users asked for in Seerr, newest first, with each title's poster, who asked and when, and for a series which seasons. It opens on the ones **Waiting** for approval; **All**, **Downloading**, **Available** and **Failed** show the rest. **Approve** sends one to Sonarr or Radarr as Seerr does; **Decline** asks first. Made for a phone: it's on the bottom bar.
+
+Click a poster or title to see its [details](#media-details), even before it's approved.
 
 New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Settings → Notifications), along with when one is approved automatically, becomes available or fails.
 

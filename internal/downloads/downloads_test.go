@@ -115,6 +115,12 @@ func (f *fakes) sonarr(w http.ResponseWriter, r *http.Request) {
 			{"id":12,"downloadId":"SABnzbd_nzo_pp","protocol":"usenet","trackedDownloadStatus":"warning","trackedDownloadState":"importPending",
 			 "statusMessages":[{"title":"x","messages":["Not an upgrade"]}],"series":{"title":"Other"},"episode":{"seasonNumber":3,"episodeNumber":1,"title":"A"}},
 			{"id":13,"downloadId":"SABnzbd_nzo_pp","protocol":"usenet","series":{"title":"Other"},"episode":{"seasonNumber":3,"episodeNumber":2,"title":"B"}}]}`)
+	case r.URL.Path == "/api/v3/history" && r.URL.Query().Get("eventType") == "1":
+		io.WriteString(w, `{"records":[
+			{"downloadId":"`+strings.ToUpper(hashSeed)+`","quality":{"quality":{"name":"Bluray-1080p"}},"data":{"indexer":"Tracker"},"seriesId":7,
+			 "series":{"title":"Seeded"},"episode":{"id":70,"seasonNumber":2,"episodeNumber":1,"title":"A"}},
+			{"downloadId":"`+strings.ToUpper(hashSeed)+`","seriesId":7,"series":{"title":"Seeded"},"episode":{"id":71,"seasonNumber":2,"episodeNumber":2,"title":"B"}},
+			{"downloadId":"`+hashDL+`","seriesId":5,"series":{"title":"Old grab"}}]}`)
 	default:
 		f.note(r)
 	}
@@ -160,6 +166,11 @@ func TestSnapshotJoinsClientsAndApps(t *testing.T) {
 	if pp.State != Processing || pp.Media == nil || pp.Media.Detail != "S03 · 2 episodes" || pp.Media.Messages[0] != "Not an upgrade" ||
 		pp.Media.EpisodeID != 0 {
 		t.Errorf("post-processing job = %+v %+v", pp, pp.Media)
+	}
+	// Imported and seeding: named from Sonarr's grabs.
+	if m := got[hashSeed].Media; m == nil || m.Title != "Seeded" || m.Detail != "S02 · 2 episodes" || m.ItemID != 7 ||
+		m.EpisodeID != 0 || m.Quality != "Bluray-1080p" || m.State != "imported" {
+		t.Errorf("seeding media = %+v", m)
 	}
 	if got[hashMan].Media != nil || got[hashMan].State != Paused {
 		t.Errorf("manual torrent = %+v", got[hashMan])

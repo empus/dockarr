@@ -15,6 +15,8 @@ make dev   # Go server on :8484, data in ./.dev/
 make web   # Vite on :5173 with hot reload, proxying /api to :8484
 ```
 
+Run both, each in its own terminal: `make web` serves only the UI. While `make dev` isn't running (or is still compiling after a restart), Vite logs `http proxy error … ECONNREFUSED` and the browser gets *Bad Gateway*.
+
 Open <http://localhost:5173>. To try the production build instead, run `make build && ./bin/dockarr` with `DOCKARR_CONFIG_DIR=./.dev`, then open :8484.
 
 `make dev` sets `DOCKARR_URL=http://localhost:5173`. Browsers treat `localhost` as secure, so passkeys work in development through the Vite server. They won't work on :8484 directly unless you change `DOCKARR_URL` to match.

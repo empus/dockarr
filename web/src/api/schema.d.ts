@@ -534,7 +534,7 @@ export interface paths {
         };
         /**
          * What every app knows about one film, show, episode or other item
-         * @description Name the item by its Plex rating key, or by its series' or film's ID in Sonarr or Radarr (with an episode's ID in Sonarr). The other apps are found through its TVDB, TMDB or IMDb ID. Cached for two minutes.
+         * @description Name the item by its Plex rating key, by its series' or film's ID in Sonarr or Radarr (with an episode's ID in Sonarr), or by its TMDB ID and type, as Seerr knows it. The other apps are found through its TVDB, TMDB or IMDb ID. Cached for two minutes.
          */
         get: operations["get-media"];
         put?: never;
@@ -1467,7 +1467,7 @@ export interface components {
             /** @description From Radarr */
             movie?: components["schemas"]["MovieInfo"];
             plex?: components["schemas"]["PlexInfo"];
-            /** @description A dockarr URL for its poster */
+            /** @description A URL for its poster: dockarr's, or TMDB's for an item only Seerr has */
             poster?: string;
             /** @description Content rating, e.g. PG-13 */
             rated?: string;
@@ -2389,6 +2389,11 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "declined" | "failed" | "completed";
             title: string;
+            /**
+             * Format: int64
+             * @description The film's or show's TMDB ID
+             */
+            tmdbId: number;
             /** @enum {string} */
             type: "movie" | "tv";
             year?: string;
@@ -4861,6 +4866,10 @@ export interface operations {
                 id?: number;
                 /** @description An episode's ID in Sonarr */
                 episode?: number;
+                /** @description The film's or show's TMDB ID */
+                tmdb?: number;
+                /** @description With tmdb: a film or a show */
+                type?: "movie" | "tv" | "";
             };
             header?: never;
             path?: never;
