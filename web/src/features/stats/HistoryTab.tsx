@@ -8,10 +8,11 @@ import {
   type StatsRange,
 } from '../../api/plexStats'
 import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Field'
 import { Kbd } from '../../components/ui/Kbd'
+import { Pager } from '../../components/ui/Pager'
 import { Panel } from '../../components/ui/Panel'
+import { Progress } from '../../components/ui/Progress'
 import { Segmented } from '../../components/ui/Segmented'
 import table from '../../components/ui/Table.module.css'
 import fields from '../../components/ui/Field.module.css'
@@ -65,10 +66,7 @@ export function HistoryTab({ range }: { range: StatsRange }) {
   const rangeKey = JSON.stringify(range)
   useEffect(() => setF((old) => (old.page ? { ...old, page: 0 } : old)), [rangeKey]) // a new range starts at page 1
 
-  const go = (page: number) => setF((old) => ({ ...old, page: Math.min(pages - 1, Math.max(0, page)) }))
   useHotkeys([
-    { keys: 'n', label: 'Next page', group: 'Statistics', run: () => go(f.page + 1) },
-    { keys: 'p', label: 'Previous page', group: 'Statistics', run: () => go(f.page - 1) },
     {
       keys: '/',
       label: 'Search the history',
@@ -167,9 +165,7 @@ export function HistoryTab({ range }: { range: StatsRange }) {
                     <td className={table.num}>{formatDuration(p.play_duration)}</td>
                     <td className={table.num}>
                       <span className={styles.done}>
-                        <span className={styles.progress} aria-hidden="true">
-                          <span style={{ width: `${p.percent_complete}%` }} />
-                        </span>
+                        <Progress value={p.percent_complete} className={styles.doneBar} />
                         {p.percent_complete}%
                       </span>
                     </td>
@@ -186,17 +182,7 @@ export function HistoryTab({ range }: { range: StatsRange }) {
         </div>
       )}
 
-      <div className={styles.pager}>
-        <Button size="sm" shortcut="p" onClick={() => go(f.page - 1)} disabled={f.page === 0}>
-          Previous
-        </Button>
-        <span className="muted">
-          Page {f.page + 1} of {pages}
-        </span>
-        <Button size="sm" shortcut="n" onClick={() => go(f.page + 1)} disabled={f.page + 1 >= pages}>
-          Next
-        </Button>
-      </div>
+      <Pager page={f.page} pages={pages} onPage={(page) => setF((old) => ({ ...old, page }))} group="Statistics" />
     </Panel>
   )
 }

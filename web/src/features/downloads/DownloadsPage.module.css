@@ -1,0 +1,117 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.speed {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  font: 600 15px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+  color: var(--warn);
+}
+
+.filter {
+  align-self: flex-start;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap) 16px;
+  align-items: center;
+}
+
+.push {
+  margin-left: auto;
+}
+
+/* Active downloads */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.release {
+  color: var(--muted);
+  font: 12px var(--font-mono);
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who,
+.rowActions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: center;
+  margin: 0;
+  font: 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables */
+.scroll {
+  overflow-x: auto;
+}
+
+.nameCell {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .who {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

@@ -95,6 +95,7 @@ internal/
   sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
   tasks/               in-memory background tasks with line output
   tautulli/            Tautulli API client (cached), date ranges, and the charts built from its play history
+  downloads/           the Downloads page: qBittorrent, SABnzbd, Sonarr and Radarr readers, the live hub, and pause, remove and search
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
     sqlite/            SQLite engine
@@ -349,6 +350,27 @@ sequenceDiagram
   P->>S: test http://sonarr:8989 with Sonarr's key
   D->>B: POST system/settings (login, sonarr, radarr)
 ```
+
+## Downloads
+
+The Downloads page joins two kinds of source (`internal/downloads`). The download clients give the live numbers: qBittorrent's `torrents/info` and SABnzbd's `queue` and `history` (the last 20 jobs, for ones being verified or unpacked). Sonarr's and Radarr's `queue` (with the series and episode, or the film) says what each download is: title, quality, indexer, tracked state and status messages. They're matched on the download ID the apps record: the torrent's hash (upper case in the apps) or SABnzbd's `nzo_id`. A season pack is one queue entry per episode with the same ID, so entries are grouped. SABnzbd's finished jobs are kept only while an app still has to import them. If a client can't be read, the apps' entries for it are shown instead, with their own numbers (`live: false`).
+
+- **Reaching the apps.** `wiring.Wirer.Access` gives an app's base URL (as for the wiring), its API key (SABnzbd's read from `sabnzbd.ini`), the app login for qBittorrent, and whether it goes through the VPN. qBittorrent is read over its Web API with a session cookie from `auth/login` (version 5 answers 204), not by exec into its container as Setup does, which would be too heavy every two seconds. qBittorrent bans an address after repeated failed sign-ins, so after one failure the hub doesn't sign in again for ten minutes unless the URL or login changes. Pause and resume use `torrents/stop` and `torrents/start`, falling back to `pause` and `resume` for qBittorrent 4.
+- **Live hub.** `downloads.Hub` reads the clients every 2 seconds and the apps' queues every 10, only while something subscribes: the page and the Overview's line, through `GET /api/stream/downloads` (SSE, a `downloads` event per snapshot). The last subscriber leaving stops it. An action reads everything again at once.
+- **Remove** reads the download from its client first and refuses it (409) if it has finished, is seeding or is being unpacked: dockarr deletes only partial downloads. If Sonarr or Radarr tracks it, it goes through `DELETE /api/v3/queue/bulk?removeFromClient=true&blocklist=…&skipRedownload=false`, so the app knows and, with blocklist, searches for another; otherwise the client deletes it with its files.
+- **Wanted** pages through `wanted/missing` and `wanted/cutoff` (monitored only; Sonarr's by air date, newest first, Radarr's by title). **Search** sends `EpisodeSearch` or `MoviesSearch` with IDs, or `MissingEpisodeSearch`, `CutoffUnmetEpisodeSearch`, `MissingMoviesSearch` or `CutoffUnmetMoviesSearch` for all. **Recent** reads both apps' `history` for `downloadFolderImported` and `downloadFailed` events.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/stream/downloads` | Live snapshots (SSE) |
+| `GET /api/downloads` | One snapshot: the clients, every download, and Sonarr's or Radarr's read errors |
+| `GET /api/downloads/wanted?app=&kind=missing\|cutoff&page=&size=` | A page of what an app still wants |
+| `GET /api/downloads/recent` | The latest 50 imports and failures |
+| `POST /api/downloads/search` `{app, kind, ids}` | Searches for those IDs, or with none, for everything of that kind |
+| `POST /api/downloads/pause`, `…/resume` `{client, id}` | Pauses or resumes in the client |
+| `POST /api/downloads/remove` `{client, id, blocklist}` | Removes a download still in progress |
+
+IDs are validated (a 40 or 64 hex digit hash, or `SABnzbd_nzo_…`). They answer 404 for an app that's off or a download that's gone, and 502 when an app can't be reached or refuses. Keys and the login never reach the browser.
 
 ## Plex statistics
 

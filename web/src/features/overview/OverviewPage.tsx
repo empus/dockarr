@@ -14,6 +14,7 @@ import { formatBytes, formatPercent, formatRate } from '../../lib/format'
 import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
 import { ActivityPanel } from '../stats/ActivityPanel'
+import { DownloadsSummary } from './DownloadsSummary'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
 import { TunnelSummary } from './TunnelSummary'
@@ -118,6 +119,7 @@ export function OverviewPage() {
 
       <VpnSummary vpn={vpnOn} />
       {tunnelOn && <TunnelSummary />}
+      {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
 
       {plexStats && <ActivityPanel link />}
 

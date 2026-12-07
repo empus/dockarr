@@ -1,0 +1,7 @@
+.pager {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
