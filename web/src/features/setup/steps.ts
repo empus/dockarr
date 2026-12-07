@@ -451,6 +451,31 @@ export const stepConfig: Record<string, StepConfig> = {
     actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],
     links: ['seerr'],
   },
+  notify: {
+    intro: "Hear about it when something breaks that dockarr can't fix by itself. Set up Discord, Pushover or both.",
+    points: [
+      [
+        'What you hear about:',
+        "an app that stays unhealthy or keeps restarting, the VPN going down, and anything the self-heal job can't fix. Then again when it's over.",
+      ],
+      ['Each problem once,', "not every minute while it lasts. It's on the Overview too."],
+      ['Your webhook and keys', 'are kept encrypted, and checked without sending anything.'],
+    ],
+    forms: [
+      {
+        title: 'Discord',
+        global: ['discord_webhook'],
+        links: [{ label: 'How to make a webhook', url: 'https://support.discord.com/hc/en-us/articles/228383668' }],
+      },
+      {
+        title: 'Pushover',
+        global: ['pushover_user', 'pushover_token'],
+        links: [{ label: 'Create the application token', url: 'https://pushover.net/apps/build' }],
+      },
+      { title: 'What to send', global: ['notify_repairs'] },
+    ],
+    actions: [{ action: 'test', label: 'Send a test', keys: 't' }],
+  },
 }
 
 /** The Setup step that sets up each service, for links from its app page. */

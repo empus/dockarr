@@ -133,3 +133,20 @@
   type: string
   default: plex
   help: Your existing Plex server's address on your domain. A Plex server in the stack uses its own subdomain setting instead.
+- key: discord_webhook
+  label: Discord webhook URL
+  type: secret
+  help: In Discord, open the channel's settings → Integrations → Webhooks → New Webhook, then Copy Webhook URL.
+- key: pushover_user
+  label: Pushover user key
+  type: secret
+  help: On pushover.net, the Your User Key box after you log in. A group key works too.
+- key: pushover_token
+  label: Pushover application token
+  type: secret
+  help: On pushover.net, Create an Application/API Token (name it dockarr), then copy its API Token.
+- key: notify_repairs
+  label: Also tell me what dockarr fixes by itself
+  type: bool
+  default: "false"
+  help: Problems it can't fix, and when they're over, are always sent. With this on, each self-heal repair is sent too, quietly.

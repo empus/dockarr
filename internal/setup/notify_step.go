@@ -1,0 +1,76 @@
+package setup
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/empus/dockarr/internal/notify"
+)
+
+// targets are where alerts go, from the settings.
+func targets(e *env) notify.Targets {
+	return notify.Targets{Discord: e.global("discord_webhook"), PushoverUser: e.global("pushover_user"), PushoverToken: e.global("pushover_token")}
+}
+
+// Notify sends an alert to Discord and Pushover, whichever are set up. A
+// repair is sent only when notify_repairs is on.
+func (s *Service) Notify(ctx context.Context, m notify.Message) error {
+	e, err := s.env(ctx)
+	if err != nil {
+		return err
+	}
+	if m.Kind == notify.Repair && e.global("notify_repairs") != "true" {
+		return nil
+	}
+	return s.notifier.Send(ctx, targets(e), m)
+}
+
+func (s *Service) testNotify(ctx context.Context, w io.Writer, e *env, _ Input) error {
+	t := targets(e)
+	if !t.HasDiscord() && !t.HasPushover() {
+		return &InputError{"set up Discord or Pushover above first"}
+	}
+	fmt.Fprintln(w, "Sending a test message")
+	return s.notifier.Send(ctx, t, notify.Message{Kind: notify.Test, Title: "dockarr", Text: "Notifications work. dockarr tells you here when something breaks that it can't fix, and when it's over."})
+}
+
+// checkNotify checks each target without sending anything.
+func (s *Service) checkNotify(ctx context.Context, _ io.Writer, e *env) []Check {
+	t := targets(e)
+	discord := Check{ID: "discord", Label: "Discord", Status: Skip, Detail: "not set up"}
+	if t.HasDiscord() {
+		if name, err := s.notifier.WebhookName(ctx, t.Discord); err != nil {
+			discord.Status, discord.Detail = Fail, err.Error()
+		} else {
+			discord.Status, discord.Detail = OK, "posts with the webhook "+name
+		}
+	}
+	pushover := Check{ID: "pushover", Label: "Pushover", Status: Skip, Detail: "not set up"}
+	switch {
+	case t.HasPushover():
+		if devices, err := s.notifier.PushoverDevices(ctx, t); err != nil {
+			pushover.Status, pushover.Detail = Fail, err.Error()
+		} else {
+			pushover.Status, pushover.Detail = OK, "sends to all your devices"
+			if len(devices) > 0 {
+				pushover.Detail = "sends to " + strings.Join(devices, ", ")
+			}
+		}
+	case t.PushoverUser != "" || t.PushoverToken != "":
+		pushover.Status, pushover.Detail = Fail, "set both the user key and the application token"
+	}
+	out := []Check{discord, pushover}
+	switch {
+	case discord.Status == Skip && pushover.Status == Skip:
+		out = append(out, Check{ID: "none", Label: "Notifications", Status: Warn, Detail: "none set up, so problems only show on the Overview"})
+	case discord.Status == OK || pushover.Status == OK:
+		what := "problems dockarr can't fix, and when they're over"
+		if e.global("notify_repairs") == "true" {
+			what += ", and its repairs"
+		}
+		out = append(out, Check{ID: "events", Label: "What's sent", Status: OK, Detail: what})
+	}
+	return out
+}
