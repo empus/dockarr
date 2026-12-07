@@ -20,24 +20,38 @@ type Note func(app, msg string, ok bool)
 const reannounceEvery = 30 * time.Minute
 
 // Heal is the VPN and qBittorrent part of the self-heal job: it keeps the VPN
-// on its pinned server, keeps qBittorrent on gluetun's network and the VPN's
-// interface and port, and asks the trackers again for stalled torrents. It
-// reports whether qBittorrent's API answers.
+// on its pinned server, keeps the apps that use it on gluetun's network,
+// keeps qBittorrent on the VPN's interface and port, and asks the trackers
+// again for stalled torrents. It reports whether qBittorrent's API answers.
 func (s *Service) Heal(ctx context.Context, note Note) bool {
 	s.healMu.Lock()
 	defer s.healMu.Unlock()
+	e, err := s.env(ctx)
+	if err != nil {
+		return false
+	}
+	p := s.plan(e)
 	if st, _, err := s.containerState(ctx, gluetun); err != nil || st != "running" {
-		return false // not deployed, or stopped on purpose
+		return !p.qbit && s.qbitReady(ctx) // the VPN isn't deployed, or was stopped on purpose
 	}
 	v := s.VPN(ctx)
-	s.healVPN(ctx, note, v)
-	return s.healQbit(ctx, note, v)
+	s.healVPN(ctx, note, p, v)
+	if s.routed(e, sab) {
+		s.reattach(ctx, note, sab, "SABnzbd")
+	}
+	if !p.qbit {
+		return s.qbitReady(ctx)
+	}
+	return s.healQbit(ctx, note, p, v)
 }
 
-func (s *Service) healQbit(ctx context.Context, note Note, v VPNStatus) bool {
-	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}|{{.HostConfig.NetworkMode}}|{{.State.Error}}", qbit)
+// reattach recreates an app that shares gluetun's network when it lost it
+// (gluetun restarted or was replaced). ok is false when the app isn't
+// running, or couldn't be fixed.
+func (s *Service) reattach(ctx context.Context, note Note, id, name string) (ok, recreated bool) {
+	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}|{{.HostConfig.NetworkMode}}|{{.State.Error}}", id)
 	if err != nil {
-		return false // not deployed
+		return false, false // not deployed
 	}
 	f := strings.SplitN(strings.TrimSpace(out), "|", 3)
 	for len(f) < 3 {
@@ -49,23 +63,34 @@ func (s *Service) healQbit(ctx context.Context, note Note, v VPNStatus) bool {
 	switch {
 	case mode != "container:"+strings.TrimSpace(gid) && (status == "running" || startErr != ""):
 		why = "was attached to a gluetun container that no longer exists, so it had no network"
-	case status == "running" && !s.hasNetwork(ctx):
+	case status == "running" && !s.hasNetwork(ctx, id):
 		why = "lost its network when gluetun restarted"
 	case status != "running":
-		return false // stopped on purpose
+		return false, false // stopped on purpose
 	}
-	if why != "" {
-		if err := s.stack.Recreate(ctx, io.Discard, qbit); err != nil {
-			note("qBittorrent", why+"; recreating it failed: "+err.Error(), false)
-			return false
-		}
-		note("qBittorrent", why+"; recreated it on gluetun's network", true)
+	if why == "" {
+		return true, false
+	}
+	if err := s.stack.Recreate(ctx, io.Discard, id); err != nil {
+		note(name, why+"; recreating it failed: "+err.Error(), false)
+		return false, false
+	}
+	note(name, why+"; recreated it on gluetun's network", true)
+	return true, true
+}
+
+func (s *Service) healQbit(ctx context.Context, note Note, p vpnPlan, v VPNStatus) bool {
+	ok, recreated := s.reattach(ctx, note, qbit, "qBittorrent")
+	if !ok {
+		return false
+	}
+	if recreated {
 		if err := s.SyncQbit(ctx, io.Discard); err != nil {
 			note("qBittorrent", err.Error(), false)
 		}
 	}
 
-	up := v.Tunnel == "running" && v.Port > 0
+	up := p.healthy(v)
 	s.mu.Lock()
 	seen := s.vpnSeen
 	if up {
@@ -78,16 +103,16 @@ func (s *Service) healQbit(ctx context.Context, note Note, v VPNStatus) bool {
 		return s.qbitReady(ctx)
 	}
 	raw, err := s.qbitAPI(ctx, "app/preferences")
-	var p qbitPrefs
-	if err != nil || json.Unmarshal(raw, &p) != nil {
+	var pr qbitPrefs
+	if err != nil || json.Unmarshal(raw, &pr) != nil {
 		return false
 	}
 	recovered := seen.Port != v.Port || seen.ExitIP != v.ExitIP
-	if p.Interface != vpnInterface || p.ListenPort != v.Port {
+	if pr.Interface != vpnInterface || (v.Port > 0 && pr.ListenPort != v.Port) {
 		if err := s.syncPort(ctx, io.Discard, nil, Input{}); err != nil {
 			note("qBittorrent", "couldn't set its listen port: "+err.Error(), false)
 		} else {
-			note("qBittorrent", fmt.Sprintf("was listening on %s port %d; set it to the VPN's %s port %d", or(p.Interface, "any interface"), p.ListenPort, vpnInterface, v.Port), true)
+			note("qBittorrent", fmt.Sprintf("was listening on %s port %d; set it to the VPN's %s port %d", or(pr.Interface, "any interface"), pr.ListenPort, vpnInterface, v.Port), true)
 			recovered = true
 		}
 	}
@@ -95,10 +120,10 @@ func (s *Service) healQbit(ctx context.Context, note Note, v VPNStatus) bool {
 	return true
 }
 
-// hasNetwork reports whether qBittorrent still has gluetun's network: a
+// hasNetwork reports whether an app still has gluetun's network: a
 // container that joined a gluetun which restarted is left with only lo.
-func (s *Service) hasNetwork(ctx context.Context) bool {
-	_, err := s.docker.Run(ctx, nil, "exec", qbit, "cat", "/sys/class/net/eth0/operstate")
+func (s *Service) hasNetwork(ctx context.Context, id string) bool {
+	_, err := s.docker.Run(ctx, nil, "exec", id, "cat", "/sys/class/net/eth0/operstate")
 	return err == nil
 }
 

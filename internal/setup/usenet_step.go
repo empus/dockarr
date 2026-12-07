@@ -2,16 +2,20 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"io"
 )
 
 // deployUsenet deploys SABnzbd, gives it the Usenet server, folders and
 // categories, and adds it to Sonarr and Radarr.
 func (s *Service) deployUsenet(ctx context.Context, w io.Writer, e *env, _ Input) error {
-	if e.service("sabnzbd", "server_host") == "" {
+	if e.service(sab, "server_host") == "" {
 		return &InputError{"enter your Usenet server above"}
 	}
-	if err := s.deploy(ctx, w, e, "sabnzbd"); err != nil {
+	if s.routed(e, sab) && !s.vpnUp(ctx) {
+		return errors.New("connect the VPN first (Setup → VPN), or turn off Route through the VPN in SABnzbd's settings")
+	}
+	if err := s.deploy(ctx, w, e, sab); err != nil {
 		return err
 	}
 	return s.wire(ctx, w, e)
@@ -23,5 +27,10 @@ func (s *Service) checkUsenet(ctx context.Context, _ io.Writer, e *env) []Check 
 	if c.Status == Fail {
 		c.Fix = "deploy"
 	}
-	return []Check{c}
+	vpn := Check{ID: "sabnzbd.vpn", Label: "All its traffic goes through the VPN", Status: Skip}
+	if st, _, err := s.containerState(ctx, sab); err == nil && st == "running" {
+		vpn = s.onVPN(ctx, e, sab)
+		vpn.ID = "sabnzbd.vpn" // shown with SABnzbd's own check on its page
+	}
+	return []Check{c, vpn}
 }

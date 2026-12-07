@@ -1,30 +1,43 @@
 import { Link } from '@tanstack/react-router'
 import { useVpnStatus } from '../../api/setup'
-import { LiveStatus, Mono } from '../../components/ui/LiveStatus'
-import { vpnSummary } from '../setup/VpnStatus'
+import { useStack } from '../../api/stack'
+import { LiveStatus } from '../../components/ui/LiveStatus'
+import { vpnSetting, warnsOff } from '../stack/settings'
+import { VpnFacts, vpnSummary } from '../setup/VpnStatus'
 import styles from './OverviewPage.module.css'
 
-/** The VPN downloads go through: whether it's up, its exit IP and forwarded port. */
-export function VpnSummary() {
-  const { data, error } = useVpnStatus()
-  if (error)
+/** The VPN downloads go through (when it's on): whether it's up, its exit
+ *  IP and forwarded port; and a warning for each app that should use it but
+ *  doesn't. */
+export function VpnSummary({ vpn }: { vpn: boolean }) {
+  const { data, error } = useVpnStatus(vpn)
+  const unprotected = (useStack().data?.services ?? []).filter((s) => s.enabled && warnsOff(vpnSetting(s)))
+  const warnings = unprotected.map((s) => (
+    <p key={s.id} role="alert" className="error">
+      {s.name} doesn't use the VPN, so peers see your own IP address.{' '}
+      <Link to="/apps/$name" params={{ name: s.id }} search={{ tab: 'settings' }}>
+        Route it through the VPN
+      </Link>
+    </p>
+  ))
+  if (!vpn || error || !data)
     return (
-      <p role="alert" className="error">
-        VPN: {error.message}
-      </p>
+      (warnings.length > 0 || (vpn && error)) && (
+        <section className={styles.tunnel} aria-label="VPN">
+          {vpn && error && (
+            <p role="alert" className="error">
+              VPN: {error.message}
+            </p>
+          )}
+          {warnings}
+        </section>
+      )
     )
-  if (!data) return null
   const [tone, label] = vpnSummary(data)
   return (
     <section className={styles.tunnel} aria-label="VPN">
       <LiveStatus tone={tone} label={`VPN · ${label}`}>
-        {data.exitIp && (
-          <span>
-            exit <Mono>{data.exitIp}</Mono>
-            {data.location && ` · ${data.location}`}
-          </span>
-        )}
-        {data.tunnel === 'running' && <span>{data.port ? `port ${data.port}` : 'no forwarded port'}</span>}
+        <VpnFacts v={data} />
         {tone !== 'ok' &&
           (data.container === 'not deployed' ? (
             <Link to="/setup" search={{ step: 'vpn' }}>
@@ -36,6 +49,7 @@ export function VpnSummary() {
             </Link>
           ))}
       </LiveStatus>
+      {warnings}
     </section>
   )
 }

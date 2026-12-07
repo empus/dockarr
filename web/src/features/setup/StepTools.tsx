@@ -8,6 +8,7 @@ import { PlexPanel } from './PlexPanel'
 import { StepChecks } from './StepChecks'
 import { serviceStep, stepConfig } from './steps'
 import { useStepAction } from './useStepAction'
+import { VpnRouting } from '../stack/VpnRouting'
 import { VpnStatus } from './VpnStatus'
 import styles from './StepTools.module.css'
 
@@ -51,6 +52,7 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
           <p className="muted">Another setup task is running; these actions wait until it finishes.</p>
         )}
         {cfg.panel === 'vpn' && <VpnStatus busy={action.busy} onChange={recheck} />}
+        {cfg.panel === 'vpn' && <VpnRouting stack={stack} />}
         {cfg.panel === 'indexers' && (
           <IndexersPanel torrent={on('qbittorrent')} usenet={on('sabnzbd')} onChange={recheck} hotkeys={false} />
         )}

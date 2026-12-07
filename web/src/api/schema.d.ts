@@ -1493,10 +1493,13 @@ export interface components {
             /** @description Image with tag */
             image: string;
             name: string;
+            /** @description Service whose network it shares now, e.g. gluetun while routed through the VPN */
             network?: string;
             notes?: string;
             requires: string[];
             settings: components["schemas"]["SettingView"][];
+            /** @description VPN service it can be routed through, with its vpn setting */
+            vpn?: string;
             /** Format: int64 */
             webPort?: number;
         };
@@ -1544,6 +1547,8 @@ export interface components {
             year: number;
         };
         SettingView: {
+            /** @description Ask this before turning the switch off, and show it as a warning while off */
+            confirmOff?: string;
             default?: string;
             /** @description A random value is created automatically; no need to enter one */
             generate?: boolean;
@@ -1552,11 +1557,20 @@ export interface components {
             isSet: boolean;
             key: string;
             label: string;
+            /** @description Shown on the service while the switch is off, e.g. "no VPN" */
+            offBadge?: string;
+            optionLabels?: {
+                [key: string]: string;
+            };
             options?: string[];
             required?: boolean;
             /** @enum {string} */
             type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath";
             value: string;
+            /** @description Shown and used only while each listed setting of the same service has one of these values */
+            when?: {
+                [key: string]: string[];
+            };
         };
         SetupOutputBody: {
             /**
@@ -1594,6 +1608,7 @@ export interface components {
             global: components["schemas"]["SettingView"][];
             project: string;
             services: components["schemas"]["ServiceView"][];
+            vpnProviders: components["schemas"]["VPNProvider"][];
         };
         Stats: {
             /**
@@ -1857,6 +1872,25 @@ export interface components {
              */
             transcodes: number;
         };
+        VPNProvider: {
+            help?: string;
+            /** @description gluetun's name for it, e.g. protonvpn */
+            id: string;
+            /**
+             * @description How servers are chosen by place
+             * @enum {string}
+             */
+            locations: "countries" | "regions" | "none";
+            name: string;
+            /** @enum {string} */
+            portForwarding: "native" | "manual" | "none";
+            /** @description gluetun lists its servers, so dockarr can pin one */
+            servers: boolean;
+            /** @description Connection types it supports: wireguard, openvpn */
+            types: string[];
+            /** @description Where to get the login or WireGuard config */
+            url?: string;
+        };
         VPNStatus: {
             /**
              * Format: uri
@@ -1867,6 +1901,8 @@ export interface components {
             /** @description gluetun's container state and health, e.g. "running healthy", or "not deployed" */
             container: string;
             exitIp?: string;
+            /** @enum {string} */
+            forwarding?: "native" | "manual" | "none";
             /** @description The exit IP's city and country */
             location?: string;
             /**
@@ -1874,6 +1910,8 @@ export interface components {
              * @description The forwarded port, 0 if none
              */
             port?: number;
+            /** @description The connection, e.g. "WireGuard to ProtonVPN" */
+            provider?: string;
             /** @description The pinned server, e.g. "AU#354 · Brisbane, Australia" */
             server?: string;
             /** @description The tunnel's state from gluetun: running, stopped, … */

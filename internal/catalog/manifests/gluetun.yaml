@@ -1,6 +1,6 @@
 id: gluetun
 name: Gluetun
-description: VPN tunnel to ProtonVPN over WireGuard, with a kill switch and port forwarding. qBittorrent runs inside it.
+description: VPN tunnel to your VPN provider (ProtonVPN, PIA, Mullvad and more, or your own WireGuard server), with a kill switch and port forwarding where the provider offers it. The apps you route through it (qBittorrent by default) run inside it.
 category: vpn
 image: qmcgaw/gluetun
 tag: v3.41.3
@@ -12,17 +12,32 @@ volumes:
   - {source: appdata, target: /gluetun}
 env:
   TZ: '{{ global "tz" }}'
-  VPN_SERVICE_PROVIDER: protonvpn
-  VPN_TYPE: wireguard
+  VPN_SERVICE_PROVIDER: '{{ setting "vpn_provider" }}'
+  VPN_TYPE: '{{ provider "type" }}'
   WIREGUARD_PRIVATE_KEY: '{{ secret "wireguard_private_key" }}'
+  WIREGUARD_PRESHARED_KEY: '{{ secret "wireguard_preshared_key" }}'
+  WIREGUARD_ADDRESSES: '{{ setting "wireguard_addresses" }}'
+  WIREGUARD_ENDPOINT_IP: '{{ setting "wireguard_endpoint_ip" }}'
+  WIREGUARD_ENDPOINT_PORT: '{{ setting "wireguard_endpoint_port" }}'
+  WIREGUARD_PUBLIC_KEY: '{{ setting "wireguard_public_key" }}'
+  # ProtonVPN forwards a port over OpenVPN only with "+pmp" after the username.
+  OPENVPN_USER: >-
+    {{ with secret "openvpn_user" }}{{ . }}{{ if and (eq (setting "vpn_provider") "protonvpn") (not (hasSuffix . "+pmp")) }}+pmp{{ end }}{{ end }}
+  OPENVPN_PASSWORD: '{{ secret "openvpn_password" }}'
   # One pinned server, so the exit IP stays the same across restarts (private
   # trackers dislike an IP change mid-download). dockarr pins the first server
   # the VPN connects to, and moves to another only when it keeps failing.
-  # While pinned, the countries only guide that choice.
+  # While pinned, the locations only guide that choice.
   SERVER_HOSTNAMES: '{{ setting "server_hostname" }}'
-  SERVER_COUNTRIES: '{{ if not (setting "server_hostname") }}{{ setting "server_countries" }}{{ end }}'
-  VPN_PORT_FORWARDING: "on"
-  PORT_FORWARD_ONLY: "on"
+  SERVER_COUNTRIES: >-
+    {{ if and (eq (provider "locations") "countries") (not (setting "server_hostname")) }}{{ setting "server_countries" }}{{ end }}
+  SERVER_REGIONS: >-
+    {{ if and (eq (provider "locations") "regions") (not (setting "server_hostname")) }}{{ setting "server_countries" }}{{ end }}
+  # Port forwarding: requested from the provider by gluetun (native), or a
+  # port reserved in the provider's account that the firewall lets in (manual).
+  VPN_PORT_FORWARDING: '{{ if eq (provider "port_forwarding") "native" }}on{{ end }}'
+  PORT_FORWARD_ONLY: '{{ if eq (provider "port_forwarding") "native" }}on{{ end }}'
+  FIREWALL_VPN_INPUT_PORTS: '{{ if eq (provider "port_forwarding") "manual" }}{{ setting "forwarded_port" }}{{ end }}'
   # Push the forwarded port to qBittorrent (needs "bypass auth for localhost" in qBittorrent).
   # A few quick tries, then give up quietly: gluetun waits for these commands
   # (stopping the tunnel blocks on them) and retries port forwarding when they
@@ -31,11 +46,11 @@ env:
   # success line. dockarr's qBittorrent check reports a port mismatch.
   # {{PORT}} and {{VPN_INTERFACE}} are gluetun's own placeholders, escaped from dockarr's templating.
   VPN_PORT_FORWARDING_UP_COMMAND: >-
-    {{ if enabled "qbittorrent" }}/bin/sh -c 'wget -qO- -t 3 --waitretry=1 -T 5 --retry-connrefused --post-data
+    {{ if routed "qbittorrent" }}/bin/sh -c 'wget -qO- -t 3 --waitretry=1 -T 5 --retry-connrefused --post-data
     "json={\"listen_port\":{{ "{{PORT}}" }},\"current_network_interface\":\"{{ "{{VPN_INTERFACE}}" }}\",\"random_port\":false,\"upnp\":false}"
     http://127.0.0.1:8080/api/v2/app/setPreferences || true'{{ end }}
   VPN_PORT_FORWARDING_DOWN_COMMAND: >-
-    {{ if enabled "qbittorrent" }}/bin/sh -c 'wget -qO- -t 3 --waitretry=1 -T 5 --retry-connrefused --post-data
+    {{ if routed "qbittorrent" }}/bin/sh -c 'wget -qO- -t 3 --waitretry=1 -T 5 --retry-connrefused --post-data
     "json={\"listen_port\":0,\"current_network_interface\":\"lo\"}"
     http://127.0.0.1:8080/api/v2/app/setPreferences || true'{{ end }}
 files:
@@ -50,20 +65,96 @@ files:
         "GET /v1/vpn/settings", "PUT /v1/vpn/settings"]
       auth = "none"
 settings:
+  - key: vpn_provider
+    label: VPN provider
+    type: enum
+    default: protonvpn
+    options: [protonvpn, private internet access, airvpn, mullvad, nordvpn, surfshark, windscribe, ivpn, custom]
+    option_labels:
+      protonvpn: ProtonVPN
+      private internet access: Private Internet Access
+      airvpn: AirVPN
+      mullvad: Mullvad
+      nordvpn: NordVPN
+      surfshark: Surfshark
+      windscribe: Windscribe
+      ivpn: IVPN
+      custom: Custom (WireGuard)
+    help: ProtonVPN and Private Internet Access forward a port for incoming torrent connections automatically; AirVPN and Windscribe can forward one you reserve.
+  - key: vpn_type
+    label: Connection
+    type: enum
+    default: wireguard
+    options: [wireguard, openvpn]
+    option_labels: {wireguard: WireGuard, openvpn: OpenVPN}
+    help: WireGuard is faster. Private Internet Access supports only OpenVPN; AirVPN, Mullvad and custom servers only WireGuard here.
   - key: wireguard_private_key
     label: WireGuard private key
     type: secret
     required: true
-    help: From a ProtonVPN WireGuard config created with "NAT-PMP (Port Forwarding)" turned on (the PrivateKey line).
-  - key: server_countries
-    label: Server countries
+    when: {vpn_type: [wireguard]}
+    help: The PrivateKey line of your WireGuard config. For ProtonVPN, create the config with "NAT-PMP (Port Forwarding)" turned on.
+  - key: wireguard_addresses
+    label: WireGuard address
     type: string
-    help: Comma-separated, e.g. "Netherlands,Switzerland". Leave empty for any port-forwarding server. dockarr picks a new server in these when they change.
+    required: true
+    when: {vpn_type: [wireguard], vpn_provider: [airvpn, mullvad, surfshark, windscribe, ivpn, custom]}
+    help: The Address line of your WireGuard config, e.g. 10.64.1.2/32. Use the IPv4 one.
+  - key: wireguard_preshared_key
+    label: WireGuard preshared key
+    type: secret
+    when: {vpn_type: [wireguard], vpn_provider: [airvpn, windscribe, custom]}
+    help: The PresharedKey line of your WireGuard config. AirVPN and Windscribe need it.
+  - key: wireguard_endpoint_ip
+    label: Server IP
+    type: string
+    required: true
+    when: {vpn_provider: [custom]}
+    help: The IP address of the Endpoint line in your WireGuard config (an address, not a name).
+  - key: wireguard_endpoint_port
+    label: Server port
+    type: int
+    required: true
+    default: "51820"
+    when: {vpn_provider: [custom]}
+    help: The port after the colon on the Endpoint line.
+  - key: wireguard_public_key
+    label: Server public key
+    type: string
+    required: true
+    when: {vpn_provider: [custom]}
+    help: The PublicKey line of the [Peer] section.
+  - key: openvpn_user
+    label: OpenVPN username
+    type: secret
+    required: true
+    when: {vpn_type: [openvpn]}
+    help: The OpenVPN or service username from your provider's account (often not your login). IVPN and Mullvad use your account number.
+  - key: openvpn_password
+    label: OpenVPN password
+    type: secret
+    when: {vpn_type: [openvpn], vpn_provider: [protonvpn, private internet access, nordvpn, surfshark, windscribe]}
+    required: true
+  - key: server_countries
+    label: Server locations
+    type: string
+    when: {vpn_provider: [protonvpn, private internet access, airvpn, mullvad, nordvpn, surfshark, windscribe, ivpn]}
+    help: >-
+      Comma-separated countries, e.g. "Netherlands,Switzerland" (regions for Private Internet Access and Windscribe, e.g.
+      "Netherlands"). Leave empty for any server. dockarr picks a new server in these when they change.
   - key: server_hostname
     label: Pinned server
     type: string
+    when: {vpn_provider: [protonvpn, private internet access, airvpn, mullvad, nordvpn, surfshark, windscribe, ivpn]}
     help: >-
       The server the VPN stays on, e.g. node-au-30.protonvpn.net. dockarr fills it in once the VPN connects, and
-      moves to another server (in the countries above, or the same country) only when this one keeps failing.
+      moves to another server (in the locations above, or the same country) only when this one keeps failing.
       Clear it to let dockarr pick again.
+  - key: forwarded_port
+    label: Forwarded port
+    type: int
+    when: {vpn_provider: [airvpn, windscribe, custom]}
+    help: >-
+      The port your provider forwards to you, for incoming torrent connections. dockarr opens it in the VPN's
+      firewall and sets qBittorrent to listen on it. Leave empty if you have none.
 notes: The control server (port 8000) is not published. dockarr reaches it from inside the container for the VPN checks, and to move the VPN to another server without recreating gluetun.

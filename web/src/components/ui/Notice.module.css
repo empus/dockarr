@@ -4,10 +4,19 @@
   align-items: center;
   gap: 10px 16px;
   padding: 10px 12px;
-  border: 1px solid var(--accent-line);
+  border: 1px solid;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
   font-size: 13px;
+}
+
+.accent {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.warn {
+  border-color: var(--warn-line);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
 }
 
 .notice p {

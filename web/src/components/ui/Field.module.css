@@ -31,3 +31,31 @@
 .input[aria-invalid='true'] {
   border-color: var(--err);
 }
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select svg {
+  flex: none;
+  color: var(--muted);
+  transform: rotate(90deg);
+}
+
+.select[aria-expanded='true'] {
+  border-color: var(--focus);
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,89 @@
+# The VPN providers gluetun connects to. id is gluetun's own name for the
+# provider (VPN_SERVICE_PROVIDER, and its key in gluetun's servers.json).
+# Gluetun's settings for each: https://github.com/qdm12/gluetun-wiki/tree/main/setup/providers
+- id: protonvpn
+  name: ProtonVPN
+  types: [wireguard, openvpn]
+  port_forwarding: native
+  locations: countries
+  servers: true
+  url: https://account.protonvpn.com/downloads
+  help: >-
+    WireGuard: create a config with "NAT-PMP (Port Forwarding)" turned on and paste its PrivateKey. OpenVPN: use the
+    OpenVPN / IKEv2 username and password from your account (not your login); dockarr adds the +pmp that turns on
+    port forwarding.
+- id: private internet access
+  name: Private Internet Access
+  types: [openvpn]
+  port_forwarding: native
+  locations: regions
+  servers: true
+  url: https://www.privateinternetaccess.com/account/client-control-panel
+  help: Your PIA username (p1234567) and password. gluetun connects to PIA over OpenVPN only.
+- id: airvpn
+  name: AirVPN
+  types: [wireguard]
+  port_forwarding: manual
+  locations: countries
+  servers: true
+  url: https://airvpn.org/generator/
+  help: >-
+    Generate a WireGuard config and copy its PrivateKey, PresharedKey and Address. For incoming torrent connections,
+    reserve a port in Client Area → Ports and enter it as the forwarded port.
+- id: mullvad
+  name: Mullvad
+  types: [wireguard]
+  port_forwarding: none
+  locations: countries
+  servers: true
+  url: https://mullvad.net/en/account/wireguard-config
+  help: Generate a WireGuard config and copy its PrivateKey and Address (the IPv4 one). Mullvad has no port forwarding.
+- id: nordvpn
+  name: NordVPN
+  types: [wireguard, openvpn]
+  port_forwarding: none
+  locations: countries
+  servers: true
+  url: https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/
+  help: >-
+    WireGuard: get your NordLynx private key (see gluetun's NordVPN guide). OpenVPN: use the service credentials from
+    Manual setup, not your login. NordVPN has no port forwarding.
+- id: surfshark
+  name: Surfshark
+  types: [wireguard, openvpn]
+  port_forwarding: none
+  locations: countries
+  servers: true
+  url: https://my.surfshark.com/vpn/manual-setup/main
+  help: >-
+    WireGuard: generate a key pair in Manual setup and copy its private key and address. OpenVPN: use the service
+    credentials from Manual setup. Surfshark has no port forwarding.
+- id: windscribe
+  name: Windscribe
+  types: [wireguard, openvpn]
+  port_forwarding: manual
+  locations: regions
+  servers: true
+  url: https://windscribe.com/getconfig/wireguard
+  help: >-
+    WireGuard: generate a config and copy its PrivateKey, PresharedKey and Address. OpenVPN: use the credentials from
+    the OpenVPN config generator. A static IP plan can forward a port; enter it as the forwarded port.
+- id: ivpn
+  name: IVPN
+  types: [wireguard, openvpn]
+  port_forwarding: none
+  locations: countries
+  servers: true
+  url: https://www.ivpn.net/account/wireguard
+  help: >-
+    WireGuard: add a key in your account and copy the private key and the IP address it gets. OpenVPN: your account
+    ID (i-XXXX-XXXX-XXXX) as the username. IVPN has no port forwarding.
+- id: custom
+  name: Custom (WireGuard)
+  types: [wireguard]
+  port_forwarding: manual
+  locations: none
+  servers: false
+  help: >-
+    Any WireGuard server: copy the values from its config file. The endpoint must be an IP address, not a name. If
+    your provider forwards a port to you, enter it as the forwarded port.

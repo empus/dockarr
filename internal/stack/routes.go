@@ -2,9 +2,7 @@ package stack
 
 import (
 	"cmp"
-	"fmt"
 	"net"
-	"strconv"
 	"strings"
 
 	"github.com/empus/dockarr/internal/catalog"
@@ -44,7 +42,7 @@ func Routes(cat *catalog.Catalog, cfg *Config, p Paths) []Route {
 		if mf.WebPort > 0 && enabled(mf.ID) {
 			v := cfg.Services[mf.ID].Values
 			for _, sub := range append([]string{v[catalog.SubdomainKey]}, strings.Split(v[catalog.AliasesKey], ",")...) {
-				add(mf.ID, mf.Name, sub, InternalURL(mf), mf.Public && enabled(TunnelService))
+				add(mf.ID, mf.Name, sub, InternalURL(mf, cfg), mf.Public && enabled(TunnelService))
 			}
 		}
 	}
@@ -55,18 +53,4 @@ func Routes(cat *catalog.Catalog, cfg *Config, p Paths) []Route {
 		add("plex", "Plex", cfg.Global["plex_subdomain"], "http://"+net.JoinHostPort(h, cmp.Or(cfg.Global["plex_port"], "32400")), false)
 	}
 	return out
-}
-
-// InternalURL is how the stack's containers reach a service's web UI: by
-// name on the stack network, at the owner's name for a shared network (e.g.
-// qBittorrent at gluetun), or through the host for one on the host network.
-func InternalURL(mf *catalog.Manifest) string {
-	name := mf.ID
-	switch {
-	case mf.Network != "":
-		name = mf.Network
-	case mf.HostNetwork:
-		name = "host.docker.internal"
-	}
-	return fmt.Sprintf("http://%s", net.JoinHostPort(name, strconv.Itoa(mf.WebPort)))
 }

@@ -1,15 +1,23 @@
 id: sabnzbd
 name: SABnzbd
-description: Usenet downloader, for when you have a Usenet provider. It connects to your provider over SSL and doesn't use the VPN.
+description: Usenet downloader, for when you have a Usenet provider. It connects to your provider over SSL; you can route it through Gluetun (the VPN) too.
 category: download
 image: lscr.io/linuxserver/sabnzbd
 tag: 5.1.3-ls284
 default: false
 puid_env: true
-# SABnzbd answers only names it knows; on its first start it adds its own
-# hostname, so the other apps can reach it as http://sabnzbd:8080.
+# SABnzbd answers only names it knows (host_whitelist below), so the other
+# apps can reach it as http://sabnzbd:8080, or http://gluetun:8085 inside the
+# VPN, where qBittorrent has 8080.
 hostname: sabnzbd
+vpn: gluetun
 web_port: 8080
+vpn_port: 8085
+ini:
+  file: sabnzbd.ini
+  section: misc
+  set: {port: '{{ webPort }}'}
+  add: {host_whitelist: '{{ if routed "sabnzbd" }}gluetun,{{ end }}sabnzbd'}
 ports:
   - {container: 8080, host: 8085, name: Web UI}
 volumes:
@@ -17,6 +25,13 @@ volumes:
   - {source: data, target: /data}
   - {source: scratch, target: /scratch}
 settings:
+  - key: vpn
+    label: Route through the VPN
+    type: bool
+    default: "false"
+    help: >-
+      Send SABnzbd's traffic through Gluetun too. Usenet over SSL doesn't show your IP address to other users, so
+      this is optional; it can slow downloads.
   - {key: server_host, label: Usenet server, type: string, help: "Your provider's news server, e.g. news.example.com."}
   - {key: server_port, label: Server port, type: int, default: "563", required: true, help: 563 is the usual SSL port.}
   - {key: server_username, label: Username, type: string}

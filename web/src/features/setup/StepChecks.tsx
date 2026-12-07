@@ -49,7 +49,7 @@ export function StepChecks({
       : [],
   )
 
-  const own = only ? step.checks.filter((c) => c.id === only) : []
+  const own = only ? step.checks.filter((c) => c.id === only || c.id.startsWith(only + '.')) : []
   const checks = own.length ? own : step.checks
   return (
     <>

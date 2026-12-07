@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -127,11 +128,12 @@ func (r *run) sabClient(ctx context.Context, out io.Writer, a api, cfg arr) erro
 	if err != nil {
 		return err
 	}
-	mf, _ := r.Stack.Catalog().Get(sabnzbd)
+	u, _ := url.Parse(r.url(sabnzbd))
+	port, _ := strconv.Atoi(u.Port())
 	return upsert(ctx, out, a, "/downloadclient", "Sabnzbd", "SABnzbd", func(p provider) {
 		p["enable"] = true
-		p.set("host", sabnzbd)
-		p.set("port", mf.WebPort)
+		p.set("host", u.Hostname())
+		p.set("port", port)
 		p.set("useSsl", false)
 		p.set("urlBase", "")
 		p.set("apiKey", key)

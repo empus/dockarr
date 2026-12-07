@@ -118,8 +118,7 @@ func hasRoot(roots []struct{ Path string }, path string) bool {
 
 // qbitClient points a download client at qBittorrent on the stack network.
 func (r *run) qbitClient(p provider, field, category string) {
-	mf, _ := r.Stack.Catalog().Get("qbittorrent")
-	u, _ := url.Parse(stack.InternalURL(mf))
+	u, _ := url.Parse(r.url("qbittorrent"))
 	port, _ := strconv.Atoi(u.Port())
 	p["enable"] = true
 	p.set("host", u.Hostname())
@@ -362,8 +361,8 @@ func (r *run) wireProwlarr(ctx context.Context, out io.Writer) error {
 		mf, _ := r.Stack.Catalog().Get(id)
 		err := upsert(ctx, out, a, "/applications", mf.Name, mf.Name, func(p provider) {
 			p["syncLevel"] = "fullSync"
-			p.set("prowlarrUrl", stack.InternalURL(prowlarr))
-			p.set("baseUrl", stack.InternalURL(mf))
+			p.set("prowlarrUrl", stack.InternalURL(prowlarr, r.cfg))
+			p.set("baseUrl", stack.InternalURL(mf, r.cfg))
 			p.set("apiKey", r.cfg.Services[id].Values["api_key"])
 		})
 		if err != nil {
@@ -419,7 +418,7 @@ func (r *run) checkProwlarr(ctx context.Context, c *checker) {
 		}
 		mf, _ := r.Stack.Catalog().Get(id)
 		r.checkProvider(ctx, c, a, "/applications", mf.Name, mf.Name, func(p provider) string {
-			if p.field("baseUrl") != stack.InternalURL(mf) {
+			if p.field("baseUrl") != stack.InternalURL(mf, r.cfg) {
 				return fmt.Sprintf("points at %v", p.field("baseUrl"))
 			}
 			return ""

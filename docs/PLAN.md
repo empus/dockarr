@@ -39,9 +39,9 @@ Scratch stays small because of these guards:
 
 | Service | Image (pinned) | Network | Notes |
 |---|---|---|---|
-| gluetun | qmcgaw/gluetun | — | ProtonVPN WireGuard, port forwarding, kill switch, control server |
-| qbittorrent | lscr.io/linuxserver/qbittorrent | `service:gluetun` | Listen port kept in sync with the forwarded port |
-| sabnzbd | lscr.io/linuxserver/sabnzbd | default | Optional, off by default, not behind the VPN |
+| gluetun | qmcgaw/gluetun | — | VPN provider of your choice (ProtonVPN default; PIA, AirVPN, Mullvad, NordVPN, Surfshark, Windscribe, IVPN, custom WireGuard), WireGuard or OpenVPN, port forwarding, kill switch, control server |
+| qbittorrent | lscr.io/linuxserver/qbittorrent | `service:gluetun` (unless taken off the VPN) | Listen port kept in sync with the forwarded port |
+| sabnzbd | lscr.io/linuxserver/sabnzbd | default (gluetun when routed) | Optional, off by default, not behind the VPN unless you route it |
 | sonarr / radarr | lscr.io/linuxserver/* | default | |
 | prowlarr | lscr.io/linuxserver/prowlarr | default | Option to route through gluetun |
 | flaresolverr | ghcr.io/flaresolverr/flaresolverr | default | |
@@ -123,8 +123,8 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 2. **Admin account.**
 3. **Local scratch:** pick disk/path, size check, set guard thresholds.
 4. **Media NAS:** UNAS preset or generic NFS/SMB. Tests: reachable, export found, mount read-write, write/read/delete, **hardlink**, UID/GID ownership (one-click fix), throughput, free space. Creates the folder layout.
-5. **VPN:** ProtonVPN WireGuard private key, country/server filter, port forwarding on. Tests: tunnel up, exit IP, leak test, port forward received, kill switch.
-6. **Download clients:** qBittorrent (behind VPN), optional SABnzbd (provider, server, SSL).
+5. **VPN:** provider (ProtonVPN default, PIA, AirVPN, Mullvad, NordVPN, Surfshark, Windscribe, IVPN, custom WireGuard) and connection (WireGuard default, OpenVPN), its login, location/server filter, port forwarding where offered, which apps go through it. Tests: tunnel up, exit IP, leak test, port forward received, kill switch.
+6. **Download clients:** qBittorrent (behind the VPN by default), optional SABnzbd (provider, server, SSL; through the VPN if you choose).
 7. **Indexers:** Prowlarr, with FlareSolverr added as a proxy. The user adds indexers in Prowlarr itself (linked) or later in dockarr.
 8. **Plex:** sign in with plex.tv, pick a server, check the library path and that it's reachable.
 9. **Seerr + tunnel:** Cloudflare API token, pick a zone (e.g. `labrix.io`), choose a subdomain (`requests`). dockarr creates the tunnel, DNS record and ingress rule. Seerr is connected to Plex, Sonarr and Radarr, and Plex sign-in is turned on.

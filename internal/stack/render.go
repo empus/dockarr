@@ -1,6 +1,7 @@
 package stack
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -40,7 +41,14 @@ type Rendered struct {
 	File    File
 	Secrets map[string][]byte            // env file per service that has secret values
 	Files   map[string]map[string][]byte // service → config file path → content
+	INI     map[string]INIPatch          // service → keys to set in its own config
 	Issues  []Issue
+}
+
+// INIPatch is a service's rendered catalog.INIPatch.
+type INIPatch struct {
+	File, Section string
+	Set, Add      map[string]string
 }
 
 // IssuesFor returns the issues affecting the given services.
@@ -57,7 +65,7 @@ func (r Rendered) IssuesFor(ids map[string]bool) []Issue {
 // Render builds the compose file for every enabled service. It never fails;
 // problems are returned as issues so the UI can show them all at once.
 func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
-	r := Rendered{File: File{Name: Project, Services: map[string]Service{}}, Secrets: map[string][]byte{}, Files: map[string]map[string][]byte{}}
+	r := Rendered{File: File{Name: Project, Services: map[string]Service{}}, Secrets: map[string][]byte{}, Files: map[string]map[string][]byte{}, INI: map[string]INIPatch{}}
 	issue := func(svc, format string, args ...any) {
 		r.Issues = append(r.Issues, Issue{svc, fmt.Sprintf(format, args...)})
 	}
@@ -76,7 +84,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			continue
 		}
 		for _, s := range mf.Settings {
-			if s.Required && sc.Values[s.Key] == "" {
+			if s.Required && sc.Values[s.Key] == "" && catalog.Visible(s, sc.Values) {
 				issue(mf.ID, "%s is required", s.Label)
 			}
 		}
@@ -85,7 +93,8 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 				issue(mf.ID, "%s is required (shared settings)", s.Label)
 			}
 		}
-		for _, dep := range mf.Requires {
+		network, requires := NetworkOf(mf, cfg), RequiresOf(mf, cfg)
+		for _, dep := range requires {
 			if !cfg.Services[dep].Enabled {
 				dm, _ := cat.Get(dep)
 				issue(mf.ID, "needs %s, which is turned off", dm.Name)
@@ -116,6 +125,16 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			// Recreate the container when its config files change.
 			svc.Labels["io.dockarr.config"] = filesHash(files)
 		}
+		if network != "" {
+			svc.Hostname = "" // a shared network has its owner's name
+		}
+		if mf.INI != nil {
+			patch, err := renderINI(cat, mf, cfg, p)
+			if err != nil {
+				issue(mf.ID, "%v", err)
+			}
+			r.INI[mf.ID] = patch
+		}
 		if mf.RunAsUser {
 			svc.User = cfg.Global["puid"] + ":" + cfg.Global["pgid"]
 		}
@@ -125,14 +144,14 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			svc.Environment["TZ"] = cfg.Global["tz"]
 		}
 		switch {
-		case mf.Network != "":
-			svc.NetworkMode = "service:" + mf.Network
+		case network != "":
+			svc.NetworkMode = "service:" + network
 		case mf.HostNetwork && !p.NoHostNetwork:
 			svc.NetworkMode = "host"
 		}
-		for _, dep := range mf.Requires {
+		for _, dep := range requires {
 			dm, _ := cat.Get(dep)
-			d := Dependency{Condition: "service_started", Restart: dep == mf.Network}
+			d := Dependency{Condition: "service_started", Restart: dep == network}
 			if dm.Healthcheck {
 				d.Condition = "service_healthy"
 			}
@@ -162,10 +181,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			r.Secrets[mf.ID] = envFile(secrets)
 		}
 
-		owner := mf.ID
-		if mf.Network != "" {
-			owner = mf.Network // ports of a shared network are published by its owner
-		}
+		owner := cmp.Or(network, mf.ID) // ports of a shared network are published by its owner
 		for _, port := range mf.Ports {
 			proto := port.Protocol
 			if proto == "" {
@@ -182,7 +198,11 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			if mf.HostNetwork && !p.NoHostNetwork {
 				continue // already the host's
 			}
-			extraPorts[owner] = append(extraPorts[owner], fmt.Sprintf("%s:%d/%s", host, port.Container, proto))
+			inside := port.Container
+			if inside == mf.WebPort {
+				inside = WebPortOf(mf, cfg)
+			}
+			extraPorts[owner] = append(extraPorts[owner], fmt.Sprintf("%s:%d/%s", host, inside, proto))
 		}
 
 		for _, v := range mf.Volumes {
@@ -237,6 +257,28 @@ func renderFiles(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Path
 	return out, nil
 }
 
+// renderINI renders a service's INI patch. It may not use secrets.
+func renderINI(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) (INIPatch, error) {
+	out := INIPatch{File: mf.INI.File, Section: mf.INI.Section, Set: map[string]string{}, Add: map[string]string{}}
+	each := func(kind string, keys, dst map[string]string) error {
+		for k := range keys {
+			val, secret, err := execTemplate(mf.INITemplate(kind, k), funcs(cat, mf, cfg, p))
+			switch {
+			case err != nil:
+				return fmt.Errorf("%s %s: %w", mf.INI.File, k, err)
+			case secret:
+				return fmt.Errorf("%s %s uses a secret", mf.INI.File, k)
+			}
+			dst[k] = val
+		}
+		return nil
+	}
+	if err := each("set", mf.INI.Set, out.Set); err != nil {
+		return out, err
+	}
+	return out, each("add", mf.INI.Add, out.Add)
+}
+
 // execTemplate renders an env value or config file. secret reports whether
 // it used a secret, in which case an env var goes to the service's private
 // env file.
@@ -259,16 +301,25 @@ func funcs(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) fun
 	sc := cfg.Services[mf.ID]
 	return func(secret *bool) template.FuncMap {
 		return template.FuncMap{
+			// A setting that doesn't apply (see catalog.Setting.When) is empty.
 			"setting": func(k string) (string, error) {
-				if _, ok := mf.Setting(k); !ok {
+				s, ok := mf.Setting(k)
+				if !ok {
 					return "", fmt.Errorf("unknown setting %q", k)
+				}
+				if !catalog.Visible(s, sc.Values) {
+					return "", nil
 				}
 				return sc.Values[k], nil
 			},
 			"secret": func(k string) (string, error) {
 				*secret = true
-				if s, ok := mf.Setting(k); !ok || s.Type != catalog.TypeSecret {
+				s, ok := mf.Setting(k)
+				if !ok || s.Type != catalog.TypeSecret {
 					return "", fmt.Errorf("%q is not a secret setting", k)
+				}
+				if !catalog.Visible(s, sc.Values) {
+					return "", nil
 				}
 				return sc.Values[k], nil
 			},
@@ -293,6 +344,33 @@ func funcs(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) fun
 			"enabled": func(id string) bool { s, ok := cfg.Services[id]; return ok && s.Enabled },
 			"routes":  func() []Route { return Routes(cat, cfg, p) },
 			"pbkdf2":  pbkdf2Hash,
+			// Whether a service is enabled and routed through its VPN.
+			"routed": func(id string) bool {
+				om, ok := cat.Get(id)
+				return ok && cfg.Services[id].Enabled && Routed(om, cfg)
+			},
+			"webPort":   func() int { return WebPortOf(mf, cfg) },
+			"hasSuffix": strings.HasSuffix,
+			// A field of the VPN provider chosen by the service's provider
+			// setting; "type" is the chosen connection type, if it has it.
+			"provider": func(field string) (string, error) {
+				pv, ok := cat.VPNProvider(sc.Values[catalog.VPNProviderKey])
+				if !ok {
+					return "", fmt.Errorf("unknown VPN provider %q", sc.Values[catalog.VPNProviderKey])
+				}
+				switch t := sc.Values[catalog.VPNTypeKey]; field {
+				case "type":
+					if !pv.HasType(t) {
+						return "", fmt.Errorf("%s doesn't support %s; choose %s", pv.Name, t, strings.Join(pv.Types, " or "))
+					}
+					return t, nil
+				case "port_forwarding":
+					return pv.PortForwarding, nil
+				case "locations":
+					return pv.Locations, nil
+				}
+				return "", fmt.Errorf("unknown provider field %q", field)
+			},
 		}
 	}
 }

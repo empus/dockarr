@@ -153,7 +153,7 @@ func (m *Manager) PrepareApply(ctx context.Context, ids []string) (func(context.
 	// A service can only start if what it depends on is deployed too.
 	for id := range maps.Clone(set) {
 		if mf, ok := m.cat.Get(id); ok && cfg.Services[id].Enabled {
-			for _, dep := range mf.Requires {
+			for _, dep := range RequiresOf(mf, cfg) {
 				if _, deployed := d.file.Services[dep]; !deployed {
 					set[dep] = true
 				}
@@ -205,6 +205,11 @@ func (m *Manager) apply(ctx context.Context, w io.Writer, cfg *Config, r Rendere
 	for _, id := range up {
 		if err := m.ensureAppData(w, cfg, id, r.Files[id]); err != nil {
 			return err
+		}
+		if p, ok := r.INI[id]; ok {
+			if err := m.applyINI(ctx, w, cfg, d, id, p); err != nil {
+				return err
+			}
 		}
 	}
 	restore, err := m.write(merged, r, d, set)

@@ -13,6 +13,7 @@ import { containerStatus } from '../apps/status'
 import { serviceStep } from '../setup/steps'
 import { ServiceSettings } from './ServiceSettings'
 import { ServiceTools } from './ServiceTools'
+import { warnsOff } from './settings'
 import styles from './ServiceRow.module.css'
 
 type Change = Plan['changes'][number]
@@ -44,6 +45,8 @@ export function ServiceRow({
   const save = useSaveService()
   const status = container ? containerStatus(container) : { tone: 'off' as const, label: 'not deployed' }
   const webPort = svc.webPort && svc.settings.find((s) => s.key === `port_${svc.webPort}`)?.value
+  // A protective switch that's off, e.g. qBittorrent without the VPN.
+  const offBadge = svc.settings.find((s) => s.offBadge && warnsOff(s))?.offBadge
   const hasSettings = svc.settings.length > 0 || !!svc.notes || (svc.enabled && !!serviceStep[svc.id])
 
   return (
@@ -61,6 +64,7 @@ export function ServiceRow({
             )}
             {change && <Badge tone={changeBadge[change.action].tone}>{changeBadge[change.action].text}</Badge>}
             {svc.enabled && issues.length > 0 && <Badge tone="err">needs setup</Badge>}
+            {svc.enabled && offBadge && <Badge tone="err">{offBadge}</Badge>}
           </div>
           <div className={styles.desc}>{svc.description}</div>
           <div className={`mono ${styles.meta}`}>

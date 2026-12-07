@@ -302,15 +302,11 @@ function IndexerInput({ f, value, onChange }: { f: IndexerField; value: unknown;
       return (
         <Field label={label}>
           <Select
+            label={f.label}
             value={String(options.findIndex((o) => o.value === value))}
-            onChange={(e) => onChange(options[Number(e.target.value)]?.value)}
-          >
-            {options.map((o, i) => (
-              <option key={i} value={i}>
-                {o.name}
-              </option>
-            ))}
-          </Select>
+            options={options.map((o, i) => ({ value: String(i), label: o.name }))}
+            onChange={(i) => onChange(options[Number(i)]?.value)}
+          />
         </Field>
       )
     case 'multiselect': {
