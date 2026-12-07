@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { appUrl } from '../lib/appUrl'
 import { api, unwrap } from './client'
 import { domainKey } from './setup'
 import type { components } from './schema'
@@ -42,6 +43,18 @@ export function useAppRoutes(): Record<string, AppRoute[]> {
   const out: Record<string, AppRoute[]> = {}
   for (const r of data) (out[r.id] ??= []).push(r)
   return out
+}
+
+/** Where the browser opens each app: its HTTPS name on your network when it
+ *  has one, else its port on this server. Undefined for an app that's off. */
+export function useAppAddress(): (id: string) => string | undefined {
+  const ports = useAppPorts()
+  const routes = useAppRoutes()
+  return (id) => {
+    const lan = routes[id]?.find((r) => !r.public)
+    if (lan) return lan.url.replace(/\/$/, '')
+    return ports[id] ? appUrl(ports[id]) : undefined
+  }
 }
 
 /** Refreshes everything a stack or container change can affect, including

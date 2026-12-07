@@ -3,6 +3,7 @@ import { Badge } from '../../components/ui/Badge'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
 import { appName } from './labels'
+import { MediaTitle } from './MediaTitle'
 import styles from './DownloadsPage.module.css'
 
 /** The latest imports and failed downloads, from Sonarr and Radarr. */
@@ -34,7 +35,7 @@ export function RecentTab() {
             <tr key={i}>
               <td title={new Date(e.date).toLocaleString()}>{formatAgo(Date.parse(e.date) / 1000)}</td>
               <td className={styles.nameCell} title={e.release}>
-                {e.title}
+                <MediaTitle app={e.app} itemId={e.itemId} episodeId={e.episodeId} title={e.title} detail={e.detail} />
                 {e.detail && <span className="muted"> · {e.detail}</span>}
               </td>
               <td>

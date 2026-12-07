@@ -70,9 +70,11 @@ type queueRecord struct {
 		Title    string   `json:"title"`
 		Messages []string `json:"messages"`
 	} `json:"statusMessages"`
-	Episode *episode `json:"episode"`
-	Series  *series  `json:"series"`
-	Movie   *movie   `json:"movie"`
+	SeriesID int      `json:"seriesId"`
+	MovieID  int      `json:"movieId"`
+	Episode  *episode `json:"episode"`
+	Series   *series  `json:"series"`
+	Movie    *movie   `json:"movie"`
 }
 
 // tracked is one download in an app's queue.
@@ -110,8 +112,8 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 		t := out[key]
 		if t == nil {
 			t = &tracked{app: a.app, item: r.item()}
-			t.media = MediaInfo{App: a.app, Quality: r.Quality.Quality.Name, Indexer: r.Indexer, State: r.State,
-				Health: health(r.Health), Messages: messages(r)}
+			t.media = MediaInfo{App: a.app, ItemID: r.SeriesID + r.MovieID, Quality: r.Quality.Quality.Name,
+				Indexer: r.Indexer, State: r.State, Health: health(r.Health), Messages: messages(r)}
 			if r.Movie != nil {
 				t.media.Title = r.Movie.title()
 			}
@@ -127,6 +129,9 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 	}
 	for _, t := range out {
 		t.media.Detail = episodes(t.episodes)
+		if len(t.episodes) == 1 {
+			t.media.EpisodeID = t.episodes[0].ID
+		}
 	}
 	return out, nil
 }
@@ -261,6 +266,7 @@ func (a arr) wanted(ctx context.Context, kind string, page, size int) (WantedPag
 func wantedEpisode(raw json.RawMessage) (Wanted, error) {
 	var r struct {
 		episode
+		SeriesID       int     `json:"seriesId"`
 		Series         *series `json:"series"`
 		LastSearchTime string  `json:"lastSearchTime"`
 		EpisodeFile    *struct {
@@ -270,7 +276,7 @@ func wantedEpisode(raw json.RawMessage) (Wanted, error) {
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return Wanted{}, err
 	}
-	w := Wanted{App: Sonarr, ID: r.ID, Detail: episodeCode(r.episode) + " · " + r.episode.Title, Date: r.AirDateUTC,
+	w := Wanted{App: Sonarr, ID: r.ID, ItemID: r.SeriesID, Detail: episodeCode(r.episode) + " · " + r.episode.Title, Date: r.AirDateUTC,
 		Searched: r.LastSearchTime}
 	if r.Series != nil {
 		w.Title = r.Series.Title
@@ -288,7 +294,7 @@ func wantedMovie(raw json.RawMessage) (Wanted, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return Wanted{}, err
 	}
-	w := Wanted{App: Radarr, ID: m.ID, Title: m.title(), Available: m.IsAvailable, Searched: m.LastSearchTime,
+	w := Wanted{App: Radarr, ID: m.ID, ItemID: m.ID, Title: m.title(), Available: m.IsAvailable, Searched: m.LastSearchTime,
 		Date: firstOf(m.DigitalRelease, m.PhysicalRelease, m.InCinemas)}
 	return w, nil
 }
@@ -319,6 +325,9 @@ func (a arr) recent(ctx context.Context, n int) ([]Finished, error) {
 			Date        string            `json:"date"`
 			EventType   string            `json:"eventType"`
 			Data        map[string]string `json:"data"`
+			SeriesID    int               `json:"seriesId"`
+			EpisodeID   int               `json:"episodeId"`
+			MovieID     int               `json:"movieId"`
 			Episode     *episode          `json:"episode"`
 			Series      *series           `json:"series"`
 			Movie       *movie            `json:"movie"`
@@ -330,7 +339,7 @@ func (a arr) recent(ctx context.Context, n int) ([]Finished, error) {
 	out := []Finished{}
 	for _, r := range res.Records {
 		size, _ := strconv.ParseInt(r.Data["size"], 10, 64)
-		e := Finished{App: a.app, Release: r.SourceTitle, Quality: r.Quality.Quality.Name, Date: r.Date, Size: size,
+		e := Finished{App: a.app, ItemID: r.SeriesID + r.MovieID, EpisodeID: r.EpisodeID, Release: r.SourceTitle, Quality: r.Quality.Quality.Name, Date: r.Date, Size: size,
 			Client: firstOf(r.Data["downloadClientName"], r.Data["downloadClient"]), Kind: "imported"}
 		if r.EventType == "downloadFailed" {
 			e.Kind, e.Message = "failed", r.Data["message"]

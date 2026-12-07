@@ -149,7 +149,7 @@ The landing page shows:
   - **Public access:** with the Cloudflare tunnel on, whether it's connected, Seerr's public addresses, and a link to fix it in Settings when it isn't.
   - **Storage:** how full the data share is, with a bar, its free space and size, and when it's full at the last month's rate. The light turns amber at the warning level and red at the full level (or with the NAS's state, whichever is worse). It links to the [Storage](#storage) page. With NAS monitoring on, another line shows the NAS's health (or what's wrong, or a pool's scrub or rebuild with its progress), how many disks it has and the hottest one's temperature.
   - **Downloads:** with qBittorrent or SABnzbd on: how many downloads are going and how fast, how many need a look (stalled, or downloaded but not imported), or which client dockarr can't read. It links to the [Downloads](#downloads) page.
-- **Playing now:** with Tautulli on, what Plex is streaming: each stream's poster, user, player, progress, and whether it's direct play, direct stream or transcoding, plus the total bandwidth. It refreshes every 10 seconds. The title links to the [Statistics](#statistics) page.
+- **Playing now:** with Tautulli on, what Plex is streaming: each stream's poster, user, player, progress, and whether it's direct play, direct stream or transcoding, plus the total bandwidth. It refreshes every 10 seconds. Click a stream's poster or title to see its [details](#media-details). The panel's title links to the [Statistics](#statistics) page.
 - **Self-heal:** what dockarr repaired by itself in the last while, and anything it couldn't fix (red), with how often each happened. See [Self-heal](#self-heal).
 - **Services:** a tile per container with a status light and live CPU and memory graphs. The tiles grow to fill wide screens. Click a tile, or select it with `j`/`k` and press `↵`, to open its detail page. The icons in a tile's corner open the app's own web UI in a new tab: ↗ at its port on the server, the padlock at its HTTPS name on your domain (with Traefik on), and the globe at its public address (Seerr, with the tunnel on). When an app's CPU (as a share of all cores) or memory (as a share of its limit, or of what Docker has) stays at the busy level for 30 seconds, its border and graph turn amber or red, with a tag saying which, e.g. *CPU 84%*. The same goes for the tiles on the Apps page.
 
@@ -163,6 +163,8 @@ The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SA
 - **Seeding** (`s`): finished torrents still in qBittorrent, with size, ratio, uploaded, upload speed, how long they've seeded and the tracker.
 - **Wanted** (`w`): what Sonarr or Radarr still wants: **Missing** episodes (newest first) and films, or ones **Below target** (below their quality profile's cutoff). Unreleased films are marked *Not released yet*. **Search** asks the app to search your indexers for one; **Search all** (`S`) for the whole list, after asking, because many searches at once can hit private trackers' limits. `n` and `p` page through it.
 - **Recent** (`r`): the last 50 imports and failed downloads from Sonarr and Radarr.
+
+Click the title of a download, wanted item or recent import that Sonarr or Radarr knows to see its [details](#media-details).
 
 **Pause** and **resume** act on the download in its client. **Remove** asks first. It's offered only for downloads still in progress: it deletes what they've downloaded so far and never touches finished files or your library. One Sonarr or Radarr sent is removed through that app, so it knows; *Don't grab this release again, and search for another* (on by default) blocklists the release. A download no app sent is removed in its client.
 
@@ -179,9 +181,25 @@ With Tautulli turned on, the **Statistics** page (`g c`) shows what's been watch
 - **Media** (`m`): your libraries with what they hold and how much they're played, and the range's 25 most watched and most popular titles. Pick a library to see its own.
 - **History** (`h`): every play, newest first, with poster, user, player, when, time watched, how far they got and how it was streamed. Filter by media type, user or text (`/`); `n` and `p` page through it.
 
+Click a poster on the top lists, or a title in History (or in a top list's table), to see its [details](#media-details).
+
 Every chart has a **Table** button that shows its numbers as a table. Hover a chart, or focus it and use the arrow keys, to read a period's breakdown. Posters are fetched from Plex through Tautulli, so the Plex token never reaches the browser.
 
 The charts are built from up to 100,000 plays per range; a longer history shows a note and leaves the oldest out. Tautulli's top lists and the History tab filter by date in Tautulli's own time zone, so with the browser in another one their edges can differ from the charts' by a few hours.
+
+## Media details
+
+Clicking a film, show, episode or track on the Overview's *Playing now*, the Downloads page or the Statistics page opens its details. An eye appears beside a title, or over a poster, when you hover it or tab to it; `↵` opens it from the keyboard and `esc` closes it. Nothing opens a new tab until you choose an app.
+
+- **The item:** poster, title (and episode, season or album), year, running time, content rating, genres, studio or network, ratings (IMDb, TMDB, Rotten Tomatoes, Metacritic, as each app has them), director and cast, and the summary (**More** shows all of it).
+- **Open in:** buttons to open it in **Plex** (`p`), **Sonarr** (`s`) or **Radarr** (`r`), and **Seerr** (`e`) when someone requested it, each in a new tab. Only the apps that have it show: a film gets Plex and Radarr, an episode Plex and Sonarr (its series' page, as Sonarr has none per episode), music only Plex. Plex opens in its own web app at its address on your network; the others at their HTTPS name with Traefik on, else their port.
+- **This episode:** when it aired, its file (quality, resolution, codecs, size), release group, and when it was grabbed and from which indexer.
+- **In your library:** the Plex library it's in, its file, when it was added, and with Tautulli on, its plays, watch time and who watched it.
+- **Sonarr:** whether the show is continuing or ended, whether it's monitored, its quality profile, the next episode, its size on disk, and each season's downloaded episodes against those aired.
+- **Radarr:** whether the film is released and downloaded, whether it's monitored, its file, release group, quality profile, release date, and when it was grabbed.
+- **Request:** who asked for it in Seerr, when, and its status.
+
+Each section shows only when its app is on and has the item. An app that can't be read is named at the bottom. Live TV and downloads no app sent have no details. Answers are kept for two minutes.
 
 ## Requests
 

@@ -101,6 +101,7 @@ internal/
   tautulli/            Tautulli API client (cached), date ranges, and the charts built from its play history
   downloads/           the Downloads page: qBittorrent, SABnzbd, Sonarr and Radarr readers, the live hub, and pause, remove and search
   requests/            the Requests page: Seerr's requests with their titles, approve and decline
+  media/               an item's details from Plex, Tautulli, Sonarr or Radarr, and Seerr, with links to open it in each
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
     sqlite/            SQLite engine
@@ -264,7 +265,6 @@ The wizard (`internal/setup`) is a fixed list of steps: **services**, **host**, 
 - **Create folders** runs as PUID:PGID and makes only the missing folders, with a plain `mkdir`.
 - **dockarr never runs `chown`, `chmod`, `mv` or `rm` on existing files or folders.** If an existing folder isn't writable, the check fails and explains how to fix it (match PUID/PGID to the owner, or change permissions on the NAS). It offers no button for that.
 - **Write tests** create a new folder with a random name (`.dockarr-check-<hex>`) with a plain `mkdir`, so they can't collide with anything. They remove only the two files they wrote, then the empty folder.
-
 `setup_test.go` checks every script that touches the share against a list of forbidden commands.
 
 **Finding exports.** dockarr asks the NAS's portmapper and mountd directly over ONC RPC (`nfs_exports.go`), as `showmount -e` does, so it works on any platform without an NFS client. Each export comes with the clients the NAS allows.
@@ -417,6 +417,23 @@ The Statistics page reads Tautulli's API v2 (`internal/tautulli`). Tautulli read
 | `GET /api/stats/activity` | What's streaming now |
 
 They answer 404 while Tautulli is off, 409 before it has its key, and 502 when Tautulli can't be reached or refuses. The web UI draws its own SVG charts (no chart library) with series colours from `--series-1`…`--series-5`, chosen for colour-blind separation on every theme's surfaces in light and dark mode; each colour stays with what it shows (movies are always `--series-1`).
+
+## Media details
+
+`internal/media` gathers what each app knows about one item for the details panel. `GET /api/media` names the item by its Plex rating key (`plex=`, from Tautulli's sessions, history and top lists) or by its series' or film's ID in Sonarr or Radarr (`app=&id=`, with `episode=` for an episode in Sonarr, from the Downloads page, whose items carry `itemId` and `episodeId`). The app that names it is read first; it fails the request (404 when the item or app is gone, 502 when the app can't be read). The others are then found through the item's TVDB, TMDB or IMDb ID, and their problems are listed in `errors` instead.
+
+- **Plex** (the server from Settings → Plex, via `wiring.Wirer.Plex`, with its token): `GET /library/metadata/{key}?includeGuids=1` for the item and, for an episode or season, its show. From Sonarr or Radarr, Plex is searched by title (`/hubs/search`), up to five candidates of the right type and year are read, and one sharing an ID is taken; for an episode, its show's `children` and the season's `children` find it. The link is Plex's web app on the LAN, `http://<plex_host>:<port>/web/index.html#!/server/<machineIdentifier>/details?key=/library/metadata/<key>`, with the machine ID from `/identity`.
+- **Sonarr** (`/api/v3`): `series?tvdbId=` (or every series, matched on TMDB or IMDb), `episode?seriesId=`, `episode/{id}`, `episodefile/{id}`, `qualityprofile/{id}`, and `history/series?eventType=1` for the latest grab of the episode. Links are `/series/<titleSlug>`.
+- **Radarr** (`/api/v3`): `movie?tmdbId=` (or every film, matched on IMDb), `qualityprofile/{id}` and `history/movie?eventType=1`. Links are `/movie/<titleSlug>`.
+- **Tautulli:** `get_history` by `rating_key` (or `parent_`/`grandparent_rating_key` for a season, album, show or artist), up to 1,000 plays, tallied by user.
+- **Seerr:** `GET /api/v1/movie/{tmdb}` or `tv/{tmdb}`; its `mediaInfo.requests` give the latest request, and the link `/movie/<tmdb>` or `/tv/<tmdb>`.
+
+Sonarr, Radarr and Seerr links are paths: the browser adds the app's address (its LAN route with Traefik, else its published port), as the app tiles do. Answers are kept in memory for two minutes; the Plex server's ID until restart. `GET /api/media/poster` serves the poster without exposing a token or key: `plex=/library/…` through Plex's `/photo/:/transcode` (300 × 450), or `app=&id=` from Sonarr's or Radarr's `mediacover/{id}/poster-500.jpg`. The browser caches it for a day.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/media?plex=` or `?app=sonarr\|radarr&id=&episode=` | Everything known about the item, with links to open it in each app |
+| `GET /api/media/poster?plex=` or `?app=&id=` | Its poster |
 
 ## Backups
 

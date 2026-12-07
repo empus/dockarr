@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { usePlexActivity, type Session } from '../../api/plexStats'
+import { plexImage, usePlexActivity, type Session } from '../../api/plexStats'
 import { Badge } from '../../components/ui/Badge'
 import { Icon } from '../../components/ui/Icon'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import { formatDuration } from '../../lib/format'
+import { MediaButton, MediaEye, PosterEye } from '../media/MediaButton'
 import { Avatar, Poster } from './Poster'
 import styles from './StatsPage.module.css'
 
@@ -65,16 +66,29 @@ export function ActivityPanel({ index, link = false }: { index?: number; link?: 
             {data.sessions.map((s) => {
               const h = heading(s)
               const left = Math.max(0, (s.duration - s.view_offset) / 1000)
+              const art = s.media_type === 'episode' ? s.grandparent_thumb : s.thumb
+              const poster = <Poster path={art} title={h.title} width={52} square={s.media_type === 'track'} />
+              // Live TV isn't a library item, so it has no details.
+              const item = s.rating_key && !s.live ? { plex: String(s.rating_key) } : undefined
+              const preview = { title: h.title, subtitle: h.sub, poster: art ? plexImage(art, 112, 168) : undefined }
               return (
                 <li key={s.session_key} className={styles.session}>
-                  <Poster
-                    path={s.media_type === 'episode' ? s.grandparent_thumb : s.thumb}
-                    title={h.title}
-                    width={52}
-                    square={s.media_type === 'track'}
-                  />
+                  {item ? (
+                    <MediaButton item={item} preview={preview} decorative>
+                      <PosterEye>{poster}</PosterEye>
+                    </MediaButton>
+                  ) : (
+                    poster
+                  )}
                   <div className={styles.sessionBody}>
-                    <strong className={styles.ellipsis}>{h.title}</strong>
+                    {item ? (
+                      <MediaButton item={item} preview={preview}>
+                        <strong className={styles.ellipsis}>{h.title}</strong>
+                        <MediaEye />
+                      </MediaButton>
+                    ) : (
+                      <strong className={styles.ellipsis}>{h.title}</strong>
+                    )}
                     <span className={`muted ${styles.ellipsis}`}>{h.sub}</span>
                     <span className={styles.sessionMeta}>
                       <Avatar src={s.user_thumb} name={s.friendly_name} size={18} />

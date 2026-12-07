@@ -154,8 +154,7 @@
   font-size: 12px;
 }
 
-.shelfItem img,
-.shelfItem > span:first-child {
+.shelfItem > :first-child {
   margin-bottom: 4px;
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/empus/dockarr/internal/docker"
 	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
+	"github.com/empus/dockarr/internal/media"
 	"github.com/empus/dockarr/internal/requests"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
@@ -56,6 +57,8 @@ type Server struct {
 	limiter *auth.Limiter
 	// tautulli reads the Statistics page's data.
 	tautulli *tautulli.Client
+	// media gathers an item's details from every app.
+	media *media.Service
 }
 
 const securityScheme = "session"
@@ -82,6 +85,7 @@ func New(d Deps) *Server {
 	s.tautulli = tautulli.New(func(ctx context.Context) (string, string, error) {
 		return s.Wirer.Endpoint(ctx, "tautulli")
 	})
+	s.media = media.New(d.Wirer, s.tautulli)
 	s.api.UseMiddleware(s.sessionMiddleware)
 
 	s.registerAuth()
@@ -103,6 +107,7 @@ func New(d Deps) *Server {
 	s.registerUpdates()
 	s.registerLiveTV()
 	s.registerStorage()
+	s.registerMedia()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireUser(s.streamDownloads))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))

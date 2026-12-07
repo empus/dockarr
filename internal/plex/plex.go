@@ -25,6 +25,9 @@ const (
 // ErrBadToken means Plex refused the token: sign in again.
 var ErrBadToken = errors.New("Plex refused the token; sign in again")
 
+// ErrNotFound means Plex has no such item.
+var ErrNotFound = errors.New("Plex has no such item")
+
 // Account calls plex.tv as one dockarr install (ClientID, a stable UUID).
 type Account struct {
 	HTTP     *http.Client
@@ -95,6 +98,8 @@ func do(ctx context.Context, hc *http.Client, method, u string, header http.Head
 	switch {
 	case res.StatusCode == http.StatusUnauthorized:
 		return ErrBadToken
+	case res.StatusCode == http.StatusNotFound:
+		return ErrNotFound
 	case res.StatusCode/100 != 2:
 		return fmt.Errorf("Plex answered HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(raw)))
 	case out == nil || len(raw) == 0:

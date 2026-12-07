@@ -1,6 +1,7 @@
-import type { Card, CardRow } from '../../api/plexStats'
+import { plexImage, type Card, type CardRow } from '../../api/plexStats'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatCount, formatDuration } from '../../lib/format'
+import { MediaButton, MediaEye, PosterEye } from '../media/MediaButton'
 import { ChartPanel } from './charts/ChartPanel'
 import { Poster } from './Poster'
 import styles from './StatsPage.module.css'
@@ -14,6 +15,12 @@ const recent = (c: Card) => c.stat_id === 'last_watched'
 
 /** A row's poster: a show's rather than an episode's. */
 const art = (r: CardRow) => r.grandparent_thumb || r.thumb
+
+/** How a row opens its details panel. */
+const media = (r: CardRow) => ({
+  item: { plex: String(r.rating_key) },
+  preview: { title: r.title, poster: art(r) ? plexImage(art(r) ?? '', 112, 168) : undefined },
+})
 
 /** What a shelf says under each title. */
 function detail(c: Card, r: CardRow) {
@@ -34,16 +41,20 @@ export function Shelf({ card, wrap = false }: { card: Card; wrap?: boolean }) {
         ) : (
           <ol className={wrap ? `${styles.shelf} ${styles.wrap}` : styles.shelf}>
             {rows.map((r, i) => (
-              <li key={`${r.rating_key}-${i}`} className={styles.shelfItem}>
-                <Poster path={art(r)} title={r.title} width={96} square={music(card)} />
-                <span className={styles.rank}>{recent(card) ? '' : i + 1}</span>
-                <strong className={styles.ellipsis} title={r.title}>
-                  {r.title}
-                </strong>
-                <span className={`muted ${styles.ellipsis}`}>
-                  {r.year ? `${r.year} · ` : ''}
-                  {detail(card, r)}
-                </span>
+              <li key={`${r.rating_key}-${i}`}>
+                <MediaButton {...media(r)} className={styles.shelfItem}>
+                  <PosterEye>
+                    <Poster path={art(r)} title={r.title} width={96} square={music(card)} />
+                  </PosterEye>
+                  <span className={styles.rank}>{recent(card) ? '' : i + 1}</span>
+                  <strong className={styles.ellipsis} title={r.title}>
+                    {r.title}
+                  </strong>
+                  <span className={`muted ${styles.ellipsis}`}>
+                    {r.year ? `${r.year} · ` : ''}
+                    {detail(card, r)}
+                  </span>
+                </MediaButton>
               </li>
             ))}
           </ol>
@@ -73,7 +84,12 @@ export function Shelf({ card, wrap = false }: { card: Card; wrap?: boolean }) {
             {rows.map((r, i) => (
               <tr key={`${r.rating_key}-${i}`}>
                 <td className={table.num}>{i + 1}</td>
-                <td>{r.title}</td>
+                <td>
+                  <MediaButton {...media(r)}>
+                    <strong>{r.title}</strong>
+                    <MediaEye />
+                  </MediaButton>
+                </td>
                 <td className={table.num}>{r.year || ''}</td>
                 {recent(card) ? (
                   <>
