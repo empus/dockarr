@@ -142,6 +142,19 @@ func TestQbitManageConfig(t *testing.T) {
 	}
 }
 
+// Cleanuparr's setup calls answer 409 while its setup is open and 403 once
+// it's finished; both mean it was set up before. Other errors still count.
+func TestSetUpBefore(t *testing.T) {
+	for code, want := range map[int]bool{409: true, 403: true, 401: false, 500: false} {
+		if got := setUpBefore(&statusError{code: code}); got != want {
+			t.Errorf("HTTP %d: %v, want %v", code, got, want)
+		}
+	}
+	if setUpBefore(nil) {
+		t.Error("no error counts as set up before")
+	}
+}
+
 // Cleanuparr's stall rule is added and turned on with the setting, and only
 // dockarr's rule is turned off without it.
 func TestWireStalled(t *testing.T) {
