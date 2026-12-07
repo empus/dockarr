@@ -101,7 +101,7 @@ func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 	login := map[string]string{"username": r.cfg.Global["app_username"], "password": r.cfg.Global["app_password"]}
 	err = r.ready(ctx, out, "Cleanuparr", func() error {
 		err := a.send(ctx, http.MethodPost, "/auth/setup/account", login)
-		if isStatus(err, http.StatusConflict) {
+		if setUpBefore(err) {
 			return nil // the login exists already
 		}
 		return err
@@ -109,8 +109,8 @@ func (r *run) wireCleanuparr(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("create the login: %w", err)
 	}
-	if err := a.do(ctx, http.MethodPost, "/auth/setup/complete", nil, "", nil); err != nil && !isStatus(err, http.StatusConflict) {
-		return err
+	if err := a.do(ctx, http.MethodPost, "/auth/setup/complete", nil, "", nil); err != nil && !setUpBefore(err) {
+		return fmt.Errorf("finish its setup: %w", err)
 	}
 	var tok struct {
 		Tokens struct {
@@ -181,6 +181,13 @@ func (a api) post(ctx context.Context, path string, v, out any) error {
 		return err
 	}
 	return a.do(ctx, http.MethodPost, path, bytes.NewReader(b), "application/json", out)
+}
+
+// setUpBefore reports whether Cleanuparr refused a setup call because it
+// was done before: 409 while its setup is still open, 403 ("Setup already
+// completed") once it's finished.
+func setUpBefore(err error) bool {
+	return isStatus(err, http.StatusConflict) || isStatus(err, http.StatusForbidden)
 }
 
 func isStatus(err error, code int) bool {

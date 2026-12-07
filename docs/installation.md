@@ -89,8 +89,12 @@ lsblk                                    # find the new, empty disk, e.g. /dev/s
 sudo mkfs.ext4 -L scratch /dev/sdb       # erases it
 sudo mkdir -p /scratch
 echo 'LABEL=scratch /scratch ext4 defaults,noatime,discard,nofail 0 2' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload
 sudo mount /scratch
+findmnt /scratch                         # shows the new disk on /scratch
 ```
+
+Leave out `discard` on a spinning disk. To keep a disk that's already formatted, skip `mkfs` and use `UUID=<uuid>` and its filesystem type from `lsblk -f` in the fstab line. If the Scratch disk step says the folder is on the system disk, the disk isn't mounted there.
 
 The setup wizard then creates `incomplete/` and hands it to the stack's user.
 

@@ -154,6 +154,7 @@ export const stepConfig: Record<string, StepConfig> = {
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
       { action: 'startup', label: 'Mount at startup', keys: 'u', onlyAsFix: true },
+      { action: 'owner', label: "Use the NAS's owner", keys: 'o', onlyAsFix: true },
     ],
   },
   vpn: {
