@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/empus/dockarr/internal/plex"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/tautulli"
 )
 
 // The Plex step signs in to the user's Plex account, then uses a Plex server
@@ -385,8 +387,21 @@ func (s *Service) checkPlex(ctx context.Context, _ io.Writer, e *env) []Check {
 		t := Check{ID: "tautulli", Label: "Tautulli", Status: OK, Detail: "watching " + pms.URL}
 		if state, _, _ := s.containerState(ctx, "tautulli"); state != "running" {
 			t.Status, t.Detail, t.Fix = Fail, "not running. Set up Plex starts it.", "connect"
+		} else if err := s.tautulliAPI(ctx); err != nil {
+			t.Status, t.Fix = Fail, "connect"
+			t.Detail = "dockarr can't read its statistics (" + err.Error() + "). Set up Plex gives it dockarr's API key."
+		} else {
+			t.Detail += "; the Statistics page reads it"
 		}
 		out = append(out, t)
 	}
 	return out
+}
+
+// tautulliAPI checks that Tautulli's API answers to the key dockarr gave
+// it, which the Statistics page uses.
+func (s *Service) tautulliAPI(ctx context.Context) error {
+	c := tautulli.New(func(ctx context.Context) (string, string, error) { return s.wirer.Endpoint(ctx, "tautulli") })
+	var info json.RawMessage
+	return c.Call(ctx, "get_tautulli_info", nil, 0, &info)
 }

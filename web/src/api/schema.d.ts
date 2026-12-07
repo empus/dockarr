@@ -595,6 +595,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Plex is streaming now */
+        get: operations["get-stats-activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of plays, newest first */
+        get: operations["list-stats-history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The libraries and a range's most watched and most popular titles */
+        get: operations["get-stats-media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plays and watch time over a range, for charts
+         * @description Built from Tautulli's history, of everyone or one user. Cached for two minutes.
+         */
+        get: operations["get-stats-summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Plex user Tautulli knows, with all-time totals */
+        get: operations["list-stats-users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system": {
         parameters: {
             query?: never;
@@ -650,6 +738,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Activity: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Activity.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description kbit/s
+             */
+            lan_bandwidth: number;
+            sessions: components["schemas"]["Session"][];
+            /** Format: double */
+            stream_count: number;
+            /** Format: double */
+            stream_count_direct_play: number;
+            /** Format: double */
+            stream_count_direct_stream: number;
+            /** Format: double */
+            stream_count_transcode: number;
+            /**
+             * Format: double
+             * @description kbit/s
+             */
+            total_bandwidth: number;
+            /**
+             * Format: double
+             * @description kbit/s
+             */
+            wan_bandwidth: number;
+        };
         "Add-indexerRequest": {
             /**
              * Format: uri
@@ -681,12 +801,58 @@ export interface components {
             /** @description Only these services (plus anything they need that isn't deployed yet). Empty means all. */
             services?: string[];
         };
+        Card: {
+            rows: components["schemas"]["CardRow"][];
+            /** @description e.g. top_movies, popular_tv, top_users, most_concurrent */
+            stat_id: string;
+            stat_title: string;
+        };
+        CardRow: {
+            /**
+             * Format: double
+             * @description most_concurrent: the number of streams
+             */
+            count?: number;
+            friendly_name?: string;
+            grandparent_thumb?: string;
+            grandparent_title?: string;
+            /**
+             * Format: double
+             * @description Unix time
+             */
+            last_play?: number;
+            media_type?: string;
+            platform?: string;
+            /** Format: double */
+            rating_key?: number;
+            section_name?: string;
+            section_type?: string;
+            /** @description most_concurrent: when */
+            started?: string;
+            thumb?: string;
+            title: string;
+            /** Format: double */
+            total_duration?: number;
+            /** Format: double */
+            total_plays: number;
+            /** Format: double */
+            user_id?: number;
+            user_thumb?: string;
+            /** Format: double */
+            users_watched?: number;
+            /** Format: double */
+            year?: number;
+        };
         Change: {
             /** @enum {string} */
             action: "add" | "update" | "remove";
             /** @description Secret values changed (their contents are never shown) */
             secrets: boolean;
             service: string;
+        };
+        Chart: {
+            categories: string[];
+            series: components["schemas"]["Series"][];
         };
         Check: {
             detail?: string;
@@ -909,6 +1075,20 @@ export interface components {
              */
             lastRun?: string;
         };
+        HistoryPage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/HistoryPage.json
+             */
+            readonly $schema?: string;
+            rows: components["schemas"]["Play"][];
+            /**
+             * Format: int64
+             * @description Plays matching the filters
+             */
+            total: number;
+        };
         Host: {
             /** Format: int64 */
             cores: number;
@@ -1032,6 +1212,49 @@ export interface components {
             /** @description Service ID, or 'global' */
             service: string;
         };
+        Library: {
+            /**
+             * Format: double
+             * @description Episodes or tracks
+             */
+            child_count: number;
+            /**
+             * Format: double
+             * @description Movies, shows or artists
+             */
+            count: number;
+            /** Format: double */
+            duration: number;
+            /**
+             * Format: double
+             * @description Unix time
+             */
+            last_accessed: number;
+            last_played: string;
+            /**
+             * Format: double
+             * @description Seasons or albums
+             */
+            parent_count: number;
+            /** Format: double */
+            plays: number;
+            /** Format: double */
+            section_id: number;
+            section_name: string;
+            /** @description movie, show, artist, photo */
+            section_type: string;
+            thumb: string;
+        };
+        Media: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Media.json
+             */
+            readonly $schema?: string;
+            cards: components["schemas"]["Card"][];
+            libraries: components["schemas"]["Library"][];
+        };
         Mount: {
             destination: string;
             readWrite: boolean;
@@ -1106,6 +1329,65 @@ export interface components {
             diff: string;
             issues: components["schemas"]["Issue"][];
         };
+        Play: {
+            friendly_name: string;
+            full_title: string;
+            grandparent_title: string;
+            /** Format: double */
+            live: number;
+            /** @description lan or wan */
+            location: string;
+            /** Format: double */
+            media_index: number;
+            /** @description movie, episode, track, … */
+            media_type: string;
+            /** Format: double */
+            parent_media_index: number;
+            parent_title: string;
+            /** Format: double */
+            paused_counter: number;
+            /** Format: double */
+            percent_complete: number;
+            platform: string;
+            /**
+             * Format: double
+             * @description Time watched, without pauses
+             */
+            play_duration: number;
+            player: string;
+            product: string;
+            /** Format: double */
+            rating_key: number;
+            /**
+             * Format: double
+             * @description The history row
+             */
+            row_id: number;
+            /**
+             * Format: double
+             * @description Unix time
+             */
+            started: number;
+            /**
+             * Format: double
+             * @description Unix time
+             */
+            stopped: number;
+            /** @description Plex image path, for /api/stats/image */
+            thumb: string;
+            title: string;
+            /** @description direct play, copy or transcode */
+            transcode_decision: string;
+            /** Format: double */
+            user_id: number;
+            /**
+             * Format: double
+             * @description 1 watched, 0.5 partly, 0 not
+             */
+            watched_status: number;
+            /** Format: double */
+            year: number;
+        };
         PlexPinOutputBody: {
             /**
              * Format: uri
@@ -1171,6 +1453,12 @@ export interface components {
              */
             memUsed: number;
         };
+        Series: {
+            /** @description Stable identity, e.g. movie or transcode */
+            key: string;
+            label: string;
+            values: components["schemas"]["Tally"][];
+        };
         ServiceView: {
             category: string;
             default: boolean;
@@ -1186,6 +1474,49 @@ export interface components {
             settings: components["schemas"]["SettingView"][];
             /** Format: int64 */
             webPort?: number;
+        };
+        Session: {
+            /**
+             * Format: double
+             * @description kbit/s
+             */
+            bandwidth: number;
+            /**
+             * Format: double
+             * @description Milliseconds
+             */
+            duration: number;
+            friendly_name: string;
+            full_title: string;
+            grandparent_thumb: string;
+            grandparent_title: string;
+            location: string;
+            /** Format: double */
+            media_index: number;
+            media_type: string;
+            /** Format: double */
+            parent_media_index: number;
+            platform: string;
+            player: string;
+            product: string;
+            /** Format: double */
+            progress_percent: number;
+            quality_profile: string;
+            session_key: string;
+            /** @description playing, paused or buffering */
+            state: string;
+            stream_video_full_resolution: string;
+            thumb: string;
+            title: string;
+            transcode_decision: string;
+            user_thumb: string;
+            /**
+             * Format: double
+             * @description Milliseconds
+             */
+            view_offset: number;
+            /** Format: double */
+            year: number;
         };
         SettingView: {
             default?: string;
@@ -1218,6 +1549,13 @@ export interface components {
             /** @description The setup task in progress, if any */
             running?: components["schemas"]["Running"];
             steps: components["schemas"]["Step"][];
+        };
+        Share: {
+            name: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            seconds: number;
         };
         StackOutputBody: {
             /**
@@ -1289,6 +1627,43 @@ export interface components {
             skipped: boolean;
             title: string;
         };
+        Summary: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Summary.json
+             */
+            readonly $schema?: string;
+            /** @description Tautulli's top lists for the range */
+            cards: components["schemas"]["Card"][];
+            /** @description First day, YYYY-MM-DD (the first play's for all time) */
+            from: string;
+            /**
+             * @description The period of the charts' categories
+             * @enum {string}
+             */
+            granularity: "day" | "week" | "month";
+            /** @description [weekday, Sunday first][hour] in the viewer's time zone */
+            heatmap: components["schemas"]["Tally"][][];
+            /** @description Plays per period by media type */
+            media: components["schemas"]["Chart"];
+            /** @description There were too many plays to read them all; the oldest are left out */
+            partial: boolean;
+            /** @description Most plays first */
+            platforms: components["schemas"]["Share"][];
+            /**
+             * Format: int64
+             * @description Unix time of the first play Tautulli recorded (0 if none)
+             */
+            since: number;
+            /** @description Plays per period by how they were streamed */
+            streams: components["schemas"]["Chart"];
+            /** @description Last day, YYYY-MM-DD */
+            to: string;
+            totals: components["schemas"]["Totals"];
+            /** @description Most plays first */
+            users: components["schemas"]["UserTally"][];
+        };
         SystemOutputBody: {
             /**
              * Format: uri
@@ -1306,6 +1681,12 @@ export interface components {
              */
             os: "linux" | "darwin";
         };
+        Tally: {
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            seconds: number;
+        };
         TaskOutputBody: {
             /**
              * Format: uri
@@ -1314,6 +1695,18 @@ export interface components {
              */
             readonly $schema?: string;
             taskId: string;
+        };
+        Totals: {
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            seconds: number;
+            /** Format: int64 */
+            titles: number;
+            /** Format: int64 */
+            transcodes: number;
+            /** Format: int64 */
+            users: number;
         };
         TunnelState: {
             /**
@@ -1379,6 +1772,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        User: {
+            /** Format: double */
+            duration: number;
+            friendly_name: string;
+            /** Format: double */
+            is_active: number;
+            last_played: string;
+            /**
+             * Format: double
+             * @description Unix time
+             */
+            last_seen: number;
+            platform: string;
+            player: string;
+            /** Format: double */
+            plays: number;
+            /** Format: double */
+            user_id: number;
+            user_thumb: string;
+            username: string;
+        };
         UserInfo: {
             /**
              * Format: uri
@@ -1389,6 +1803,34 @@ export interface components {
             /** @enum {string} */
             role: "admin";
             username: string;
+        };
+        UserTally: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Unix time
+             */
+            lastPlayed: number;
+            name: string;
+            /** @description Their most used platform */
+            platform: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            seconds: number;
+            /** @description Avatar URL, if the user has one */
+            thumb: string;
+            /**
+             * Format: int64
+             * @description Different things watched
+             */
+            titles: number;
+            /**
+             * Format: int64
+             * @description Plays that were transcoded
+             */
+            transcodes: number;
         };
         VPNStatus: {
             /**
@@ -3048,6 +3490,370 @@ export interface operations {
             };
             /** @description Error */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stats-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-stats-history": {
+        parameters: {
+            query?: {
+                /** @description The last N days including today; 0 for all time */
+                days?: number;
+                /** @description First day of a custom range, YYYY-MM-DD (overrides days) */
+                start?: string;
+                /** @description Last day of a custom range (default today) */
+                end?: string;
+                /** @description The viewer's IANA time zone, e.g. Europe/London (default UTC) */
+                tz?: string;
+                /** @description A user's ID; empty for everyone */
+                user?: string;
+                /** @description Only this media type */
+                type?: "movie" | "episode" | "track" | "live" | "";
+                search?: string;
+                /** @description Rows to skip */
+                offset?: number;
+                length?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stats-media": {
+        parameters: {
+            query?: {
+                /** @description The last N days including today; 0 for all time */
+                days?: number;
+                /** @description First day of a custom range, YYYY-MM-DD (overrides days) */
+                start?: string;
+                /** @description Last day of a custom range (default today) */
+                end?: string;
+                /** @description The viewer's IANA time zone, e.g. Europe/London (default UTC) */
+                tz?: string;
+                /** @description A library's ID; empty for all */
+                section?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stats-summary": {
+        parameters: {
+            query?: {
+                /** @description The last N days including today; 0 for all time */
+                days?: number;
+                /** @description First day of a custom range, YYYY-MM-DD (overrides days) */
+                start?: string;
+                /** @description Last day of a custom range (default today) */
+                end?: string;
+                /** @description The viewer's IANA time zone, e.g. Europe/London (default UTC) */
+                tz?: string;
+                /** @description A user's ID; empty for everyone */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-stats-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

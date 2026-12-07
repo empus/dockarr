@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/tasks"
+	"github.com/empus/dockarr/internal/tautulli"
 	"github.com/empus/dockarr/internal/wiring"
 )
 
@@ -46,6 +48,8 @@ type Server struct {
 	api     huma.API
 	mux     *http.ServeMux
 	limiter *auth.Limiter
+	// tautulli reads the Statistics page's data.
+	tautulli *tautulli.Client
 }
 
 const securityScheme = "session"
@@ -69,6 +73,9 @@ func New(d Deps) *Server {
 		securityScheme: {Type: "apiKey", In: "cookie", Name: sessionCookie},
 	}
 	s.api = humago.New(s.mux, cfg)
+	s.tautulli = tautulli.New(func(ctx context.Context) (string, string, error) {
+		return s.Wirer.Endpoint(ctx, "tautulli")
+	})
 	s.api.UseMiddleware(s.sessionMiddleware)
 
 	s.registerAuth()
@@ -83,6 +90,7 @@ func New(d Deps) *Server {
 	s.registerSystem()
 	s.registerIndexers()
 	s.registerHeal()
+	s.registerStats()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))
