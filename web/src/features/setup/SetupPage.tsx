@@ -1,34 +1,16 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
-import {
-  useRefreshSetup,
-  useSetStepDone,
-  useSetup,
-  useSetupAction,
-  type SetupInput,
-  type SetupRunning,
-  type SetupStep,
-} from '../../api/setup'
-import { useRefreshStack, useStack } from '../../api/stack'
+import { useEffect, useRef } from 'react'
+import { useSetStepDone, useSetup, type SetupInput, type SetupRunning, type SetupStep } from '../../api/setup'
+import { useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Led, type Tone } from '../../components/ui/Led'
 import { Menu } from '../../components/ui/Menu'
-import { useEventSource } from '../../lib/useEventSource'
 import { formatElapsed, useElapsed } from '../../lib/useElapsed'
-import { TaskDialog } from '../tasks/TaskDialog'
-import { stepConfig } from './steps'
+import { describeTask as describe, useStepAction } from './useStepAction'
 import { StepView } from './StepView'
 import styles from './SetupPage.module.css'
-
-/** What a running setup task is doing, in words. */
-function describe(r: SetupRunning, steps: SetupStep[]) {
-  const title = steps.find((s) => s.id === r.step)?.title ?? r.step
-  if (r.action === 'check') return `Checking ${title}`
-  const label = stepConfig[r.step]?.actions.find((a) => a.action === r.action)?.label ?? r.action
-  return `${title}: ${label}`
-}
 
 /** Shows the setup task in progress, wherever it was started, with a way to watch it. */
 function RunningBanner({ running, steps, onShow }: { running: SetupRunning; steps: SetupStep[]; onShow: () => void }) {
@@ -64,39 +46,16 @@ export function SetupPage() {
   const { data: stack, error: stackError } = useStack()
   const { step: wanted } = useSearch({ from: '/setup' })
   const navigate = useNavigate({ from: '/setup' })
-  const action = useSetupAction()
+  const action = useStepAction()
   const setDone = useSetStepDone()
-  const refresh = useRefreshSetup()
-  const refreshStack = useRefreshStack()
-  const [task, setTask] = useState<{ id: string; title: string; since?: number } | null>(null)
-  const [checking, setChecking] = useState<string | null>(null)
-
-  // Checks run quietly; their results appear when the task ends.
-  useEventSource(checking ? `/api/stream/tasks/${checking}` : null, {
-    end: () => {
-      setChecking(null)
-      refresh()
-    },
-  })
 
   const steps = data?.steps ?? []
   const active = steps.filter((s) => !s.skipped)
   const current = steps.find((s) => s.id === wanted) ?? active.find((s) => !s.done) ?? active[active.length - 1]
   const index = current ? steps.indexOf(current) : 0
   const running = data?.running
-  const busy = action.isPending || !!task || !!checking || !!running
-
-  const run = (step: SetupStep, act: string, input?: SetupInput) =>
-    action.mutate(
-      { step: step.id, action: act, input },
-      {
-        onSuccess: (id) => {
-          refresh() // picks up the running task for the banner
-          if (act === 'check') setChecking(id)
-          else setTask({ id, title: describe({ step: step.id, action: act, since: '' }, steps) })
-        },
-      },
-    )
+  const busy = action.busy
+  const run = (step: SetupStep, act: string, input?: SetupInput) => action.run(step.id, act, input)
 
   // Check each step once, the first time it's shown without results.
   const autoChecked = useRef(new Set<string>())
@@ -126,13 +85,12 @@ export function SetupPage() {
           <Link to="/stack">Stack</Link> page.
         </p>
       )}
-      {running && running.taskId !== task?.id && (
+      {running && running.taskId !== action.taskId && (
         <RunningBanner
           running={running}
           steps={steps}
           onShow={() =>
-            running.taskId &&
-            setTask({ id: running.taskId, title: describe(running, steps), since: Date.parse(running.since) })
+            running.taskId && action.show(running.taskId, describe(running, steps), Date.parse(running.since))
           }
         />
       )}
@@ -197,7 +155,7 @@ export function SetupPage() {
           stack={stack}
           mac={data.os === 'darwin'}
           busy={busy}
-          checking={!!checking}
+          checking={action.checking}
           onRun={(act, input) => run(current, act, input)}
           onBack={prev ? () => go(prev.id) : undefined}
           last={!next}
@@ -219,16 +177,7 @@ export function SetupPage() {
         </p>
       )}
 
-      <TaskDialog
-        taskId={task?.id ?? null}
-        title={task?.title ?? ''}
-        since={task?.since}
-        onClose={() => setTask(null)}
-        onDone={() => {
-          refresh()
-          refreshStack()
-        }}
-      />
+      {action.dialog}
     </>
   )
 }

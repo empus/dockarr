@@ -19,3 +19,15 @@
   color: var(--err);
   font-size: 13px;
 }
+
+.dns {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.subhead {
+  margin: 0;
+  font-size: 14px;
+}

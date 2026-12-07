@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from './client'
+import { domainKey } from './setup'
 import type { components } from './schema'
 
 export type StackView = components['schemas']['StackOutputBody']
@@ -43,11 +44,16 @@ export function useAppRoutes(): Record<string, AppRoute[]> {
   return out
 }
 
-/** Refreshes everything a stack or container change can affect. */
+/** Refreshes everything a stack or container change can affect, including
+ *  the DNS records the apps' names need. */
 export function useRefreshStack() {
   const qc = useQueryClient()
   return () =>
-    Promise.all([qc.invalidateQueries({ queryKey: keys.stack }), qc.invalidateQueries({ queryKey: keys.containers })])
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.stack }),
+      qc.invalidateQueries({ queryKey: keys.containers }),
+      qc.invalidateQueries({ queryKey: domainKey }),
+    ])
 }
 
 export function useSaveService() {
@@ -67,11 +73,12 @@ export function useSaveGlobal() {
   })
 }
 
-/** Starts an apply of all pending changes, or only some services. Resolves to the task ID. */
+/** Starts an apply of all pending changes, or only some services, then
+ *  (with dns) brings Cloudflare's DNS in step. Resolves to the task ID. */
 export function useApply() {
   return useMutation({
-    mutationFn: (services?: string[]) =>
-      unwrap(api.POST('/api/stack/apply', { body: { services } })).then((r) => r.taskId),
+    mutationFn: ({ services, dns }: { services?: string[]; dns?: boolean } = {}) =>
+      unwrap(api.POST('/api/stack/apply', { body: { services, dns } })).then((r) => r.taskId),
   })
 }
 

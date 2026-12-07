@@ -16,10 +16,13 @@ export function IndexersPanel({
   torrent,
   usenet,
   onChange,
+  hotkeys = true,
 }: {
   torrent: boolean
   usenet: boolean
   onChange: () => void
+  /** Register its shortcut (a); off where it's embedded in another page. */
+  hotkeys?: boolean
 }) {
   const { data: indexers = [], error, isLoading } = useIndexers()
   const test = useTestIndexer()
@@ -29,7 +32,9 @@ export function IndexersPanel({
   const [results, setResults] = useState<Record<number, string>>({})
   const first: Protocol = !torrent && usenet ? 'usenet' : 'torrent'
 
-  useHotkeys([{ keys: 'a', label: 'Add indexer', group: 'Setup', run: () => setDialog({ editing: null }) }])
+  useHotkeys(
+    hotkeys ? [{ keys: 'a', label: 'Add indexer', group: 'Setup', run: () => setDialog({ editing: null }) }] : [],
+  )
 
   const runTest = (id: number) => {
     setResults((r) => ({ ...r, [id]: 'Testing…' }))
@@ -49,7 +54,7 @@ export function IndexersPanel({
         <h3 id="indexers-title" className={styles.title}>
           Indexers in Prowlarr
         </h3>
-        <Button variant="primary" shortcut="a" onClick={() => setDialog({ editing: null })}>
+        <Button variant="primary" shortcut={hotkeys ? 'a' : undefined} onClick={() => setDialog({ editing: null })}>
           Add indexer
         </Button>
       </div>

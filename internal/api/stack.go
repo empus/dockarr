@@ -148,6 +148,7 @@ func (s *Server) registerStack() {
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			Services []string `json:"services,omitempty" doc:"Only these services (plus anything they need that isn't deployed yet). Empty means all."`
+			DNS      bool     `json:"dns,omitempty" doc:"Then bring Cloudflare's DNS in step with the apps' names, as GET /api/setup/domain lists them"`
 		}
 	}) (*taskOutput, error) {
 		run, err := s.Stack.PrepareApply(ctx, in.Body.Services)
@@ -170,6 +171,11 @@ func (s *Server) registerStack() {
 			if s.Setup != nil && setup.TouchesQbit(in.Body.Services) {
 				if err := s.Setup.SyncQbit(ctx, w); err != nil {
 					fmt.Fprintf(w, "Applied, but %v\n", err)
+				}
+			}
+			if s.Setup != nil && in.Body.DNS {
+				if err := s.Setup.SyncDNS(ctx, w); err != nil {
+					fmt.Fprintf(w, "Applied, but Cloudflare's DNS isn't updated: %v\n", err)
 				}
 			}
 			return nil

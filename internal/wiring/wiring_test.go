@@ -229,7 +229,7 @@ func TestWireAndCheck(t *testing.T) {
 	stk := stack.NewManager(st, box, cat, stack.Paths{Dir: dir, AppData: filepath.Join(dir, "appdata")}, noRunner{})
 	stk.UpdateGlobal(ctx, map[string]string{"app_password": "pw"})
 	off := false
-	for _, id := range []string{"qbit_manage", "cleanuparr", "recyclarr"} { // helpers_test.go covers them
+	for _, id := range []string{"qbit_manage", "cleanuparr", "recyclarr", "seerr"} { // helpers_test.go covers them
 		stk.UpdateService(ctx, id, &off, nil)
 	}
 

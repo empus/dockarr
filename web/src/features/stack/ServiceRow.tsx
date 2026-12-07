@@ -10,7 +10,9 @@ import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
 import { Switch } from '../../components/ui/Switch'
 import { containerStatus } from '../apps/status'
+import { serviceStep } from '../setup/steps'
 import { ServiceSettings } from './ServiceSettings'
+import { ServiceTools } from './ServiceTools'
 import styles from './ServiceRow.module.css'
 
 type Change = Plan['changes'][number]
@@ -42,7 +44,7 @@ export function ServiceRow({
   const save = useSaveService()
   const status = container ? containerStatus(container) : { tone: 'off' as const, label: 'not deployed' }
   const webPort = svc.webPort && svc.settings.find((s) => s.key === `port_${svc.webPort}`)?.value
-  const hasSettings = svc.settings.length > 0 || !!svc.notes
+  const hasSettings = svc.settings.length > 0 || !!svc.notes || (svc.enabled && !!serviceStep[svc.id])
 
   return (
     <li className={styles.row}>
@@ -95,6 +97,7 @@ export function ServiceRow({
       {open && (
         <div className={styles.settings}>
           <ServiceSettings svc={svc} />
+          <ServiceTools svc={svc} />
         </div>
       )}
     </li>

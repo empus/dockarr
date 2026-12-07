@@ -38,6 +38,9 @@ func (s *Service) setupPublic(ctx context.Context, w io.Writer, e *env, in Input
 	if err := s.syncRecords(ctx, w, e, cf, zone, public, in.Replace, tunnel); err != nil {
 		return err
 	}
+	if err := s.cleanUp(ctx, w, e, cf, zone); err != nil {
+		return err
+	}
 	if err := s.deploy(ctx, w, e, stack.TunnelService); err != nil {
 		return err
 	}
@@ -94,14 +97,8 @@ func (s *Service) setupTunnel(ctx context.Context, w io.Writer, e *env, cf *clou
 		}
 		t = &created
 	}
-	var rules []cloudflare.Ingress
-	for _, r := range public {
-		fmt.Fprintf(w, "The tunnel publishes %s at https://%s\n", r.Name, r.Host)
-		rules = append(rules, cloudflare.Ingress{Hostname: r.Host, Service: r.URL})
-	}
-	rules = append(rules, cloudflare.Ingress{Service: "http_status:404"})
-	if err := cf.SetIngress(ctx, zone.Account.ID, t.ID, rules); err != nil {
-		return nil, fmt.Errorf("configure the tunnel: %w", err)
+	if err := routeTunnel(ctx, w, cf, zone, t, public); err != nil {
+		return nil, err
 	}
 	tok, err := cf.TunnelToken(ctx, zone.Account.ID, t.ID)
 	if err != nil {

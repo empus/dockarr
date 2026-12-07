@@ -17,6 +17,7 @@ import { ActivityPanel } from '../stats/ActivityPanel'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
 import { TunnelSummary } from './TunnelSummary'
+import { VpnSummary } from './VpnSummary'
 import styles from './OverviewPage.module.css'
 
 export function OverviewPage() {
@@ -25,7 +26,10 @@ export function OverviewPage() {
   const ports = useAppPorts()
   const routes = useAppRoutes()
   const system = useSystem().data
-  const tunnelOn = !!useStack().data?.services.find((s) => s.id === 'cloudflared')?.enabled
+  const services = useStack().data?.services
+  const on = (id: string) => !!services?.find((s) => s.id === id)?.enabled
+  const tunnelOn = on('cloudflared')
+  const vpnOn = on('gluetun')
   const plexStats = useTautulliOn()
   const live = Object.values(stats)
   const docker = system?.docker
@@ -112,6 +116,7 @@ export function OverviewPage() {
         <Stat label="Network in" value={formatRate(live.reduce((n, s) => n + s.rxRate, 0))} />
       </div>
 
+      {vpnOn && <VpnSummary />}
       {tunnelOn && <TunnelSummary />}
 
       {plexStats && <ActivityPanel link />}

@@ -19,9 +19,12 @@ export function PlexPanel({
   stamp,
   done,
   onRun,
+  hotkeys = true,
   children,
 }: {
   busy: boolean
+  /** Register its shortcuts (i, d); off where it's embedded in another page. */
+  hotkeys?: boolean
   stamp?: string
   /** The step's checks pass. */
   done: boolean
@@ -55,10 +58,15 @@ export function PlexPanel({
   const setUp = () => choice && onRun('connect', { plex: choice })
   const signedIn = !!data?.signedIn
 
-  useHotkeys([
-    { keys: 'i', label: 'Sign in with Plex', group: 'Setup', run: () => !busy && signIn() },
-    ...(signedIn ? [{ keys: 'd', label: 'Set up Plex', group: 'Setup', run: () => !busy && setUp() }] : []),
-  ])
+  useHotkeys(
+    hotkeys
+      ? [
+          { keys: 'i', label: 'Sign in with Plex', group: 'Setup', run: () => !busy && signIn() },
+          ...(signedIn ? [{ keys: 'd', label: 'Set up Plex', group: 'Setup', run: () => !busy && setUp() }] : []),
+        ]
+      : [],
+  )
+  const key = (k: string) => (hotkeys ? k : undefined)
 
   if (error) return <p className="error">{error.message}</p>
   if (!data) return null
@@ -72,13 +80,13 @@ export function PlexPanel({
             <span>
               Signed in as <strong>{data.user}</strong>
             </span>
-            <Button size="sm" variant="ghost" shortcut="i" onClick={signIn} disabled={busy || pin.isPending}>
+            <Button size="sm" variant="ghost" shortcut={key('i')} onClick={signIn} disabled={busy || pin.isPending}>
               Use another account
             </Button>
           </div>
         ) : (
           <div className={styles.row}>
-            <Button variant="primary" shortcut="i" onClick={signIn} disabled={busy || pin.isPending}>
+            <Button variant="primary" shortcut={key('i')} onClick={signIn} disabled={busy || pin.isPending}>
               Sign in with Plex
             </Button>
             <span className="muted">
@@ -151,7 +159,7 @@ export function PlexPanel({
         <div className={styles.row}>
           <Button
             variant={setUpState === 'current' || (chooseState === 'current' && choice) ? 'primary' : 'default'}
-            shortcut="d"
+            shortcut={key('d')}
             onClick={setUp}
             disabled={busy || !signedIn || !choice}
           >

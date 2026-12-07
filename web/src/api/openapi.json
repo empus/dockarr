@@ -126,6 +126,10 @@
             "readOnly": true,
             "type": "string"
           },
+          "dns": {
+            "description": "Then bring Cloudflare's DNS in step with the apps' names, as GET /api/setup/domain lists them",
+            "type": "boolean"
+          },
           "services": {
             "description": "Only these services (plus anything they need that isn't deployed yet). Empty means all.",
             "items": {
@@ -634,18 +638,23 @@
           "host": {
             "type": "string"
           },
+          "id": {
+            "description": "The app's service ID (or dockarr, plex); empty for a name no app uses",
+            "type": "string"
+          },
           "public": {
             "description": "Published through the tunnel (set up by the tunnel action) rather than served on the LAN (the connect action)",
             "type": "boolean"
           },
           "state": {
-            "description": "ok; missing or stale (setting up fixes it); taken (records dockarr didn't create, replaced only when asked); waiting (for the tunnel)",
+            "description": "ok; missing or stale (syncing fixes it); taken (records dockarr didn't create, replaced only when asked); waiting (for the tunnel); unused (dockarr's record of a name no app uses now, which syncing removes)",
             "enum": [
               "ok",
               "missing",
               "stale",
               "taken",
-              "waiting"
+              "waiting",
+              "unused"
             ],
             "type": "string"
           },
@@ -656,6 +665,7 @@
         },
         "required": [
           "host",
+          "id",
           "app",
           "public",
           "state",
@@ -685,10 +695,15 @@
               "$ref": "#/components/schemas/DNSRecord"
             },
             "type": "array"
+          },
+          "tunnelOutdated": {
+            "description": "The tunnel doesn't route the public names as they are now; syncing updates it",
+            "type": "boolean"
           }
         },
         "required": [
-          "records"
+          "records",
+          "tunnelOutdated"
         ],
         "type": "object"
       },
@@ -1215,7 +1230,7 @@
             "type": "string"
           },
           "replace": {
-            "description": "Names whose records dockarr didn't create, to replace with dockarr's (domain connect or tunnel)",
+            "description": "Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync)",
             "items": {
               "type": "string"
             },
@@ -4596,7 +4611,7 @@
     },
     "/api/setup/steps/{id}/{action}": {
       "post": {
-        "description": "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, downloads/deploy, downloads/syncport, apps/deploy, indexers/sync.",
+        "description": "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, indexers/sync, plex/signin, plex/connect, domain/connect, domain/tunnel, domain/sync, requests/connect.",
         "operationId": "run-setup-action",
         "parameters": [
           {

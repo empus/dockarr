@@ -112,28 +112,24 @@ func (s *Service) zone(ctx context.Context, w io.Writer, e *env) (*cloudflare.Cl
 // setupNames fills in the LAN address, creates or updates the records of
 // the names served on the LAN, and starts Traefik. Names published through
 // the tunnel are left to setupPublic. Records dockarr didn't create are
-// replaced only for the names in in.Replace.
+// replaced only for the names in in.Replace, and dockarr's records that no
+// name uses any more are removed.
 func (s *Service) setupNames(ctx context.Context, w io.Writer, e *env, in Input) error {
 	lan, _ := split(s.routes(e))
 	if err := checkReplace(in.Replace, lan); err != nil {
 		return err
 	}
-	if e.global("lan_ip") == "" {
-		ip, err := s.detectLAN(ctx)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "This server's LAN address is %s\n", ip)
-		if err := s.stack.UpdateGlobal(ctx, map[string]string{"lan_ip": ip}); err != nil {
-			return err
-		}
-		e.cfg.Global["lan_ip"] = ip
+	if err := s.ensureLAN(ctx, w, e); err != nil {
+		return err
 	}
 	cf, zone, err := s.zone(ctx, w, e)
 	if err != nil {
 		return err
 	}
 	if err := s.syncRecords(ctx, w, e, cf, zone, lan, in.Replace, nil); err != nil {
+		return err
+	}
+	if err := s.cleanUp(ctx, w, e, cf, zone); err != nil {
 		return err
 	}
 	return s.deploy(ctx, w, e, "traefik")
@@ -199,6 +195,7 @@ func (s *Service) checkDomain(ctx context.Context, _ io.Writer, e *env) []Check 
 			out = append(out, s.checkHTTPS(ctx, lan, lanIP, ok)...)
 		}
 	}
+	out = append(out, s.unusedCheck(ctx, e, cf, zone)...)
 	switch {
 	case e.on(stack.TunnelService):
 		out = append(out, s.checkPublic(ctx, e, cf, zone, public)...)
