@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import styles from './Panel.module.css'
 
-type Props = HTMLAttributes<HTMLElement> & {
+type Props = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
   title: ReactNode
   /** Panel number shown before the title; also its focus shortcut. */
   index?: number

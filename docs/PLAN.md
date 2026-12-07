@@ -142,6 +142,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 - **Backups:** scheduled app-data and database backups to the NAS, restore from the UI.
 - **Notifications:** Discord and Pushover for VPN down, port-forward lost, container unhealthy, disk guard triggered, update available, new request.
 - **Users:** one admin now; optional extra users with roles later.
+- **Plex statistics:** ✅ from Tautulli, with no setup: plays and watch time by media type, stream type, weekday and hour, platform and user over any range, top titles with posters, per-user and per-library views, history, and live activity (also on the Overview).
 
 ## 7. Phases
 
@@ -153,7 +154,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with fixed TRaSH 1080p profiles, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
-| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview. Notifications for what it can't fix are still to do |
+| 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity). Notifications for what it can't fix are still to do |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
 
 Each phase ends with something running on the VM.

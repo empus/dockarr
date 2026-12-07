@@ -16,6 +16,7 @@ import { useHotkeys } from '../../lib/hotkeys'
 import { AppActions } from './AppActions'
 import { LogViewer } from './LogViewer'
 import { containerStatus } from './status'
+import tabStyles from '../../components/ui/Tabs.module.css'
 import styles from './AppDetailPage.module.css'
 
 const open = (url: string) => window.open(url, '_blank')
@@ -95,13 +96,13 @@ export function AppDetailPage() {
         {c.image} · started {new Date(c.startedAt).toLocaleString()}
       </p>
 
-      <div role="tablist" aria-label="App sections" className={styles.tabs}>
+      <div role="tablist" aria-label="App sections" className={tabStyles.tabs}>
         {tabs.map((t) => (
           <Link
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
-            className={tab === t.id ? `${styles.tab} ${styles.active}` : styles.tab}
+            className={tab === t.id ? `${tabStyles.tab} ${tabStyles.active}` : tabStyles.tab}
             to="/apps/$name"
             params={{ name }}
             search={t.id === 'info' ? { tab: 'info' } : {}}

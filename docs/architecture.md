@@ -79,7 +79,7 @@ flowchart LR
 ```
 cmd/dockarr/           entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, plex, domain (records, tunnel, routes), indexers, heal, system, tasks, stream, spa
+  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, plex, domain (records, tunnel, routes), indexers, heal, system, stats (Plex statistics and posters), tasks, stream, spa
   auth/                password hashing, passkey ceremonies, tokens, rate limiter
   cloudflare/          Cloudflare API client: zones, DNS records, tunnels
   catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml
@@ -94,6 +94,7 @@ internal/
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), routes.go (domain routes), hash.go (pbkdf2 template func), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
   sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
   tasks/               in-memory background tasks with line output
+  tautulli/            Tautulli API client (cached), date ranges, and the charts built from its play history
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
     sqlite/            SQLite engine
@@ -103,12 +104,13 @@ internal/
       sqlitedb/        sqlc-generated Go (do not edit)
 web/                   React app (Vite); embed.go embeds web/dist
   src/
-    app/               router, nav config
+    app/               router, nav config (pages hidden while their service is off)
     api/               generated OpenAPI types, client, queries, live stats
     components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
-                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon, OpenApp, Segmented, Stages, Meter, Collapsible, LiveStatus)
+                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon, OpenApp, Segmented, Stages, Meter, Collapsible, LiveStatus,
+                       DateRangePicker, Tabs and Table styles)
     components/layout/ AppShell, Sidebar, BottomNav, PageHeader
-    features/<name>/   pages and feature components (auth, overview, apps, setup, stack, tasks, palette, settings, shortcuts)
+    features/<name>/   pages and feature components (auth, overview, apps, stats, setup, stack, tasks, palette, settings, shortcuts)
     lib/               hotkeys, prefs, list navigation, SSE hook, passkey ceremonies, formatting
     styles/            tokens.css (design tokens), global.css
 deploy/compose.yaml    runs dockarr itself (compose project "dockarr")
@@ -340,6 +342,25 @@ sequenceDiagram
   D->>B: POST system/settings (login, sonarr, radarr)
 ```
 
+## Plex statistics
+
+The Statistics page reads Tautulli's API v2 (`internal/tautulli`). Tautulli reads any `TAUTULLI_<SETTING>` from its environment before its `config.ini`, so its manifest sets `TAUTULLI_API_ENABLED=1` and `TAUTULLI_API_KEY` from a generated `api_key` secret, as for the Servarr apps. dockarr finds Tautulli like the wiring does (`wiring.Wirer.Endpoint`: by name on the stack network, else its published port) and sends the key in the `X-Api-Key` header. It never reaches the browser.
+
+- **Charts from history.** Tautulli's own graph commands take only "the last N days" in its time zone, so dockarr reads the range's history (`get_history`, up to 100,000 rows, a day wider either side) and builds every chart itself in the viewer's time zone (`tz`, an IANA name; Go's embedded tzdata): plays and watch time per period by media type and by stream decision, a weekday × hour grid, platforms and users. Periods are days up to 92 days, weeks (from Monday) up to two years, else months, with empty periods filled in.
+- **Top lists** come from `get_home_stats` with `after`/`before` dates, the libraries from `get_libraries_table`, users from `get_users_table`, live streams from `get_activity`, and the history table from `get_history`, paged by Tautulli. A range that ends today asks Tautulli for a day more, so a time zone ahead of the viewer's doesn't drop today's plays.
+- **Caching.** Answers are reused for 2 minutes (history and top lists), 5 minutes (users, libraries) or 5 seconds (activity), so charts and viewers share requests. Whether Tautulli is turned on is checked before the cache, so turning it off takes effect at once.
+- **Posters.** `GET /api/stats/image?img=/library/…&w=&h=` passes a Plex image path to Tautulli's `pms_image_proxy`, which holds the Plex token. Only `/library/` paths and sizes up to 1600 px are accepted; the browser caches the result for a day.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/stats/summary?days=&start=&end=&tz=&user=` | Totals, charts, platforms, users and top lists for a range, of everyone or one user |
+| `GET /api/stats/media?…&section=` | Libraries and the range's top 25 titles, in one library or all |
+| `GET /api/stats/history?…&user=&type=&search=&offset=&length=` | A page of plays, newest first |
+| `GET /api/stats/users` | Every Plex user with all-time totals |
+| `GET /api/stats/activity` | What's streaming now |
+
+They answer 404 while Tautulli is off, 409 before it has its key, and 502 when Tautulli can't be reached or refuses. The web UI draws its own SVG charts (no chart library) with series colours from `--series-1`…`--series-5`, chosen for colour-blind separation on the dark surface; each colour stays with what it shows (movies are always `--series-1`).
+
 ## Self-heal
 
 `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs. A round calls `setup.Service.Heal` (VPN and qBittorrent) and then `wiring.Wirer.Heal` (the apps' backoff), and keeps the last 50 events in memory (`GET /api/heal`), merging repeats within 6 hours. Each repair acts only after confirming its cause is gone, because a failed test lengthens the apps' backoff, and trackers lock accounts after failed logins.
@@ -469,6 +490,7 @@ Tokens live in `web/src/styles/tokens.css`. Components never hard-code colours o
 | `--accent` / `--on-accent` | `#f26a1b` / `#fff` | Primary actions only, and text on them |
 | `--focus` | `#5fd7ff` | Focus rings and keyboard selection |
 | `--ok` / `--warn` / `--err` / `--idle` | green / amber / red / grey | Status |
+| `--series-1`…`--series-5` / `--grid` | blue, orange, aqua, yellow, magenta / `#222932` | Chart series in fixed order (never status colours), chart gridlines |
 | Fonts | IBM Plex Sans, IBM Plex Sans Condensed, JetBrains Mono | UI text, uppercase labels, data and keys |
 
 Fonts are bundled through Fontsource, so the UI makes no external requests.

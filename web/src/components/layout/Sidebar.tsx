@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useStats } from '../../api/useStats'
-import { navItems } from '../../app/nav'
+import { useNavItems } from '../../app/useNavItems'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { sidebarPref } from '../../lib/prefs'
 import { Icon } from '../ui/Icon'
@@ -11,6 +11,7 @@ import styles from './Sidebar.module.css'
 
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
   const [mode] = sidebarPref.use()
+  const navItems = useNavItems()
   const collapsed = mode === 'collapsed'
   const { data: containers = [] } = useContainers()
   const stats = Object.values(useStats())

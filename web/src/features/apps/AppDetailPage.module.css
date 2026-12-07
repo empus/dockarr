@@ -28,34 +28,6 @@
   font: 12px var(--font-mono);
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 12px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.tab:hover {
-  color: var(--text);
-}
-
-.active {
-  border-bottom-color: var(--accent);
-  color: var(--on-accent);
-}
-
 .body {
   display: flex;
   flex-wrap: wrap;

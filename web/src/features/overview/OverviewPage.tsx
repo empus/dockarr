@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
+import { useTautulliOn } from '../../api/plexStats'
 import { useAppPorts, useAppRoutes, useStack } from '../../api/stack'
 import { useSystem } from '../../api/system'
 import { useStats } from '../../api/useStats'
@@ -12,6 +13,7 @@ import { Panel } from '../../components/ui/Panel'
 import { formatBytes, formatPercent, formatRate } from '../../lib/format'
 import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
+import { ActivityPanel } from '../stats/ActivityPanel'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
 import { TunnelSummary } from './TunnelSummary'
@@ -24,6 +26,7 @@ export function OverviewPage() {
   const routes = useAppRoutes()
   const system = useSystem().data
   const tunnelOn = !!useStack().data?.services.find((s) => s.id === 'cloudflared')?.enabled
+  const plexStats = useTautulliOn()
   const live = Object.values(stats)
   const docker = system?.docker
   // On a Mac the containers run in Docker Desktop's VM, a part of the machine.
@@ -110,6 +113,8 @@ export function OverviewPage() {
       </div>
 
       {tunnelOn && <TunnelSummary />}
+
+      {plexStats && <ActivityPanel link />}
 
       <Panel index={1} title={`Services · ${containers.length}`}>
         {error ? (

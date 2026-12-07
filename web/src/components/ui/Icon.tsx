@@ -13,6 +13,11 @@ const paths = {
   sidebar: 'M3 4h18v16H3zM9 4v16',
   setup: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17',
   stack: 'M12 3 3 7.5 12 12l9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5',
+  chart: 'M4 4v16h16M8 16v-4M12 16V8M16 16v-6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  play: 'M7 4v16l13-8z',
+  pause: 'M7 4h4v16H7zM13 4h4v16h-4z',
+  table: 'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',
 } as const
 
 export type IconName = keyof typeof paths

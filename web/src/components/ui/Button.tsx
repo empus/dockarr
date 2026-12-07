@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { Kbd } from './Kbd'
 import { Tooltip } from './Tooltip'
 import styles from './Button.module.css'
@@ -11,7 +11,7 @@ export function buttonClass(variant: Variant = 'default', size: Size = 'md', ext
   return [styles.button, styles[variant], styles[size], extra].filter(Boolean).join(' ')
 }
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+type Props = ComponentPropsWithRef<'button'> & {
   variant?: Variant
   size?: Size
   /** Shortcut shown on the button (e.g. 'r'); it is not bound here. */

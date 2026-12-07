@@ -1,0 +1,39 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 13px var(--font-mono);
+}
+
+.table th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font: 600 11px var(--font-label);
+  letter-spacing: 0.14em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0 10px;
+  height: 44px;
+  border-bottom: 1px solid var(--chip);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  position: relative;
+  transition: background var(--ease);
+}
+
+.table tbody tr:hover,
+.table tbody tr:focus-within {
+  background: var(--panel);
+}
+
+/* Numbers line up on the right. */
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

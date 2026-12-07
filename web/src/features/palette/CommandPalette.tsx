@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import { useContainers, useSignOut } from '../../api/queries'
-import { navItems } from '../../app/nav'
+import { useNavItems } from '../../app/useNavItems'
 import { Icon } from '../../components/ui/Icon'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
@@ -21,6 +21,7 @@ export function CommandPalette({
   onShowShortcuts: () => void
 }) {
   const navigate = useNavigate()
+  const navItems = useNavItems()
   const { data: containers = [] } = useContainers()
   const signOut = useSignOut()
 
@@ -62,7 +63,12 @@ export function CommandPalette({
 
           <Command.Group heading="Go to" className={styles.group}>
             {navItems.map((n) => (
-              <Command.Item key={n.to} value={`go ${n.label}`} className={styles.item} onSelect={run(() => navigate({ to: n.to }))}>
+              <Command.Item
+                key={n.to}
+                value={`go ${n.label}`}
+                className={styles.item}
+                onSelect={run(() => navigate({ to: n.to }))}
+              >
                 <Icon name={n.icon} />
                 {n.label}
                 <span className={styles.hint}>

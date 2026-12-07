@@ -1,6 +1,6 @@
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { navItems } from '../../app/nav'
+import { useNavItems } from '../../app/useNavItems'
 import { CommandPalette } from '../../features/palette/CommandPalette'
 import { ShortcutsDialog } from '../../features/shortcuts/ShortcutsDialog'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -13,31 +13,35 @@ import styles from './AppShell.module.css'
 /** Signed-in layout: navigation, page outlet, palette and global shortcuts. */
 export function AppShell() {
   const navigate = useNavigate()
+  const navItems = useNavItems()
   const [palette, setPalette] = useState(false)
   const [help, setHelp] = useState(false)
 
-  useHotkeys([
-    { keys: 'mod+k', label: 'Command palette', group: 'General', global: true, run: () => setPalette((o) => !o) },
-    { keys: '?', label: 'Keyboard shortcuts', group: 'General', run: () => setHelp(true) },
-    {
-      keys: '[',
-      label: 'Collapse or expand sidebar',
-      group: 'General',
-      run: () => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open'),
-    },
-    ...navItems.map((n) => ({
-      keys: n.keys,
-      label: `Go to ${n.label}`,
-      group: 'Navigation',
-      run: () => navigate({ to: n.to }),
-    })),
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({
-      keys: String(i),
-      label: `Focus panel ${i}`,
-      group: 'Navigation',
-      run: () => document.querySelector<HTMLElement>(`[data-panel="${i}"]`)?.focus(),
-    })),
-  ], { fallback: true })
+  useHotkeys(
+    [
+      { keys: 'mod+k', label: 'Command palette', group: 'General', global: true, run: () => setPalette((o) => !o) },
+      { keys: '?', label: 'Keyboard shortcuts', group: 'General', run: () => setHelp(true) },
+      {
+        keys: '[',
+        label: 'Collapse or expand sidebar',
+        group: 'General',
+        run: () => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open'),
+      },
+      ...navItems.map((n) => ({
+        keys: n.keys,
+        label: `Go to ${n.label}`,
+        group: 'Navigation',
+        run: () => navigate({ to: n.to }),
+      })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({
+        keys: String(i),
+        label: `Focus panel ${i}`,
+        group: 'Navigation',
+        run: () => document.querySelector<HTMLElement>(`[data-panel="${i}"]`)?.focus(),
+      })),
+    ],
+    { fallback: true },
+  )
 
   return (
     <div className={styles.shell}>
@@ -65,11 +69,7 @@ export function AppShell() {
         </footer>
       </div>
       <BottomNav onSearch={() => setPalette(true)} />
-      <CommandPalette
-        open={palette}
-        onClose={() => setPalette(false)}
-        onShowShortcuts={() => setHelp(true)}
-      />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} onShowShortcuts={() => setHelp(true)} />
       <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
     </div>
   )

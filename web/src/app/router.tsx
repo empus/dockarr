@@ -8,6 +8,8 @@ import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SetupPage } from '../features/setup/SetupPage'
 import { StackPage } from '../features/stack/StackPage'
+import { validateStatsSearch } from '../features/stats/search'
+import { StatsPage } from '../features/stats/StatsPage'
 
 /** Auth gate: first-run setup, sign-in, or the app. */
 function Root() {
@@ -40,6 +42,12 @@ const routes = [
     path: '/apps/$name',
     component: AppDetailPage,
     validateSearch: (s: Record<string, unknown>): { tab?: 'info' } => (s.tab === 'info' ? { tab: 'info' } : {}),
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/stats',
+    component: StatsPage,
+    validateSearch: validateStatsSearch,
   }),
   createRoute({
     getParentRoute: () => root,

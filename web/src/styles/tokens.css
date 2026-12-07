@@ -36,6 +36,15 @@
   --net: #c3a6ff;
   --mem: #7aa7ff;
 
+  /* Chart series, in fixed order (validated for colour-blind separation on
+     --panel). Status colours (--ok, --warn, --err) are never series. */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --grid: #222932; /* chart gridlines */
+
   --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
   --font-label: 'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;

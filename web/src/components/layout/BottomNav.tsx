@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { navItems } from '../../app/nav'
+import { useNavItems } from '../../app/useNavItems'
 import { Icon } from '../ui/Icon'
 import styles from './BottomNav.module.css'
 
 /** Phone navigation: shown instead of the sidebar on narrow screens. */
 export function BottomNav({ onSearch }: { onSearch: () => void }) {
+  const navItems = useNavItems()
   return (
     <nav aria-label="Primary" className={styles.bar}>
       {navItems.map((item) => (
@@ -16,7 +17,7 @@ export function BottomNav({ onSearch }: { onSearch: () => void }) {
           activeOptions={{ exact: item.to === '/' }}
         >
           <Icon name={item.icon} size={20} />
-          {item.label}
+          {item.short ?? item.label}
         </Link>
       ))}
       <button type="button" className={styles.tab} onClick={onSearch}>
