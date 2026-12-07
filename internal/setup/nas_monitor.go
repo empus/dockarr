@@ -19,12 +19,13 @@ const (
 )
 
 // nasKinds name each kind of NAS for people.
-var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS", nas.TrueNAS: "TrueNAS"}
+var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS", nas.TrueNAS: "TrueNAS", nas.Unraid: "Unraid"}
 
 // nasKeyHelp says where each kind of NAS makes API keys.
 var nasKeyHelp = map[string]string{
 	nas.UniFi:   "UniFi OS → Settings → Control Plane → Integrations",
 	nas.TrueNAS: "TrueNAS: your user menu → API Keys, as a user with the Read-Only Administrator role",
+	nas.Unraid:  "Unraid: Settings → Management Access → API Keys, with the Viewer role",
 }
 
 // NASStatus is the NAS as last read, for the Storage page and the Overview.

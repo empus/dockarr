@@ -146,7 +146,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 - **Backups:** ✅ daily app-data and database backups on the server and copied to the NAS, restore from the UI (the Backups page).
 - **Notifications:** ✅ Discord and Pushover for what self-heal can't fix, an app unhealthy or restarting, and the VPN down, then when it's over; repairs optionally. The disk guard pausing and resuming downloads is sent too. Updates available are sent too. New requests come from Seerr's own Discord and Pushover agents, set up with the same keys.
 - **Users:** one admin now; optional extra users with roles later.
-- **Storage:** ✅ the Storage page (`g d`) and an Overview line: the share's and scratch disk's usage, the share's daily history and when it's full, and alerts at two levels. NAS monitoring through the NAS's own API (only reads): ✅ UniFi UNAS (pools, disks, health, temperatures, system), with alerts; ✅ TrueNAS, passing on its own alerts (tested against documented answers only); next Unraid and Synology.
+- **Storage:** ✅ the Storage page (`g d`) and an Overview line: the share's and scratch disk's usage, the share's daily history and when it's full, and alerts at two levels. NAS monitoring through the NAS's own API (only reads): ✅ UniFi UNAS (pools, disks, health, temperatures, system), with alerts; ✅ TrueNAS and ✅ Unraid, passing on their own alerts (tested against documented answers only); next Synology.
 - **Plex statistics:** ✅ from Tautulli, with no setup: plays and watch time by media type, stream type, weekday and hour, platform and user over any range, top titles with posters, per-user and per-library views, history, and live activity (also on the Overview).
 
 ## 7. Phases

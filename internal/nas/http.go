@@ -1,6 +1,7 @@
 package nas
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -36,7 +37,22 @@ func newClient(base *url.URL, skipVerify bool) *client {
 // getJSON GETs path and decodes its JSON answer into out. Errors name the
 // path, never the credentials in header.
 func (c *client) getJSON(ctx context.Context, path string, header http.Header, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base.JoinPath(path).String(), nil)
+	return c.doJSON(ctx, http.MethodGet, path, header, nil, out)
+}
+
+// postJSON sends in as JSON, for APIs that read with POST (GraphQL).
+func (c *client) postJSON(ctx context.Context, path string, header http.Header, in, out any) error {
+	b, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	h := header.Clone()
+	h.Set("Content-Type", "application/json")
+	return c.doJSON(ctx, http.MethodPost, path, h, bytes.NewReader(b), out)
+}
+
+func (c *client) doJSON(ctx context.Context, method, path string, header http.Header, body io.Reader, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, c.base.JoinPath(path).String(), body)
 	if err != nil {
 		return err
 	}

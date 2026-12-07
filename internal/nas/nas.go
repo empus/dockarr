@@ -18,6 +18,7 @@ import (
 const (
 	UniFi   = "unifi"
 	TrueNAS = "truenas"
+	Unraid  = "unraid"
 	None    = "none"
 )
 
@@ -135,6 +136,11 @@ func New(cfg Config) (Provider, error) {
 			return nil, errors.New("TrueNAS revokes an API key sent without HTTPS: use an https:// address")
 		}
 		return &truenas{c: c, username: cfg.Username, key: cfg.APIKey}, nil
+	case Unraid:
+		if cfg.APIKey == "" {
+			return nil, errors.New("enter the NAS's API key")
+		}
+		return &unraid{c: c, key: cfg.APIKey}, nil
 	}
 	return nil, fmt.Errorf("unknown kind of NAS %q", cfg.Kind)
 }
