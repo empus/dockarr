@@ -14,6 +14,7 @@ import { SetupPage } from '../features/setup/SetupPage'
 import { StackPage } from '../features/stack/StackPage'
 import { validateStatsSearch } from '../features/stats/search'
 import { StatsPage } from '../features/stats/StatsPage'
+import { StoragePage } from '../features/storage/StoragePage'
 
 /** Auth gate: first-run setup, sign-in, or the app. */
 function Root() {
@@ -74,6 +75,7 @@ const routes = [
     component: StackPage,
     validateSearch: (s: Record<string, unknown>): { cat?: string } => (typeof s.cat === 'string' ? { cat: s.cat } : {}),
   }),
+  createRoute({ getParentRoute: () => root, path: '/storage', component: StoragePage }),
   createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
 ] as const

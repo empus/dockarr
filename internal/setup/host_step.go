@@ -124,13 +124,8 @@ func (s *Service) versionCheck(ctx context.Context, w io.Writer, id, label strin
 
 // parseDF reads a `df -Pk` data line into total and available bytes.
 func parseDF(line string) (total, avail int64, ok bool) {
-	f := strings.Fields(strings.TrimSpace(line))
-	if len(f) < 6 {
-		return 0, 0, false
-	}
-	t, err1 := strconv.ParseInt(f[1], 10, 64)
-	a, err2 := strconv.ParseInt(f[3], 10, 64)
-	return t * 1024, a * 1024, err1 == nil && err2 == nil
+	d, ok := readDF(line)
+	return d.Total, d.Free, ok
 }
 
 // listening returns the TCP ports in LISTEN state from /proc/net/tcp{,6}.

@@ -80,6 +80,26 @@ func Run(t *testing.T, s store.Store) {
 	}
 	passkeys(t, s, id)
 	settings(t, s)
+	shareUsage(t, s)
+}
+
+func shareUsage(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	d1 := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	d2 := d1.AddDate(0, 0, 1)
+	for _, u := range []store.ShareUsage{{Day: d2, Used: 5, Total: 10}, {Day: d1, Used: 1, Total: 10}, {Day: d2, Used: 6, Total: 10}} {
+		if err := s.SaveShareUsage(ctx, u); err != nil {
+			t.Fatalf("SaveShareUsage: %v", err)
+		}
+	}
+	got, err := s.ShareUsageSince(ctx, d1)
+	want := []store.ShareUsage{{Day: d1, Used: 1, Total: 10}, {Day: d2, Used: 6, Total: 10}}
+	if err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("ShareUsageSince = %+v, %v; want %+v", got, err, want)
+	}
+	if got, _ := s.ShareUsageSince(ctx, d2.Add(time.Hour)); len(got) != 1 || got[0] != want[1] {
+		t.Fatalf("ShareUsageSince(later) = %+v", got)
+	}
 }
 
 func settings(t *testing.T, s store.Store) {

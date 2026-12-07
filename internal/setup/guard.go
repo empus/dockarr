@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/empus/dockarr/internal/downloads"
-	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
 )
@@ -88,17 +86,11 @@ func (s *Service) Guard(ctx context.Context, d Downloads, note Note) {
 // scratchUsed is how full the scratch disk is, in percent, as the download
 // clients see it.
 func (s *Service) scratchUsed(ctx context.Context) (int, bool) {
-	for _, id := range []string{qbit, sab} {
-		out, err := host.Exec(ctx, s.docker, nil, id, "df", "-Pk", "/scratch")
-		if err != nil {
-			continue // not running, or not deployed
-		}
-		ls := strings.Split(strings.TrimSpace(out), "\n")
-		if total, free, ok := parseDF(ls[len(ls)-1]); ok && total > 0 {
-			return int(100 - free*100/total), true
-		}
+	d, ok := s.dfIn(ctx, []string{qbit, sab}, "/scratch")
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	return int(100 - d.Free*100/d.Total), true
 }
 
 // guardPaused returns what the guard paused, by client.

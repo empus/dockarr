@@ -30,6 +30,12 @@ type Setting struct {
 	UpdatedAt int64
 }
 
+type ShareUsage struct {
+	Day   int64
+	Used  int64
+	Total int64
+}
+
 type User struct {
 	ID           int64
 	Username     string

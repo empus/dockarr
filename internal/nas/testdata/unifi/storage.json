@@ -1,0 +1,108 @@
+{
+  "pools": [
+    {
+      "number": 1,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "preferLevel": "raid1",
+      "type": "lvm",
+      "status": "fullyOperational",
+      "dataStatus": "fullyOperational",
+      "capacity": 15992168120320,
+      "usage": 2027131633664,
+      "activeRaidGroupId": "00000000:00000000:00000000:00000001",
+      "raidGroups": [
+        {
+          "number": 1,
+          "id": "00000000:00000000:00000000:00000001",
+          "remnantReason": "",
+          "isSSDCache": false,
+          "currentLevel": "raid1",
+          "configLevel": "raid1",
+          "currentProtection": 1,
+          "expectedProtection": 1,
+          "recommendedDiskSize": 16000900661248,
+          "progress": 0,
+          "estimate": 0
+        }
+      ],
+      "initializingStatus": "successful",
+      "dataScrubbing": {
+        "status": "idle",
+        "estimate": null,
+        "schedule": {
+          "enabled": false
+        },
+        "lastTaskRun": null,
+        "nextRun": null
+      }
+    }
+  ],
+  "disks": [
+    {
+      "slotId": "1",
+      "location": "",
+      "poolId": "00000000-0000-4000-8000-000000000001",
+      "raidGroupId": "00000000:00000000:00000000:00000001",
+      "metadataGroupId": "",
+      "isGlobalHotSpare": false,
+      "isLocalHotSpare": false,
+      "type": "HDD",
+      "state": "optimal",
+      "rpm": 7200,
+      "model": "ST16000VN001-3MG101",
+      "size": 16000900661248,
+      "sata": "SATA 3.3",
+      "ata": "ACS-5",
+      "nvmeVersion": "",
+      "firmware": "SC60",
+      "sectorFormat": "512E",
+      "serial": "SN-EXAMPLE-1",
+      "temperature": 48,
+      "powerOnHours": 7977,
+      "badSectorCount": 0,
+      "uncorrectableSectorCount": 0,
+      "readErrorRate": 147424515,
+      "smartReadErrorCount": 0,
+      "riskReasons": [],
+      "incompatibleReasons": [],
+      "readKBPS": 0,
+      "writeKBPS": 0,
+      "smartTestSupported": true,
+      "healthScore": 5
+    },
+    {
+      "slotId": "2",
+      "location": "",
+      "poolId": "00000000-0000-4000-8000-000000000001",
+      "raidGroupId": "00000000:00000000:00000000:00000001",
+      "metadataGroupId": "",
+      "isGlobalHotSpare": false,
+      "isLocalHotSpare": false,
+      "type": "HDD",
+      "state": "optimal",
+      "rpm": 7200,
+      "model": "ST16000VN001-3MG101",
+      "size": 16000900661248,
+      "sata": "SATA 3.3",
+      "ata": "ACS-5",
+      "nvmeVersion": "",
+      "firmware": "SC60",
+      "sectorFormat": "512E",
+      "serial": "SN-EXAMPLE-2",
+      "temperature": 50,
+      "powerOnHours": 7977,
+      "badSectorCount": 0,
+      "uncorrectableSectorCount": 0,
+      "readErrorRate": 96219437,
+      "smartReadErrorCount": 0,
+      "riskReasons": [],
+      "incompatibleReasons": [],
+      "readKBPS": 0,
+      "writeKBPS": 0,
+      "smartTestSupported": true,
+      "healthScore": 5
+    }
+  ],
+  "cacheSlots": [],
+  "expansions": null
+}

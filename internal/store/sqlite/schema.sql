@@ -42,3 +42,11 @@ CREATE TABLE settings (
     secret     BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
+
+-- How full the data share was, one row per day (days since 1970-01-01 UTC),
+-- updated through the day, for the Storage page's history and forecast.
+CREATE TABLE share_usage (
+    day   INTEGER PRIMARY KEY,
+    used  INTEGER NOT NULL,
+    total INTEGER NOT NULL
+);

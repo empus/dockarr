@@ -143,6 +143,8 @@ type Service struct {
 	vpnSeen       VPNStatus            // the VPN at the last heal round
 	announced     map[string]time.Time // torrent hash → last re-announce by dockarr
 	appsDown      map[string]int       // app → heal rounds in a row it has been unhealthy or restarting
+	disks         diskState            // the share and scratch disk at the last heal round
+	nas           nasState             // the NAS monitor (nas_monitor.go)
 }
 
 // New wires the wizard.
@@ -163,7 +165,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},
 		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}, nil},
-		{"nas", "Media share", s.checkNAS, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}, nil},
+		{"nas", "Media share", s.checkMediaShare, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac}, nil},
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
 		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},

@@ -27,6 +27,7 @@ const paths = {
   close: 'M6 6l12 12M18 6 6 18',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  disk: 'M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01',
   inbox: 'M4 13h5l1 3h4l1-3h5M4 13l2.5-8h11l2.5 8v6H4z',
 } as const
 

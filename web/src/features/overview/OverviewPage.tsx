@@ -17,6 +17,7 @@ import { ActivityPanel } from '../stats/ActivityPanel'
 import { DownloadsSummary } from './DownloadsSummary'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
+import { StorageSummary } from './StorageSummary'
 import { TunnelSummary } from './TunnelSummary'
 import { VpnSummary } from './VpnSummary'
 import styles from './OverviewPage.module.css'
@@ -119,6 +120,7 @@ export function OverviewPage() {
 
       <VpnSummary vpn={vpnOn} />
       {tunnelOn && <TunnelSummary />}
+      <StorageSummary />
       {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
 
       {plexStats && <ActivityPanel link />}
