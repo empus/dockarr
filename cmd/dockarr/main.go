@@ -119,6 +119,7 @@ func run() error {
 	healer := heal.New(wizard, wirer, hub)
 	go healer.Run(ctx)
 	go wizard.RunBackups(ctx)
+	go wizard.RunUpdateChecks(ctx)
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
 	go purgeSessions(ctx, st)

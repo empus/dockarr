@@ -57,15 +57,15 @@ func TestLoadRejectsBadManifests(t *testing.T) {
 }
 
 // An image with a separate arm64 build runs it on arm64 hosts.
-func TestImageFor(t *testing.T) {
+func TestTagFor(t *testing.T) {
 	m := Manifest{Image: "ghcr.io/x/app", Tag: "1.2", ARM64Tag: "1.2-arm64"}
-	if got := m.ImageFor("arm64"); got != "ghcr.io/x/app:1.2-arm64" {
+	if got := m.TagFor("arm64"); got != "1.2-arm64" {
 		t.Errorf("arm64: %s", got)
 	}
-	if got := m.ImageFor("amd64"); got != "ghcr.io/x/app:1.2" {
+	if got := m.TagFor("amd64"); got != "1.2" {
 		t.Errorf("amd64: %s", got)
 	}
-	if got := (&Manifest{Image: "i", Tag: "t"}).ImageFor("arm64"); got != "i:t" {
+	if got := (&Manifest{Image: "i", Tag: "t"}).TagFor("arm64"); got != "t" {
 		t.Errorf("no arm64 tag: %s", got)
 	}
 }

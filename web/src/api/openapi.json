@@ -2378,6 +2378,37 @@
         ],
         "type": "object"
       },
+      "Rollback": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "backup": {
+            "description": "Its data from just before the update; empty for an app without data",
+            "type": "string"
+          },
+          "from": {
+            "description": "The tag it was updated from",
+            "type": "string"
+          },
+          "to": {
+            "description": "The tag it was updated to",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "from",
+          "to",
+          "at"
+        ],
+        "type": "object"
+      },
       "Run-backupRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3379,6 +3410,56 @@
         ],
         "type": "object"
       },
+      "Update": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "current": {
+            "description": "The tag it runs",
+            "type": "string"
+          },
+          "latest": {
+            "description": "The newest tag of the same kind",
+            "type": "string"
+          },
+          "major": {
+            "description": "The first number changes, which usually means bigger changes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "current",
+          "latest",
+          "major"
+        ],
+        "type": "object"
+      },
+      "Update-appRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Update-appRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "tag": {
+            "description": "The tag the check found",
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "type": "object"
+      },
       "Update-indexerRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3471,6 +3552,49 @@
             "type": "object"
           }
         },
+        "type": "object"
+      },
+      "Updates": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Updates.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Images whose versions couldn't be read",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rollbacks": {
+            "items": {
+              "$ref": "#/components/schemas/Rollback"
+            },
+            "type": "array"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/Update"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "updates",
+          "rollbacks",
+          "errors"
+        ],
         "type": "object"
       },
       "User": {
@@ -7734,6 +7858,226 @@
         "summary": "The Cloudflare tunnel's live status and the addresses it publishes",
         "tags": [
           "Setup"
+        ]
+      }
+    },
+    "/api/updates": {
+      "get": {
+        "operationId": "get-updates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Updates"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Newer versions of the apps, from the last check, and updates that can be rolled back",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/updates/check": {
+      "post": {
+        "operationId": "check-updates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Updates"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Look for newer versions of the apps now (dockarr also does every 12 hours)",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/updates/{id}/rollback": {
+      "post": {
+        "description": "Its data goes back to the backup taken just before the update (the current data is backed up first), and it returns to the version it had.",
+        "operationId": "rollback-app",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Undo an app's last update",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/updates/{id}/update": {
+      "post": {
+        "description": "Its data is backed up first, so the update can be rolled back. Any other pending change to the app is applied with it.",
+        "operationId": "update-app",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update-appRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Update an app to the newer version the last check found",
+        "tags": [
+          "updates"
         ]
       }
     }

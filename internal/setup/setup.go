@@ -18,6 +18,7 @@ import (
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/plex"
+	"github.com/empus/dockarr/internal/registry"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
@@ -113,6 +114,9 @@ type Service struct {
 	http    *http.Client
 	// notifier sends alerts; its URLs are replaceable in tests.
 	notifier notify.Client
+	// registry lists images' tags, for updates.
+	registry registry.Client
+	upd      updateState
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
 	// /cdn-cgi/trace format). These URLs are replaceable in tests.
 	TraceURL      string
@@ -154,6 +158,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		results:       map[string]Step{},
 	}
 	s.notifier = notify.Client{HTTP: s.http, DiscordAPI: notify.DiscordAPI, PushoverAPI: notify.PushoverAPI}
+	s.registry = registry.Client{HTTP: &http.Client{Timeout: 30 * time.Second}}
 	s.steps = []stepDef{
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},

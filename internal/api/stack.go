@@ -84,7 +84,7 @@ func (s *Server) registerStack() {
 			m := &cat.Services[i]
 			sc := cfg.Services[m.ID]
 			out.Body.Services = append(out.Body.Services, ServiceView{
-				ID: m.ID, Name: m.Name, Description: m.Description, Category: m.Category, Image: m.ImageFor(s.Stack.Paths().Arch),
+				ID: m.ID, Name: m.Name, Description: m.Description, Category: m.Category, Image: m.Image + ":" + stack.TagOf(m, sc, s.Stack.Paths().Arch),
 				Default: m.Default, Requires: stack.RequiresOf(m, cfg), Network: stack.NetworkOf(m, cfg), VPN: m.VPN, WebPort: m.WebPort,
 				Notes: m.Notes, Enabled: sc.Enabled, Settings: views(m.Settings, sc.Values, sc.Stored),
 			})

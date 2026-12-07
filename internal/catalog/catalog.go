@@ -268,13 +268,13 @@ func (c *Catalog) Get(id string) (*Manifest, bool) {
 	return m, ok
 }
 
-// ImageFor is the image to run on a Docker host of this CPU architecture
+// TagFor is the catalog's tag for a Docker host of this CPU architecture
 // (as Go names it, e.g. "amd64" or "arm64").
-func (m *Manifest) ImageFor(arch string) string {
+func (m *Manifest) TagFor(arch string) string {
 	if arch == "arm64" && m.ARM64Tag != "" {
-		return m.Image + ":" + m.ARM64Tag
+		return m.ARM64Tag
 	}
-	return m.Image + ":" + m.Tag
+	return m.Tag
 }
 
 // Template returns the parsed template for an env var.

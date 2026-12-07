@@ -207,6 +207,13 @@ Each problem is sent once while it lasts, not every minute. Turn on **Also tell 
 - **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
 - **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text too (the light still shows it). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
+- **Check for updates** (`c`) looks for newer versions now; apps with one are marked *update*.
+
+### Updates
+
+dockarr pins every app to an exact version. Every 12 hours (and with **Check for updates**) it reads each app's versions from its image registry and finds the newest of the same kind: `4.0.20.3014-ls8` can become `4.0.21.3020-ls9`, never `latest`, `develop` or a beta. A [notification](#notifications) lists new ones, once each. LinuxServer's images also get weekly rebuilds of the same app version (the `-ls` number), which count as updates.
+
+Nothing updates by itself. On the app's page, **Update to …** (`u`) backs up its data, moves it to the new version and recreates it; a version whose first number changes is flagged, since that usually means bigger changes. **Roll back** (`b`) undoes the last update. When a later dockarr pins a newer version than the one you updated to, dockarr's wins.
 
 Selecting an app opens its detail page:
 
@@ -227,7 +234,8 @@ Selecting an app opens its detail page:
 |---|---|---|
 | **Start** / **Stop** | `s` | Starts a stopped container, or stops a running one (after you confirm). dockarr won't stop itself. |
 | **Restart** | `r` | Restarts the container after you confirm. |
-| **Update** | `u` | Stack apps only. Pulls the pinned image and recreates the container, showing the output live. |
+| **Update to …** / **Pull image** | `u` | Stack apps only. With a newer version found (see [Updates](#updates)), updates to it: dockarr backs up the app's data, switches it to the new version and recreates it, showing the output live. Otherwise pulls the pinned image again and recreates the container. |
+| **Roll back** | `b` | After an update: puts the app's data back as it was just before (backing up the current data first) and returns it to the version it had. |
 
 Start, stop and restart work on any container. qBittorrent (and SABnzbd, when you route it through the VPN) runs inside gluetun's network, which Docker ties to one gluetun container. So restarting or starting gluetun recreates gluetun and qBittorrent together, and if qBittorrent won't start because gluetun was replaced, dockarr recreates it so it joins the current gluetun. Update is only shown for apps in the `dockarr-stack` project, because dockarr owns their definition. A stack app you stop stays stopped, even across reboots (`restart: unless-stopped`), until you start it or apply the stack.
 
@@ -305,7 +313,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |
 | `/` | Focus the page's filter box |
-| `s` / `r` / `u` | On an app page: start or stop, restart, update |
+| `s` / `r` / `u` / `b` | On an app page: start or stop, restart, update, roll back |
 | `a` | On the Stack page: review and apply changes |
 | `.` / `,` | On the Stack page: next / previous group of apps |
 | `e` | On the Stack page: show or hide the shared settings |

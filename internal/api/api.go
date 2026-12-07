@@ -96,6 +96,7 @@ func New(d Deps) *Server {
 	s.registerStats()
 	s.registerDownloads()
 	s.registerBackups()
+	s.registerUpdates()
 	s.registerLiveTV()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireUser(s.streamDownloads))

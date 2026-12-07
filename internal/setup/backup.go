@@ -212,19 +212,27 @@ func (s *Service) PrepareRestore(app, file string) (func(context.Context, io.Wri
 		if _, err := s.backupApp(ctx, w, app, time.Now().Format(backupStamp)); err != nil {
 			return fmt.Errorf("back up the current data first: %w", err)
 		}
-		restart := s.pause(ctx, w, app)
-		defer restart()
-		var keep strings.Builder
-		for _, x := range mf.BackupExclude {
-			keep.WriteString(" " + host.Quote(x))
-		}
-		fmt.Fprintf(w, "Restoring %s from %s\n", s.appName(app), file)
-		p := s.stack.Paths()
-		_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
-			"--volume", p.HostAppData+":/appdata", "--volume", filepath.Join(p.HostBackups, app)+":/b:ro",
-			host.HelperImage, "sh", "-c", restoreScript(app, file, keep.String()))
-		return err
+		return s.restoreApp(ctx, w, mf, file, true)
 	}, nil
+}
+
+// restoreApp puts an app's data folder back from a backup, with the app
+// stopped. It's started again if it was running and start is set.
+func (s *Service) restoreApp(ctx context.Context, w io.Writer, mf *catalog.Manifest, file string, start bool) error {
+	restart := s.pause(ctx, w, mf.ID)
+	if start {
+		defer restart()
+	}
+	var keep strings.Builder
+	for _, x := range mf.BackupExclude {
+		keep.WriteString(" " + host.Quote(x))
+	}
+	fmt.Fprintf(w, "Restoring %s from %s\n", s.appName(mf.ID), file)
+	p := s.stack.Paths()
+	_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
+		"--volume", p.HostAppData+":/appdata", "--volume", filepath.Join(p.HostBackups, mf.ID)+":/b:ro",
+		host.HelperImage, "sh", "-c", restoreScript(mf.ID, file, keep.String()))
+	return err
 }
 
 // restoreScript unpacks a backup next to an app's data folder, moves over

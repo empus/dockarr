@@ -86,11 +86,13 @@ internal/
   config/              env-based configuration
   docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
   plex/                plex.tv (PIN sign-in, servers, claim tokens) and Plex Media Server (identity, libraries, prefs), livetv.go (tuners, DVRs, guides, channel maps)
+  registry/            image tags from a registry (Docker Hub, GHCR), for updates
+  version/             comparing image tags of the same shape
   heal/                the self-heal job: runs every minute, keeps recent events in memory, notify.go (what to send)
   notify/              alerts to a Discord webhook and Pushover
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, backup and backup_share (backups), guard (scratch guard), connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, backup and backup_share (backups), updates, guard (scratch guard), connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
   wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, sabnzbd.go, plex.go (Plex notifications), seerr.go, maintenance.go (qbit_manage, Cleanuparr), quality.go (Recyclarr's sync, the quality profile check and moving the library to it), indexers.go, indexer_form.go, indexer_edit.go, indexer_check.go, indexer_errors.go (Prowlarr indexers), livetv.go (Live TV in Plex), tunarr.go, dispatcharr.go, iptv.go (IPTV sources), mediamtx.go (live streams), heal.go (clearing backoff)
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), routes.go (domain routes), vpn.go (VPN routing), ini.go (INI patches), hash.go (pbkdf2 template func), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
   sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
@@ -417,6 +419,16 @@ They answer 404 while Tautulli is off, 409 before it has its key, and 502 when T
 | `GET /api/backups` | The backups on this server, newest first |
 | `POST /api/backups/run` `{apps?}` | Back up now (a task) |
 | `POST /api/backups/restore` `{app, file}` | Restore (a task) |
+
+## Updates
+
+`internal/version` compares tags of the same shape: the text with each number (and a letter prefix like `ls` or `v`) in place, a commit hash ignored. `internal/registry` lists an image's tags with the registry API (`/v2/<repo>/tags/list?n=1000`, following `Link` pages), getting an anonymous pull token from the `WWW-Authenticate` challenge; `lscr.io` is read from GHCR, and Docker Hub names get `library/` when they have no owner.
+
+`setup/updates.go`: `CheckUpdates` reads each enabled app's tags (four at a time, a minute each), keeps the newest newer than the tag it runs, and notifies versions not yet sent (`updates.notified`). It runs 5 minutes after start and every 12 hours (`RunUpdateChecks`), and on `POST /api/updates/check`.
+
+- **The tag an app runs:** `stack.TagOf` is the catalog's (`TagFor` the architecture), or the setting `image.<id>` while that's newer, so a dockarr upgrade that pins a later version wins. `stack.Manager.SetTag` sets it.
+- **Update** (`POST /api/updates/{id}/update` `{tag}`, only the tag the last check found): back up the app (when it has data), set the tag, apply the app (`PrepareApply`, which applies any other pending change of it too). The tag before, the setting before and the backup are saved as `rollback.<id>`.
+- **Rollback** (`POST /api/updates/{id}/rollback`): back up the current data, restore the saved backup with the app stopped (so the newer version never starts on the old data), set the tag setting back and apply.
 
 ## Self-heal
 

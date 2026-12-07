@@ -108,7 +108,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 		}
 
 		svc := Service{
-			Image:         mf.ImageFor(p.Arch),
+			Image:         mf.Image + ":" + TagOf(mf, cfg.Services[mf.ID], p.Arch),
 			ContainerName: mf.ID,
 			Restart:       "unless-stopped",
 			Init:          mf.Init,
