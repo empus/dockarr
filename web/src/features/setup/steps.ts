@@ -166,6 +166,7 @@ export const stepConfig: Record<string, StepConfig> = {
           'nas_url',
           'nas_username',
           'nas_api_key',
+          'nas_password',
           'nas_skip_tls_verify',
           'nas_disk_temp_max',
           'nas_forward_alerts',

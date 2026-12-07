@@ -55,7 +55,7 @@ func TestNASAlerts(t *testing.T) {
 	if st := s.NAS(); st.Reading == nil || !strings.Contains(st.Error, "starting or updating") {
 		t.Fatalf("after a failure NAS() = %+v; the last good reading should stay", st)
 	}
-	s.nas.failSince = time.Now().Add(-6 * time.Minute)
+	s.nas.failSince = time.Now().Add(-5 * time.Minute)
 	expect("5 minutes", read(nas.Reading{}, errors.New("the NAS isn't reachable: timeout")), note(nasSubject, "Can't be read for 5 minutes: The NAS isn't reachable", false))
 	expect("still down", read(nas.Reading{}, errors.New("the NAS isn't reachable: timeout")))
 	expect("back", read(snap(&cool), nil), note(nasSubject, "Read again.", true))

@@ -13,13 +13,12 @@ import (
 )
 
 const (
-	nasEvery     = time.Minute
 	nasDownAfter = 5 * time.Minute
 	nasSubject   = "NAS"
 )
 
 // nasKinds name each kind of NAS for people.
-var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS", nas.TrueNAS: "TrueNAS", nas.Unraid: "Unraid"}
+var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS", nas.TrueNAS: "TrueNAS", nas.Unraid: "Unraid", nas.Synology: "Synology"}
 
 // nasKeyHelp says where each kind of NAS makes API keys.
 var nasKeyHelp = map[string]string{
@@ -56,10 +55,9 @@ type nasState struct {
 func nasConfig(e *env) (nas.Config, bool) {
 	cfg := nas.Config{
 		Kind: e.global("nas_type"), URL: e.global("nas_url"), APIKey: e.global("nas_api_key"), Username: e.global("nas_username"),
-		SkipTLSVerify: e.global("nas_skip_tls_verify") == "true",
+		Password: e.global("nas_password"), SkipTLSVerify: e.global("nas_skip_tls_verify") == "true",
 	}
-	_, known := nasKinds[cfg.Kind]
-	return cfg, known && cfg.URL != "" && cfg.APIKey != ""
+	return cfg, cfg.Ready()
 }
 
 func nasLimits(e *env) nas.Limits {
@@ -69,9 +67,10 @@ func nasLimits(e *env) nas.Limits {
 	}
 }
 
-// WatchNAS reads the NAS every minute when monitoring is set up, and tells
-// you about each problem once, when it's over, and when the NAS can't be
-// read for 5 minutes. A refused key isn't tried again until it changes.
+// WatchNAS reads the NAS every minute (a Synology every 15) when monitoring
+// is set up, and tells you about each problem once, when it's over, and when
+// the NAS can't be read for 5 minutes. Refused credentials aren't tried
+// again until they change.
 func (s *Service) WatchNAS(ctx context.Context, note Note) {
 	e, err := s.env(ctx)
 	if err != nil {
@@ -83,7 +82,7 @@ func (s *Service) WatchNAS(ctx context.Context, note Note) {
 	if !ok || cfg != st.cfg {
 		*st = nasState{cfg: cfg}
 	}
-	if !ok || st.refused || time.Since(st.tried) < nasEvery {
+	if !ok || st.refused || time.Since(st.tried) < nas.Every(cfg.Kind) {
 		s.mu.Unlock()
 		return
 	}
@@ -131,7 +130,8 @@ func (s *Service) nasRead(cfg nas.Config, snap nas.Reading, err error, l nas.Lim
 			st.failSince = now
 		case !st.down && now.Sub(st.failSince) >= nasDownAfter:
 			st.down = true
-			return []nasNote{{nas.Problem{Subject: nasSubject, Message: "Can't be read for 5 minutes: " + st.err}, false}}
+			msg := fmt.Sprintf("Can't be read for %d minutes: %s", int(now.Sub(st.failSince).Minutes()), st.err)
+			return []nasNote{{nas.Problem{Subject: nasSubject, Message: msg}, false}}
 		}
 		return nil
 	}
@@ -175,6 +175,8 @@ func (s *Service) nasRead(cfg nas.Config, snap nas.Reading, err error, l nas.Lim
 // nasErr explains a failed reading.
 func nasErr(kind string, err error) string {
 	switch {
+	case errors.Is(err, nas.ErrAuth) && kind == nas.Synology:
+		return "The NAS refused dockarr's username or password. Check them in Setup → Media share."
 	case errors.Is(err, nas.ErrAuth):
 		return "The NAS refused dockarr's API key. Create a new one (" + nasKeyHelp[kind] + ") and enter it in Setup → Media share."
 	case errors.Is(err, nas.ErrUnavailable):
@@ -189,7 +191,7 @@ func (s *Service) NAS() *NASStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.nas
-	if _, known := nasKinds[st.cfg.Kind]; !known || st.cfg.URL == "" || st.cfg.APIKey == "" {
+	if !st.cfg.Ready() {
 		return nil
 	}
 	out := &NASStatus{Kind: st.cfg.Kind, Name: nasKinds[st.cfg.Kind], Reading: st.snap, Error: st.err}
@@ -212,6 +214,9 @@ func (s *Service) checkNASAPI(ctx context.Context, w io.Writer, e *env) []Check 
 		return []Check{api}
 	case !ok:
 		api.Status, api.Detail = Skip, "to see the NAS's pools, disks and health, enter its address and API key above"
+		if kind == nas.Synology {
+			api.Detail = "to see the NAS's pools, disks and health, enter its address and dockarr's username and password on it above"
+		}
 		if src, _, _, err := s.shareMount(ctx, w, e.global("data_dir")); err == nil && strings.Contains(src, ":") {
 			api.Detail += " (the share comes from " + strings.SplitN(src, ":", 2)[0] + ")"
 		}

@@ -16,10 +16,11 @@ import (
 
 // Kinds of NAS, as the nas_type setting names them.
 const (
-	UniFi   = "unifi"
-	TrueNAS = "truenas"
-	Unraid  = "unraid"
-	None    = "none"
+	UniFi    = "unifi"
+	TrueNAS  = "truenas"
+	Unraid   = "unraid"
+	Synology = "synology"
+	None     = "none"
 )
 
 var (
@@ -36,8 +37,32 @@ type Config struct {
 	Kind          string
 	URL           string // https://host[:port]
 	APIKey        string
-	Username      string // TrueNAS: the user the API key belongs to
+	Username      string // TrueNAS: the user the API key belongs to; Synology: the user to sign in as
+	Password      string // Synology
 	SkipTLSVerify bool
+}
+
+// Ready says whether cfg has what its kind of NAS needs to be read.
+func (c Config) Ready() bool {
+	if c.URL == "" {
+		return false
+	}
+	switch c.Kind {
+	case UniFi, TrueNAS, Unraid:
+		return c.APIKey != ""
+	case Synology:
+		return c.Username != "" && c.Password != ""
+	}
+	return false
+}
+
+// Every is how often to read a kind of NAS. A Synology is read every 15
+// minutes, like Home Assistant does, so its disks can sleep in between.
+func Every(kind string) time.Duration {
+	if kind == Synology {
+		return 15 * time.Minute
+	}
+	return time.Minute
 }
 
 // Pool states, from best to worst.
@@ -141,6 +166,11 @@ func New(cfg Config) (Provider, error) {
 			return nil, errors.New("enter the NAS's API key")
 		}
 		return &unraid{c: c, key: cfg.APIKey}, nil
+	case Synology:
+		if cfg.Username == "" || cfg.Password == "" {
+			return nil, errors.New("enter the username and password of dockarr's user on the NAS")
+		}
+		return &synology{c: c, username: cfg.Username, password: cfg.Password}, nil
 	}
 	return nil, fmt.Errorf("unknown kind of NAS %q", cfg.Kind)
 }
