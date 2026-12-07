@@ -311,11 +311,11 @@ func md5hex(s string) string {
 
 func TestFingerprint(t *testing.T) {
 	cfg := &stack.Config{
-		Global:   map[string]string{"recycle_days": "7", "domain": "example.com"},
+		Global:   map[string]string{"recycle_days": "7", "tz": "Etc/UTC"},
 		Services: map[string]*stack.ServiceConfig{"sonarr": {Enabled: true, Values: map[string]string{"rename": "true"}}},
 	}
 	before := Fingerprint(cfg)
-	cfg.Global["domain"] = "example.org" // not sent to the apps
+	cfg.Global["tz"] = "Australia/Brisbane" // not sent to the apps
 	if Fingerprint(cfg) != before {
 		t.Error("an unwired setting changed the fingerprint")
 	}
