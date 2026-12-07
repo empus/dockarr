@@ -474,7 +474,10 @@ export const stepConfig: Record<string, StepConfig> = {
       },
       { title: 'What to send', global: ['notify_repairs'] },
     ],
-    actions: [{ action: 'test', label: 'Send a test', keys: 't' }],
+    actions: [
+      { action: 'test', label: 'Send a test', keys: 't' },
+      { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
+    ],
   },
 }
 

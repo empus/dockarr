@@ -32,6 +32,7 @@ import (
 	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/requests"
 	"github.com/empus/dockarr/internal/secrets"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
@@ -131,7 +132,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: requests.New(wirer.Access), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: SSE streams are long-lived.
 	}

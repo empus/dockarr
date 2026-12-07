@@ -577,6 +577,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of Seerr's requests, newest first */
+        get: operations["list-requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or decline a pending request */
+        post: operations["approve-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or decline a pending request */
+        post: operations["decline-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/routes": {
         parameters: {
             query?: never;
@@ -707,7 +758,7 @@ export interface paths {
         put?: never;
         /**
          * Run a step's checks (action "check") or one of its actions, then its checks
-         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test.
+         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -1134,6 +1185,14 @@ export interface components {
             /** @description Only these services (plus anything they need that isn't deployed yet). Empty means all. */
             services?: string[];
         };
+        "Approve-requestResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Approve-requestResponse.json
+             */
+            readonly $schema?: string;
+        };
         Backup: {
             /** @description The service, or dockarr for its own database */
             app: string;
@@ -1329,6 +1388,14 @@ export interface components {
             state: "ok" | "missing" | "stale" | "taken" | "waiting" | "unused";
             /** @description The record dockarr sets, e.g. "A 192.168.1.5" */
             want: string;
+        };
+        "Decline-requestResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Decline-requestResponse.json
+             */
+            readonly $schema?: string;
         };
         DomainState: {
             /**
@@ -1820,6 +1887,24 @@ export interface components {
             /** @description WebAuthn options JSON for PublicKeyCredential.parse*OptionsFromJSON */
             options: unknown;
         };
+        Page: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Page.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            pages: number;
+            /**
+             * Format: int64
+             * @description Requests waiting for approval
+             */
+            pending: number;
+            requests: components["schemas"]["Request"][];
+            /** Format: int64 */
+            total: number;
+        };
         PasskeyCreateInputBody: {
             /**
              * Format: uri
@@ -1993,6 +2078,29 @@ export interface components {
             client: "qbittorrent" | "sabnzbd";
             /** @description The torrent's hash, or SABnzbd's job ID */
             id: string;
+        };
+        Request: {
+            /** Format: date-time */
+            created: string;
+            /** Format: int64 */
+            id: number;
+            is4k: boolean;
+            /**
+             * @description Whether it's in the library yet
+             * @enum {string}
+             */
+            media: "unknown" | "pending" | "processing" | "partial" | "available" | "deleted";
+            /** @description TMDB poster path, e.g. /abc.jpg */
+            poster?: string;
+            requestedBy: string;
+            /** @description The seasons asked for (TV) */
+            seasons: number[];
+            /** @enum {string} */
+            status: "pending" | "approved" | "declined" | "failed" | "completed";
+            title: string;
+            /** @enum {string} */
+            type: "movie" | "tv";
+            year?: string;
         };
         "Restore-backupRequest": {
             /**
@@ -4443,6 +4551,208 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-requests": {
+        parameters: {
+            query?: {
+                filter?: "pending" | "all" | "processing" | "available" | "failed";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "approve-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approve-requestResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "decline-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decline-requestResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

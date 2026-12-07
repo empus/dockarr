@@ -173,7 +173,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},
 		{"requests", "Requests", s.checkRequests, map[string]action{"connect": s.setupRequests}, []string{"seerr"}},
-		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify}, nil},
+		{"notify", "Notifications", s.checkNotify, map[string]action{"test": s.testNotify, "seerr": s.seerrNotify}, nil},
 	}
 	return s
 }

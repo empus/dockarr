@@ -16,6 +16,7 @@ import (
 	"github.com/empus/dockarr/internal/docker"
 	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
+	"github.com/empus/dockarr/internal/requests"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
@@ -40,9 +41,11 @@ type Deps struct {
 	Heal     *heal.Job
 	// Downloads reads the Downloads page's data.
 	Downloads *downloads.Hub
-	Compose   ComposeStatus
-	Web       fs.FS // built SPA (index.html + assets)
-	Version   string
+	// Requests reads and decides Seerr's requests.
+	Requests *requests.Client
+	Compose  ComposeStatus
+	Web      fs.FS // built SPA (index.html + assets)
+	Version  string
 }
 
 // Server holds the router and dependencies.
@@ -95,6 +98,7 @@ func New(d Deps) *Server {
 	s.registerHeal()
 	s.registerStats()
 	s.registerDownloads()
+	s.registerRequests()
 	s.registerBackups()
 	s.registerUpdates()
 	s.registerLiveTV()

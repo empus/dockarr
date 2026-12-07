@@ -43,7 +43,7 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 | **11 Live TV** | Only with Tunarr, Dispatcharr or MediaMTX on. With MediaMTX, a **streaming password** for OBS and your cameras, and the names of your **live streams**. Optionally, whether Dispatcharr goes **through the VPN** | **Deploy and connect** (`d`) finds this server's LAN address, deploys the Live TV apps, sets each up (see [Live TV](#live-tv)) and adds them to Plex. **Register in Plex** (`r`) adds them to Plex again, or turns on new channels. Below the checks, **Your channels** lists Dispatcharr's IPTV sources (**Add source**, `i`) and MediaMTX's streams with what to enter in OBS. Checks: each app (running, connected to Plex's libraries, signed in, limited to your network, its sources and channels, which streams are live), and for Tunarr and Dispatcharr, that Plex has the tuner, reaches it, and has its channels on |
 | **12 Domain** | Only with Traefik or the Cloudflare tunnel on. Your domain (on Cloudflare) first, then a Cloudflare API token: **Create the token in Cloudflare** opens Cloudflare's token page pre-filled, and the step lists what to add there, naming your domain as the zone to allow. Under **Options**, this server's LAN IP and dockarr's own subdomain. For public access, Seerr's subdomain and **Other names** (`request` by default) | Two stages. **Names on your network: Set up names** (`d`) finds this server's LAN address, then creates a DNS record for each app's name (its *Subdomain* setting, e.g. `sonarr.example.com`) pointing to it, and starts Traefik, which serves them over HTTPS with one wildcard Let's Encrypt certificate. **Public access to Seerr (optional):** the **Publish Seerr on the internet** switch turns the Cloudflare tunnel on; **Set up public access** (`p`) creates a tunnel named `dockarr`, points Seerr's names at it (e.g. `seerr.example.com` and `request.example.com`), starts cloudflared and waits for it to connect. A live status line shows the tunnel's connection, and the checks re-run when it changes. Turning the switch off leaves Seerr published until **Stop public access** (`p`) removes cloudflared and points its names back at the server. Each stage has a folded **DNS records** table (open when a record is in the way): each name's record now, what dockarr sets, and its status. Both actions also remove dockarr's own records for names no app uses any more (see [Names and DNS](#names-and-dns)). Checks: the token, the records, the certificate, whether your network resolves the names (see below), and with public access on, the tunnel's connection and Seerr's public records |
 | **13 Requests** | Only with Seerr on. Nothing to enter | **Set up Seerr** (`d`) starts Seerr and signs it in with your Plex account, which becomes its admin. It connects your Plex server and turns on its TV and Movies libraries, adds Sonarr and Radarr with the [quality profile](#quality-profile) and your library folders, and sets its public address. Your Plex users sign in with their own Plex accounts |
-| **14 Notifications** | Optional: a Discord webhook URL, Pushover's user key and application token, or both. Whether to hear about repairs too | Checks the webhook and the keys without sending anything (the webhook's name, Pushover's devices); warns if neither is set up. **Send a test** (`t`) sends one to each. See [Notifications](#notifications). **Finish setup** marks the wizard done and opens the Overview with a *Setup complete* message |
+| **14 Notifications** | Optional: a Discord webhook URL, Pushover's user key and application token, or both. Whether to hear about repairs too | Checks the webhook and the keys without sending anything (the webhook's name, Pushover's devices); warns if neither is set up. **Send a test** (`t`) sends one to each. With Seerr on, it also checks that Seerr sends new requests to the same places; **Send Seerr’s requests here** (`s`) sets that up when it doesn't (the wiring keeps it so). See [Notifications](#notifications). **Finish setup** marks the wizard done and opens the Overview with a *Setup complete* message |
 
 **Steps for services you turned off are skipped.** They show *skipped* in the list, and **Continue** and **Back** pass over them. Turning a service on in step 1 brings its step back.
 
@@ -159,6 +159,12 @@ Every chart has a **Table** button that shows its numbers as a table. Hover a ch
 
 The charts are built from up to 100,000 plays per range; a longer history shows a note and leaves the oldest out. Tautulli's top lists and the History tab filter by date in Tautulli's own time zone, so with the browser in another one their edges can differ from the charts' by a few hours.
 
+## Requests
+
+**Requests** (`g r`, shown while Seerr is on) lists what your Plex users asked for in Seerr, newest first, with each title's poster, who asked and when, and for a series which seasons. It opens on the ones **Waiting** for approval; **All**, **Downloading**, **Available** and **Failed** show the rest. **Approve** sends one to Sonarr or Radarr as Seerr does; **Decline** asks first. Made for a phone: it's on the bottom bar.
+
+New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Setup → Notifications), along with when one is approved automatically, becomes available or fails.
+
 ## Backups
 
 **Backups** (`g b`; on a phone, through Search) keeps a copy of every app's data and dockarr's own database.
@@ -199,6 +205,8 @@ dockarr sends what it can't fix to Discord, Pushover or both (Setup → Notifica
 - a problem the self-heal job can't fix (red on the Overview),
 - an app that stays unhealthy or keeps restarting, and the VPN going down,
 - and, once something of that app works again, that it's over.
+
+With Seerr on, Seerr sends new requests (and when they're approved automatically, available or failed) to the same Discord webhook and Pushover keys; dockarr sets up its Discord and Pushover agents. Request types you change in Seerr are kept.
 
 Each problem is sent once while it lasts, not every minute. Turn on **Also tell me what dockarr fixes by itself** to hear about each repair too; on Pushover those are quiet. A message that can't be delivered is logged, and the event is on the Overview anyway. The webhook and keys are secrets: encrypted, never shown again, and the webhook must be one of Discord's.
 
@@ -308,7 +316,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g w` / `g a` / `g q` / `g c` / `g b` / `g t` / `g s` | Go to Overview / Setup / Apps / Downloads / Statistics / Backups / Stack / Settings |
+| `g o` / `g w` / `g a` / `g q` / `g c` / `g r` / `g b` / `g t` / `g s` | Go to Overview / Setup / Apps / Downloads / Statistics / Requests / Backups / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |
@@ -347,7 +355,7 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Statistics, Stack, Settings, Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Queue, Statistics, Requests, Settings, Search; the pages whose services are off are left out, and Backups and Stack are reached through Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
 
 - **Setup:** a menu at the top picks the step (with each step's status light), and DNS records show as stacked blocks instead of a table.
 - **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.

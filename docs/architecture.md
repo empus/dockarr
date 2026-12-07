@@ -93,12 +93,13 @@ internal/
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
   setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, backup and backup_share (backups), updates, guard (scratch guard), connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
-  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, sabnzbd.go, plex.go (Plex notifications), seerr.go, maintenance.go (qbit_manage, Cleanuparr), quality.go (Recyclarr's sync, the quality profile check and moving the library to it), indexers.go, indexer_form.go, indexer_edit.go, indexer_check.go, indexer_errors.go (Prowlarr indexers), livetv.go (Live TV in Plex), tunarr.go, dispatcharr.go, iptv.go (IPTV sources), mediamtx.go (live streams), heal.go (clearing backoff)
+  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, sabnzbd.go, plex.go (Plex notifications), seerr.go, seerr_notify.go (Seerr's Discord and Pushover), maintenance.go (qbit_manage, Cleanuparr), quality.go (Recyclarr's sync, the quality profile check and moving the library to it), indexers.go, indexer_form.go, indexer_edit.go, indexer_check.go, indexer_errors.go (Prowlarr indexers), livetv.go (Live TV in Plex), tunarr.go, dispatcharr.go, iptv.go (IPTV sources), mediamtx.go (live streams), heal.go (clearing backoff)
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), routes.go (domain routes), vpn.go (VPN routing), ini.go (INI patches), hash.go (pbkdf2 template func), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
   sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
   tasks/               in-memory background tasks with line output
   tautulli/            Tautulli API client (cached), date ranges, and the charts built from its play history
   downloads/           the Downloads page: qBittorrent, SABnzbd, Sonarr and Radarr readers, the live hub, and pause, remove and search
+  requests/            the Requests page: Seerr's requests with their titles, approve and decline
   store/               store.go: the Store interface every engine implements
     storetest/         shared contract tests run against every engine
     sqlite/            SQLite engine
@@ -383,6 +384,19 @@ The Downloads page joins two kinds of source (`internal/downloads`). The downloa
 | `POST /api/downloads/remove` `{client, id, blocklist}` | Removes a download still in progress |
 
 IDs are validated (a 40 or 64 hex digit hash, or `SABnzbd_nzo_…`). They answer 404 for an app that's off or a download that's gone, and 502 when an app can't be reached or refuses. Keys and the login never reach the browser.
+
+## Requests
+
+`internal/requests` reads Seerr's `GET /api/v1/request?take=20&skip=&filter=&sort=added` and `request/count`. The list carries only TMDB IDs, so each title's name, year and poster path come from Seerr's `movie/{id}` or `tv/{id}` (six at a time), kept in memory for a day; one that can't be read shows as `TMDB <id>`. The browser loads posters from `image.tmdb.org`. Approve and decline are `POST request/{id}/approve|decline`; a 404 or 400 from Seerr becomes 409 (not waiting any more).
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/requests?filter=pending\|all\|processing\|available\|failed&page=` | A page of 20 requests, with the number waiting |
+| `POST /api/requests/{id}/approve`, `…/decline` | Decides a pending request |
+
+They answer 404 while Seerr is off and 502 when it can't be reached. Seerr's API key never reaches the browser.
+
+**Seerr's notifications** (`wiring/seerr_notify.go`). Seerr's own Discord and Pushover agents send new requests, with Seerr's links. Each wiring pass of Seerr sets `settings/notifications/discord` (`webhookUrl`, bot name *Seerr*, no mentions) and `…/pushover` (`accessToken`, `userToken`) from the global `discord_webhook`, `pushover_user` and `pushover_token`, enabled, with the types *pending*, *auto-approved*, *available* and *failed* (bits 2, 16, 128 and 256); an agent that's already on keeps its own types. An agent already enabled with the same target is left alone, and one with no target in dockarr is never touched. The Notifications step checks it, and its fix runs the same code.
 
 ## Plex statistics
 

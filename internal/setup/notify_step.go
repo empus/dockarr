@@ -71,6 +71,14 @@ func (s *Service) checkNotify(ctx context.Context, _ io.Writer, e *env) []Check 
 			what += ", and its repairs"
 		}
 		out = append(out, Check{ID: "events", Label: "What's sent", Status: OK, Detail: what})
+		if f, ok := s.wirer.CheckSeerrNotify(ctx); ok {
+			out = append(out, Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix})
+		}
 	}
 	return out
+}
+
+// seerrNotify sends Seerr's new requests to the same Discord and Pushover.
+func (s *Service) seerrNotify(ctx context.Context, w io.Writer, _ *env, _ Input) error {
+	return s.wirer.SeerrNotify(ctx, w)
 }

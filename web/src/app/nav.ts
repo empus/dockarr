@@ -1,7 +1,7 @@
 import type { IconName } from '../components/ui/Icon'
 
 export type NavItem = {
-  to: '/' | '/setup' | '/apps' | '/downloads' | '/stats' | '/backups' | '/stack' | '/settings'
+  to: '/' | '/setup' | '/apps' | '/downloads' | '/stats' | '/requests' | '/backups' | '/stack' | '/settings'
   label: string
   /** For the phone's bottom bar, when label is too long. */
   short?: string
@@ -28,7 +28,8 @@ export const navItems: NavItem[] = [
     services: ['qbittorrent', 'sabnzbd', 'sonarr', 'radarr'],
   },
   { to: '/stats', label: 'Statistics', short: 'Stats', icon: 'chart', keys: 'g c', services: ['tautulli'] },
+  { to: '/requests', label: 'Requests', icon: 'inbox', keys: 'g r', services: ['seerr'] },
   { to: '/backups', label: 'Backups', icon: 'archive', keys: 'g b', notOnPhone: true },
-  { to: '/stack', label: 'Stack', icon: 'stack', keys: 'g t' },
+  { to: '/stack', label: 'Stack', icon: 'stack', keys: 'g t', notOnPhone: true },
   { to: '/settings', label: 'Settings', icon: 'settings', keys: 'g s' },
 ]

@@ -1,0 +1,157 @@
+import { useState } from 'react'
+import { useDecideRequest, useRequests, type RequestFilter, type SeerrRequest } from '../../api/requests'
+import { PageHeader } from '../../components/layout/PageHeader'
+import { Badge, type BadgeTone } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Pager } from '../../components/ui/Pager'
+import { Segmented } from '../../components/ui/Segmented'
+import { formatAgo, formatCount } from '../../lib/format'
+import styles from './RequestsPage.module.css'
+
+const filters: { value: RequestFilter; label: string }[] = [
+  { value: 'pending', label: 'Waiting' },
+  { value: 'all', label: 'All' },
+  { value: 'processing', label: 'Downloading' },
+  { value: 'available', label: 'Available' },
+  { value: 'failed', label: 'Failed' },
+]
+
+const media: Record<SeerrRequest['media'], [string, BadgeTone] | null> = {
+  unknown: null,
+  pending: null,
+  processing: ['Downloading', 'info'],
+  partial: ['Partly available', 'info'],
+  available: ['Available', 'ok'],
+  deleted: ['Deleted', 'default'],
+}
+
+const status: Record<SeerrRequest['status'], [string, BadgeTone]> = {
+  pending: ['Waiting', 'warn'],
+  approved: ['Approved', 'ok'],
+  declined: ['Declined', 'default'],
+  failed: ['Failed', 'err'],
+  completed: ['Done', 'ok'],
+}
+
+const poster = (path: string) => `https://image.tmdb.org/t/p/w185${path}`
+
+function seasons(s: number[]) {
+  if (s.length === 0) return ''
+  return s.length === 1 ? `Season ${s[0]}` : `Seasons ${s.join(', ')}`
+}
+
+/** Seerr's requests, to approve or decline, made for a phone. */
+export function RequestsPage() {
+  const [filter, setFilter] = useState<RequestFilter>('pending')
+  const [page, setPage] = useState(0)
+  const { data, error, isFetching } = useRequests(filter, page + 1)
+  const decide = useDecideRequest()
+  const [declining, setDeclining] = useState<SeerrRequest | null>(null)
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Seerr"
+        title="Requests"
+        actions={data && data.pending > 0 && <Badge tone="warn">{formatCount(data.pending)} waiting</Badge>}
+      />
+      <div className={styles.controls}>
+        <Segmented
+          label="Show"
+          value={filter}
+          options={filters}
+          onChange={(f) => {
+            setFilter(f)
+            setPage(0)
+          }}
+        />
+      </div>
+      {decide.error && (
+        <p role="alert" className="error">
+          {decide.error.message}
+        </p>
+      )}
+      {error ? (
+        <p role="alert" className="error">
+          {error.message}
+        </p>
+      ) : !data ? (
+        <p className="muted">Loading…</p>
+      ) : data.requests.length === 0 ? (
+        <p className="muted">{filter === 'pending' ? 'Nothing is waiting for approval.' : 'No requests here.'}</p>
+      ) : (
+        <ul className={styles.list} aria-busy={isFetching}>
+          {data.requests.map((r) => {
+            const busy = decide.isPending && decide.variables?.id === r.id
+            const m = media[r.media]
+            const [label, tone] = status[r.status]
+            return (
+              <li key={r.id} className={styles.item}>
+                {r.poster ? (
+                  <img className={styles.poster} src={poster(r.poster)} alt="" loading="lazy" />
+                ) : (
+                  <div className={styles.poster} aria-hidden />
+                )}
+                <div className={styles.body}>
+                  <div className={styles.title}>
+                    {r.title}
+                    {r.year && <span className="muted"> ({r.year})</span>}
+                  </div>
+                  <div className={`muted ${styles.meta}`}>
+                    {[
+                      r.type === 'movie' ? 'Film' : seasons(r.seasons) || 'Series',
+                      r.requestedBy,
+                      formatAgo(Date.parse(r.created) / 1000),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                  <div className={styles.badges}>
+                    <Badge tone={tone}>{label}</Badge>
+                    {m && r.status !== 'pending' && <Badge tone={m[1]}>{m[0]}</Badge>}
+                    {r.is4k && <Badge tone="accent">4K</Badge>}
+                  </div>
+                  {r.status === 'pending' && (
+                    <div className={styles.actions}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Approve ${r.title}`}
+                        onClick={() => decide.mutate({ id: r.id, approve: true })}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Decline ${r.title}`}
+                        onClick={() => setDeclining(r)}
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {data && data.pages > 1 && <Pager page={page} pages={data.pages} onPage={setPage} group="Requests" />}
+
+      <ConfirmDialog
+        open={!!declining}
+        title={`Decline ${declining?.title ?? ''}?`}
+        confirmLabel="Decline"
+        tone="warn"
+        onConfirm={() => declining && decide.mutate({ id: declining.id, approve: false })}
+        onClose={() => setDeclining(null)}
+      >
+        <p>{declining?.requestedBy || 'They'} can see it was declined in Seerr, and can ask for it again later.</p>
+      </ConfirmDialog>
+    </>
+  )
+}
