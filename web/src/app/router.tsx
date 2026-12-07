@@ -4,6 +4,8 @@ import { AppShell } from '../components/layout/AppShell'
 import { AppDetailPage } from '../features/apps/AppDetailPage'
 import { AppsPage } from '../features/apps/AppsPage'
 import { AuthPage } from '../features/auth/AuthPage'
+import { DownloadsPage } from '../features/downloads/DownloadsPage'
+import { validateDownloadsSearch } from '../features/downloads/search'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SetupPage } from '../features/setup/SetupPage'
@@ -43,6 +45,12 @@ const routes = [
     component: AppDetailPage,
     validateSearch: (s: Record<string, unknown>): { tab?: 'info' | 'settings' } =>
       s.tab === 'info' || s.tab === 'settings' ? { tab: s.tab } : {},
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/downloads',
+    component: DownloadsPage,
+    validateSearch: validateDownloadsSearch,
   }),
   createRoute({
     getParentRoute: () => root,

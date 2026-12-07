@@ -1,0 +1,57 @@
+import type { Download } from '../../api/downloads'
+import type { Tone } from '../../components/ui/Led'
+
+export const clientName = { qbittorrent: 'qBittorrent', sabnzbd: 'SABnzbd' } as const
+export const appName = { sonarr: 'Sonarr', radarr: 'Radarr' } as const
+
+const states: Record<Download['state'], string> = {
+  downloading: 'Downloading',
+  stalled: 'Stalled: no peers are sending',
+  queued: 'Queued',
+  paused: 'Paused',
+  checking: 'Checking',
+  processing: 'Unpacking',
+  seeding: 'Seeding',
+  done: 'Finished',
+  failed: 'Failed',
+}
+
+// Sonarr's and Radarr's tracked states, once the client has finished.
+const imports: Record<string, string> = {
+  importPending: 'Waiting to import',
+  importBlocked: "Downloaded, can't import",
+  importing: 'Importing',
+  failedPending: 'Failed: will search for another',
+  failed: 'Failed',
+}
+
+const tones: Record<Download['state'], Tone> = {
+  downloading: 'ok',
+  processing: 'ok',
+  stalled: 'warn',
+  failed: 'err',
+  paused: 'off',
+  queued: 'off',
+  done: 'off',
+  checking: 'info',
+  seeding: 'info',
+}
+
+/** What a download is doing, in words, and its light's tone. Once the
+ *  client has finished, that's what Sonarr or Radarr is doing with it. */
+export function stateOf(d: Download): { label: string; tone: Tone } {
+  const m = d.media
+  if (m && d.progress >= 1 && imports[m.state]) {
+    const bad = m.state.startsWith('failed') || m.health === 'error'
+    return { label: imports[m.state], tone: bad ? 'err' : m.health === 'warning' ? 'warn' : 'info' }
+  }
+  return { label: d.state === 'processing' ? d.status || states.processing : states[d.state], tone: tones[d.state] }
+}
+
+/** A download can be paused or resumed while it's in its client's queue. */
+export const pausable = (d: Download) =>
+  d.live && ['downloading', 'stalled', 'queued', 'paused', 'checking'].includes(d.state)
+
+/** dockarr removes only downloads still in progress: finished files are the user's. */
+export const removable = (d: Download) =>
+  d.live && d.progress < 1 && !['seeding', 'done', 'processing'].includes(d.state)

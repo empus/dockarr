@@ -174,6 +174,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every download in qBittorrent and SABnzbd, labelled by Sonarr and Radarr
+         * @description The same snapshot /api/stream/downloads sends live.
+         */
+        get: operations["get-downloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause or resume a download in its client */
+        post: operations["pause-download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest imports and failed downloads from Sonarr and Radarr */
+        get: operations["list-recent-downloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a download still in progress, and what it has downloaded so far
+         * @description Through Sonarr or Radarr when one sent it (optionally blocklisting the release so it searches for another), else in the client. Finished downloads are refused.
+         */
+        post: operations["remove-download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause or resume a download in its client */
+        post: operations["resume-download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Sonarr or Radarr to search the indexers
+         * @description For the given episodes or films, or with none, for everything missing or below its quality target.
+         */
+        post: operations["search-wanted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/wanted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of missing episodes or films, or ones below their quality target */
+        get: operations["list-wanted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/heal": {
         parameters: {
             query?: never;
@@ -1007,6 +1135,103 @@ export interface components {
             /** @description The tunnel doesn't route the public names as they are now; syncing updates it */
             tunnelOutdated: boolean;
         };
+        Download: {
+            /**
+             * Format: int64
+             * @description Unix time
+             */
+            added: number;
+            category: string;
+            /** @enum {string} */
+            client: "qbittorrent" | "sabnzbd";
+            /**
+             * Format: int64
+             * @description Bytes downloaded
+             */
+            done: number;
+            /**
+             * Format: int64
+             * @description Bytes per second
+             */
+            down: number;
+            /**
+             * Format: int64
+             * @description Seconds left; -1 when unknown
+             */
+            eta: number;
+            /** @description The torrent's hash, or SABnzbd's job ID */
+            id: string;
+            live: boolean;
+            /** @description What it is, when Sonarr or Radarr sent it */
+            media?: components["schemas"]["MediaInfo"];
+            /** @description The client's error or progress message */
+            message?: string;
+            /** @description The release name */
+            name: string;
+            /** Format: int64 */
+            peers: number;
+            /** Format: double */
+            progress: number;
+            /** Format: double */
+            ratio: number;
+            /**
+             * Format: int64
+             * @description Seconds spent seeding
+             */
+            seedTime: number;
+            /** Format: int64 */
+            seeds: number;
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            state: "downloading" | "stalled" | "queued" | "paused" | "checking" | "processing" | "seeding" | "done" | "failed";
+            /** @description The client's own state, e.g. stalledDL or Extracting */
+            status: string;
+            /** @description The tracker's host name */
+            tracker: string;
+            /**
+             * Format: int64
+             * @description Bytes per second
+             */
+            up: number;
+            /**
+             * Format: int64
+             * @description Bytes uploaded
+             */
+            uploaded: number;
+        };
+        DownloadClient: {
+            /**
+             * Format: int64
+             * @description Download speed, bytes per second
+             */
+            down: number;
+            /** @description Why dockarr can't read it */
+            error?: string;
+            /** @enum {string} */
+            id: "qbittorrent" | "sabnzbd";
+            name: string;
+            paused: boolean;
+            /**
+             * Format: int64
+             * @description Upload speed, bytes per second
+             */
+            up: number;
+            /** @description Its traffic goes through the VPN */
+            vpn: boolean;
+        };
+        DownloadRef: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DownloadRef.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            client: "qbittorrent" | "sabnzbd";
+            /** @description The torrent's hash, or SABnzbd's job ID */
+            id: string;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -1082,6 +1307,21 @@ export interface components {
              */
             readonly $schema?: string;
             exports: components["schemas"]["Export"][];
+        };
+        Finished: {
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            client: string;
+            date: string;
+            detail: string;
+            /** @enum {string} */
+            kind: "imported" | "failed";
+            message?: string;
+            quality: string;
+            release: string;
+            /** Format: int64 */
+            size: number;
+            title: string;
         };
         HealOutputBody: {
             /**
@@ -1278,10 +1518,32 @@ export interface components {
             cards: components["schemas"]["Card"][];
             libraries: components["schemas"]["Library"][];
         };
+        MediaInfo: {
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /** @description e.g. S04E10 · Title, or S04 · 10 episodes */
+            detail: string;
+            /** @enum {string} */
+            health: "ok" | "warning" | "error";
+            indexer: string;
+            messages: string[];
+            quality: string;
+            state: string;
+            /** @description The series, or the film and its year */
+            title: string;
+        };
         Mount: {
             destination: string;
             readWrite: boolean;
             source: string;
+        };
+        OkBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/OkBody.json
+             */
+            readonly $schema?: string;
         };
         OptionsOutputBody: {
             /**
@@ -1453,6 +1715,20 @@ export interface components {
             stackOn: boolean;
             user?: string;
         };
+        "Remove-downloadRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Remove-downloadRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Don't grab this release again, and search for another */
+            blocklist?: boolean;
+            /** @enum {string} */
+            client: "qbittorrent" | "sabnzbd";
+            /** @description The torrent's hash, or SABnzbd's job ID */
+            id: string;
+        };
         Running: {
             /** @description "check" or one of the step's actions */
             action: string;
@@ -1477,6 +1753,23 @@ export interface components {
              * @description Bytes in use, excluding caches
              */
             memUsed: number;
+        };
+        "Search-wantedRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Search-wantedRequest.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /** @description Episode or film IDs; none for all */
+            ids?: number[];
+            /**
+             * @default missing
+             * @enum {string}
+             */
+            kind: "missing" | "cutoff";
         };
         Series: {
             /** @description Stable identity, e.g. movie or transcode */
@@ -1595,6 +1888,20 @@ export interface components {
             plays: number;
             /** Format: int64 */
             seconds: number;
+        };
+        Snapshot: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Snapshot.json
+             */
+            readonly $schema?: string;
+            clients: components["schemas"]["DownloadClient"][];
+            /** @description Why Sonarr or Radarr couldn't be read */
+            errors: string[];
+            items: components["schemas"]["Download"][];
+            /** Format: date-time */
+            time: string;
         };
         StackOutputBody: {
             /**
@@ -1916,6 +2223,36 @@ export interface components {
             server?: string;
             /** @description The tunnel's state from gluetun: running, stopped, … */
             tunnel?: string;
+        };
+        Wanted: {
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /** @description Released, so it can be found */
+            available: boolean;
+            /** @description Air or release date, RFC 3339; empty when unknown */
+            date: string;
+            detail: string;
+            /**
+             * Format: int64
+             * @description The episode's or film's ID in the app
+             */
+            id: number;
+            /** @description The episode file's quality, below the target (Sonarr only) */
+            quality?: string;
+            /** @description When the app last searched for it */
+            searched?: string;
+            title: string;
+        };
+        WantedPage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/WantedPage.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Wanted"][];
+            /** Format: int64 */
+            total: number;
         };
     };
     responses: never;
@@ -2372,6 +2709,446 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "pause-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRef"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-recent-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Finished"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Remove-downloadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "resume-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRef"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "search-wanted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Search-wantedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-wanted": {
+        parameters: {
+            query: {
+                app: "sonarr" | "radarr";
+                kind?: "missing" | "cutoff";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WantedPage"];
+                };
             };
             /** @description Not Found */
             404: {

@@ -112,11 +112,25 @@ The landing page shows:
 - **Headline numbers:** running containers; the apps' CPU and memory, as a share of what Docker has (on a Mac, Docker Desktop's VM, which has only part of the machine); the whole machine's CPU and memory, everything running on it included; and the apps' network-in rate. CPU is always a percentage of all cores, so it never goes above 100%. `docker stats` counts each core as 100%, so its numbers are higher by the number of cores.
 - **VPN:** with gluetun on, whether the tunnel is up, its provider, exit IP and location, and the forwarded port, with a link to gluetun's page (or Setup, before it's deployed) when something's wrong.
 - **Public access:** with the Cloudflare tunnel on, whether it's connected, Seerr's public addresses, and a link to fix it in Setup when it isn't.
+- **Downloads:** with qBittorrent or SABnzbd on, one live line: how many downloads are going and how fast, how many need a look (stalled, or downloaded but not imported), or which client dockarr can't read. It links to the [Downloads](#downloads) page.
 - **Playing now:** with Tautulli on, what Plex is streaming: each stream's poster, user, player, progress, and whether it's direct play, direct stream or transcoding, plus the total bandwidth. It refreshes every 10 seconds. The title links to the [Statistics](#statistics) page.
 - **Self-heal:** what dockarr repaired by itself in the last while, and anything it couldn't fix (red), with how often each happened. See [Self-heal](#self-heal).
 - **Services:** a tile per container with a status light and live CPU and memory graphs. The tiles grow to fill wide screens. Click a tile, or select it with `j`/`k` and press `↵`, to open its detail page. The icons in a tile's corner open the app's own web UI in a new tab: ↗ at its port on the server, the padlock at its HTTPS name on your domain (with Traefik on), and the globe at its public address (Seerr, with the tunnel on).
 
 Stats refresh every 3 seconds over a live stream. The container list refreshes every 5 seconds.
+
+## Downloads
+
+The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SABnzbd are doing, live, with what Sonarr and Radarr say each download is. It appears while any of the four is on, and shows only what's turned on. The header has the total download and upload speed.
+
+- **Active** (`a`): every download in progress, newest first, and finished ones Sonarr or Radarr hasn't imported yet. Each has the show and episode (or season pack) or the film, its quality, the release name, which app sent it and which client has it; a progress bar; the percentage, size, speed and time left; and where it comes from: the indexer (from Sonarr or Radarr), the torrent's tracker, its seeds and peers, and whether it goes through the VPN. Why it's stuck shows under it: a stalled torrent, or Sonarr's or Radarr's reason for not importing (e.g. *Not an upgrade*). Downloads no app sent are marked *Manual*. With both clients on, **All**, **Torrents** or **Usenet** narrows the list.
+- **Seeding** (`s`): finished torrents still in qBittorrent, with size, ratio, uploaded, upload speed, how long they've seeded and the tracker.
+- **Wanted** (`w`): what Sonarr or Radarr still wants: **Missing** episodes (newest first) and films, or ones **Below target** (below their quality profile's cutoff). Unreleased films are marked *Not released yet*. **Search** asks the app to search your indexers for one; **Search all** (`S`) for the whole list, after asking, because many searches at once can hit private trackers' limits. `n` and `p` page through it.
+- **Recent** (`r`): the last 50 imports and failed downloads from Sonarr and Radarr.
+
+**Pause** and **resume** act on the download in its client. **Remove** asks first. It's offered only for downloads still in progress: it deletes what they've downloaded so far and never touches finished files or your library. One Sonarr or Radarr sent is removed through that app, so it knows; *Don't grab this release again, and search for another* (on by default) blocklists the release. A download no app sent is removed in its client.
+
+Times left are the clients' own estimates: a stalled torrent has none, and SABnzbd's is worked out in queue order. SABnzbd reports one speed for its queue, shown on the job it's downloading. dockarr signs in to qBittorrent with the app login. qBittorrent blocks an address after a few failed sign-ins, so after one failure dockarr says why and tries again only after ten minutes or once the login changes; **Setup → qBittorrent** sets it again. If a client can't be read, its downloads show Sonarr's or Radarr's numbers, which update about once a minute.
 
 ## Statistics
 

@@ -14,6 +14,7 @@ import (
 	"github.com/empus/dockarr/internal/auth"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
+	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/heal"
 	"github.com/empus/dockarr/internal/setup"
 	"github.com/empus/dockarr/internal/stack"
@@ -50,6 +51,8 @@ type Server struct {
 	limiter *auth.Limiter
 	// tautulli reads the Statistics page's data.
 	tautulli *tautulli.Client
+	// downloads reads the Downloads page's data.
+	downloads *downloads.Hub
 }
 
 const securityScheme = "session"
@@ -76,6 +79,9 @@ func New(d Deps) *Server {
 	s.tautulli = tautulli.New(func(ctx context.Context) (string, string, error) {
 		return s.Wirer.Endpoint(ctx, "tautulli")
 	})
+	s.downloads = downloads.New(func(ctx context.Context, id string) (wiring.Access, error) {
+		return s.Wirer.Access(ctx, id)
+	})
 	s.api.UseMiddleware(s.sessionMiddleware)
 
 	s.registerAuth()
@@ -91,7 +97,9 @@ func New(d Deps) *Server {
 	s.registerIndexers()
 	s.registerHeal()
 	s.registerStats()
+	s.registerDownloads()
 	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
+	s.mux.Handle("GET /api/stream/downloads", s.requireUser(s.streamDownloads))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))
 	if d.Web != nil {

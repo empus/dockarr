@@ -3,6 +3,7 @@ import { usePlexActivity, type Session } from '../../api/plexStats'
 import { Badge } from '../../components/ui/Badge'
 import { Icon } from '../../components/ui/Icon'
 import { Panel } from '../../components/ui/Panel'
+import { Progress } from '../../components/ui/Progress'
 import { formatDuration } from '../../lib/format'
 import { Avatar, Poster } from './Poster'
 import styles from './StatsPage.module.css'
@@ -86,16 +87,7 @@ export function ActivityPanel({ index, link = false }: { index?: number; link?: 
                       {s.stream_video_full_resolution && <Badge>{s.stream_video_full_resolution}</Badge>}
                       {s.location === 'wan' && <Badge tone="info">Remote</Badge>}
                     </span>
-                    <div
-                      className={styles.progress}
-                      role="progressbar"
-                      aria-valuenow={s.progress_percent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label="Progress"
-                    >
-                      <span style={{ width: `${s.progress_percent}%` }} />
-                    </div>
+                    <Progress value={s.progress_percent} label="Progress" />
                     <span className={styles.sessionMeta}>
                       <Icon name={s.state === 'paused' ? 'pause' : 'play'} size={12} label={s.state} />
                       {s.progress_percent}% · {formatDuration(left)} left
