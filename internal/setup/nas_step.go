@@ -54,9 +54,23 @@ fi
 // mountNAS adds the share to /etc/fstab (after a test mount) and mounts it.
 // It refuses to touch an existing fstab entry or mount for the folder.
 func (s *Service) mountNAS(ctx context.Context, w io.Writer, e *env, in Input) error {
+	mount := s.mountNASLinux
 	if s.mac() {
-		return s.mountNASMac(ctx, w, e, in)
+		mount = s.mountNASMac
 	}
+	if err := mount(ctx, w, e, in); err != nil {
+		return err
+	}
+	// NAS monitoring usually talks to the same NAS: fill in its address once.
+	if e.global("nas_url") == "" {
+		if err := s.stack.UpdateGlobal(ctx, map[string]string{"nas_url": in.Server}); err != nil {
+			return fmt.Errorf("save the NAS address: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s *Service) mountNASLinux(ctx context.Context, w io.Writer, e *env, in Input) error {
 	src := in.Server + ":" + in.Export
 	fmt.Fprintf(w, "Mounting %s at %s (%s)\n", src, e.global("data_dir"), in.Options)
 	_, err := s.machine.Shell(ctx, w, `set -e

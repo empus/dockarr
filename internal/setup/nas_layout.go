@@ -261,7 +261,8 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	if err != nil {
 		return skipAll("test failed to run: " + err.Error())
 	}
-	folderChecks(&checks[0], &checks[1], parseFolders(out), e.user)
+	folders := parseFolders(out)
+	folderChecks(&checks[0], &checks[1], folders, e.user)
 	t := lines(out)
 	pass := func(c *Check, v, okDetail string) {
 		if strings.HasPrefix(v, "ok") {
@@ -285,7 +286,9 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	default:
 		checks[4].Status, checks[4].Detail = Fail, "don't work on this share ("+strings.TrimSpace(t["link"])+")"
 	}
-	switch owner := t["owner"]; {
+	owner := t["owner"]
+	s.setShareOwner("")
+	switch {
 	case owner == "":
 		checks[5].Status, checks[5].Detail = Skip, "no test file"
 	case s.mac():
@@ -293,8 +296,13 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	case owner == e.user:
 		checks[5].Status, checks[5].Detail = OK, "new files are owned by "+owner
 	default:
-		checks[5].Status = Warn
-		checks[5].Detail = "the NAS stores new files as " + owner + ", not " + e.user + " (it squashes users). Fine while the stack can read and write; set PUID/PGID to " + owner + " to match."
+		s.setShareOwner(owner)
+		checks[5].Status, checks[5].Fix = Warn, "owner"
+		checks[5].Detail = "the NAS stores every new file as " + owner + ", whoever writes it, so the apps (" + e.user + ") wouldn't own what they write. Use the NAS's owner runs the stack as " + owner + "."
+		if checks[1].Status == Fail && ownerFixes(owner, folders) {
+			checks[1].Fix = "owner"
+			checks[1].Detail += " Or use the NAS's owner, " + owner + ", which owns them or shares their group."
+		}
 	}
 	if total, free, ok := parseDF(t["df"]); ok {
 		checks[6].Status = grade(float64(free)/gib, 200, 50)
