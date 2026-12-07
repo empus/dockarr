@@ -187,6 +187,18 @@ var TemplateFuncs = template.FuncMap{
 	"routed":    func(string) bool { return false },
 	"webPort":   func() int { return 0 },
 	"hasSuffix": strings.HasSuffix,
+	"perMinute": PerMinute,
+}
+
+// PerMinute turns a size in GB for a running time into MB per minute, the
+// unit Sonarr's and Radarr's quality sizes use, e.g. 6 GB over 120 minutes
+// is 51.2. The size is a setting, so it's checked here: 1 to 50 GB.
+func PerMinute(gb string, minutes int) (string, error) {
+	n, err := strconv.Atoi(gb)
+	if err != nil || n < 1 || n > 50 {
+		return "", fmt.Errorf("size %q must be a whole number of GB from 1 to 50", gb)
+	}
+	return strconv.FormatFloat(float64(n)*1024/float64(minutes), 'f', 1, 64), nil
 }
 
 // Load parses and validates the embedded catalog.

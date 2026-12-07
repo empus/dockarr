@@ -15,6 +15,8 @@ export type FormStage = {
   global?: string[]
   /** Settings of the step's service by key. */
   keys?: string[]
+  /** Another service whose settings the keys are, instead of the step's. */
+  service?: string
   /** The stage is done only when all of its settings are filled in. Without
    *  it, only settings marked required need to be. */
   needed?: boolean
@@ -288,7 +290,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
       [
         'Recyclarr',
-        'adds the TRaSH Guides 1080p profiles (WEB-1080p for TV, HD Bluray + WEB for movies) and keeps them current.',
+        "adds the quality profile below to Sonarr and Radarr, with its file sizes, and keeps it current. CAMs, Remux, 4K and disc images aren't allowed.",
       ],
       [
         'qbit_manage and Cleanuparr',
@@ -303,8 +305,27 @@ export const stepConfig: Record<string, StepConfig> = {
     forms: [
       { title: 'The app login', global: ['app_username', 'app_password'], needed: true },
       { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
+      { title: 'Quality and file size', service: 'recyclarr', keys: ['quality', 'movie_size_gb', 'episode_size_gb'] },
     ],
-    actions: [{ action: 'deploy', label: 'Deploy and connect', keys: 'd' }],
+    actions: [
+      { action: 'deploy', label: 'Deploy and connect', keys: 'd' },
+      {
+        action: 'moveshows',
+        label: 'Move shows to the profile',
+        keys: 'm',
+        onlyAsFix: true,
+        confirm:
+          "Sonarr moves every show to the quality profile. Files stay as they are; Sonarr replaces those below the profile's cutoff when it finds a better release.",
+      },
+      {
+        action: 'movemovies',
+        label: 'Move movies to the profile',
+        keys: 'v',
+        onlyAsFix: true,
+        confirm:
+          "Radarr moves every movie to the quality profile. Files stay as they are; Radarr replaces those below the profile's cutoff (CAMs, 720p, blocked formats) when it finds a better release.",
+      },
+    ],
     links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent', 'cleanuparr', 'qbit_manage'],
   },
   indexers: {
@@ -389,7 +410,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Your Plex account', "becomes Seerr's admin. Your Plex users sign in with their own Plex accounts."],
       ['Plex', 'is connected with its TV and Movies libraries.'],
-      ['Sonarr and Radarr', 'receive requests, with the TRaSH 1080p profiles when Recyclarr has added them.'],
+      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Setup → Apps).'],
       ['From anywhere:', 'with the tunnel on, users open its name on your domain; otherwise its port on this server.'],
     ],
     actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],

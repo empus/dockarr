@@ -56,7 +56,7 @@ func (s *Server) registerSetup() {
 	huma.Register(s.api, huma.Operation{
 		OperationID: "run-setup-action", Method: http.MethodPost, Path: "/api/setup/steps/{id}/{action}", Tags: tags,
 		Summary:     "Run a step's checks (action \"check\") or one of its actions, then its checks",
-		Description: "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, indexers/sync, plex/signin, plex/connect, domain/connect, domain/tunnel, domain/sync, requests/connect.",
+		Description: "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, domain/connect, domain/tunnel, domain/sync, requests/connect.",
 		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		ID     string `path:"id"`

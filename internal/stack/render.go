@@ -351,6 +351,7 @@ func funcs(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) fun
 			},
 			"webPort":   func() int { return WebPortOf(mf, cfg) },
 			"hasSuffix": strings.HasSuffix,
+			"perMinute": catalog.PerMinute,
 			// A field of the VPN provider chosen by the service's provider
 			// setting; "type" is the chosen connection type, if it has it.
 			"provider": func(field string) (string, error) {

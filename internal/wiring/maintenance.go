@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -177,30 +176,4 @@ func (a api) post(ctx context.Context, path string, v, out any) error {
 func isStatus(err error, code int) bool {
 	se, ok := err.(*statusError)
 	return ok && se.code == code
-}
-
-// syncRecyclarr runs Recyclarr's sync once, so the TRaSH profiles exist in
-// Sonarr and Radarr right away instead of after midnight.
-// It skips the sync once the profiles are there.
-func (r *run) syncRecyclarr(ctx context.Context, out io.Writer) error {
-	synced := true
-	for id, name := range map[string]string{"sonarr": "WEB-1080p", "radarr": "HD Bluray + WEB"} {
-		if !r.enabled(id) {
-			continue
-		}
-		a, err := r.client(id)
-		var profiles []struct{ Name string }
-		if err != nil || a.get(ctx, "/qualityprofile", &profiles) != nil || !slices.ContainsFunc(profiles, func(p struct{ Name string }) bool { return p.Name == name }) {
-			synced = false
-		}
-	}
-	if synced {
-		fmt.Fprintln(out, "  the TRaSH Guides profiles are in Sonarr and Radarr; Recyclarr keeps them up to date nightly")
-		return nil
-	}
-	fmt.Fprintln(out, "  syncing the TRaSH Guides profiles to Sonarr and Radarr (takes a minute)")
-	if _, err := r.Docker.Run(ctx, nil, "exec", "recyclarr", "recyclarr", "sync"); err != nil {
-		return fmt.Errorf("sync: %w (its log has the details)", err)
-	}
-	return nil
 }
