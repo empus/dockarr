@@ -118,6 +118,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			Command:       mf.Command,
 			Hostname:      mf.Hostname,
 			ExtraHosts:    mf.ExtraHosts,
+			Tmpfs:         mf.Tmpfs,
 			Environment:   map[string]string{},
 			Labels:        map[string]string{"io.dockarr.service": mf.ID},
 			Logging:       Logging{Driver: "json-file", Options: map[string]string{"max-size": "10m", "max-file": "3"}},

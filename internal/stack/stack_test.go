@@ -68,6 +68,7 @@ image: example/media
 tag: "3"
 default: true
 run_as_user: true
+tmpfs: [/app/cache]
 ports: [{container: 9000, host: 9000, name: Web UI}]
 volumes:
   - {source: appdata, target: /config}
@@ -167,6 +168,7 @@ func TestStackLifecycle(t *testing.T) {
 		"PRICE: costs $$5", // escaped for compose
 		"/opt/dockarr/appdata/torrent:/config",
 		"user: 1000:1000",
+		"- /app/cache", // tmpfs, writable whatever the user
 		"- secrets/vpn.env",
 		"max-size: 10m",
 		"io.dockarr.config: ", // config file fingerprint

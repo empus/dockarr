@@ -40,6 +40,7 @@ type Service struct {
 	EnvFile       []string              `yaml:"env_file,omitempty"`
 	Ports         []string              `yaml:"ports,omitempty"`
 	Volumes       []string              `yaml:"volumes,omitempty"`
+	Tmpfs         []string              `yaml:"tmpfs,omitempty"`
 	Labels        map[string]string     `yaml:"labels,omitempty"`
 	Logging       Logging               `yaml:"logging"`
 }
