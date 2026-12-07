@@ -15,6 +15,9 @@ ports:
   - {container: 5055, host: 5055, name: Web UI}
 volumes:
   - {source: appdata, target: /app/config}
+# Next.js caches images in /app/.next/cache, which only the image's own user
+# (1000) can create, so give it a folder any PUID can write.
+tmpfs: [/app/.next/cache]
 env:
   TZ: '{{ global "tz" }}'
   LOG_LEVEL: info

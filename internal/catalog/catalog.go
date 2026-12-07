@@ -154,6 +154,9 @@ type Manifest struct {
 	Devices     []string          `yaml:"devices" json:"-"`
 	Sysctls     map[string]string `yaml:"sysctls" json:"-"`
 	Volumes     []Volume          `yaml:"volumes" json:"-"`
+	// Tmpfs are in-memory folders, writable by any user: for images that
+	// write inside their own files (a cache), which PUID:PGID may not own.
+	Tmpfs []string `yaml:"tmpfs" json:"-"`
 	// BackupExclude are paths in the app data folder left out of backups
 	// (caches, logs, artwork the app downloads again) and kept as they are
 	// on restore.
@@ -354,6 +357,11 @@ func (c *Catalog) prepare(m *Manifest) error {
 	for _, v := range m.Volumes {
 		if !path.IsAbs(v.Target) || (v.Source != SourceAppData && v.Source != SourceData && v.Source != SourceScratch && !path.IsAbs(v.Source)) {
 			return fmt.Errorf("invalid volume %+v", v)
+		}
+	}
+	for _, t := range m.Tmpfs {
+		if !path.IsAbs(t) || path.Clean(t) != t {
+			return fmt.Errorf("invalid tmpfs %q (needs a clean absolute path)", t)
 		}
 	}
 	for _, p := range m.BackupExclude {
