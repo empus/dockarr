@@ -28,6 +28,10 @@ type Paths struct {
 	// the host's network is the VM's and can't be reached from the LAN.
 	// Services that want the host's network get published ports instead.
 	NoHostNetwork bool
+	// Arch is the Docker host's CPU architecture, e.g. "arm64": dockarr's
+	// own, as it runs on the same machine. It picks images published per
+	// architecture (catalog.Manifest.ARM64Tag).
+	Arch string
 }
 
 // Issue is a problem that blocks applying a service.
@@ -102,7 +106,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 		}
 
 		svc := Service{
-			Image:         mf.Image + ":" + mf.Tag,
+			Image:         mf.ImageFor(p.Arch),
 			ContainerName: mf.ID,
 			Restart:       "unless-stopped",
 			Init:          mf.Init,

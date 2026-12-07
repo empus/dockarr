@@ -2,8 +2,9 @@
 // commonly breaks a running stack after a VPN blip or a restart, and only
 // what it can confirm: it keeps the VPN on its pinned server, keeps
 // qBittorrent on gluetun's network and the VPN's port, asks trackers again
-// for stalled torrents, and clears the backoff Sonarr, Radarr and Prowlarr
-// put on download clients and indexers once their dependency works again.
+// for stalled torrents, clears the backoff Sonarr, Radarr and Prowlarr put
+// on download clients and indexers once their dependency works again, and
+// turns on new Live TV channels in Plex.
 //
 // It's a repair layer, not something the stack depends on: while dockarr is
 // stopped the stack keeps running, it just isn't repaired.

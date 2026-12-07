@@ -11,8 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/empus/dockarr/internal/catalog"
@@ -130,15 +132,21 @@ func (a api) get(ctx context.Context, path string, out any) error {
 
 // send PUTs or POSTs v as JSON.
 func (a api) send(ctx context.Context, method, path string, v any) error {
+	return a.exchange(ctx, method, path, v, nil)
+}
+
+// exchange sends v as JSON and decodes the answer into out.
+func (a api) exchange(ctx context.Context, method, path string, v, out any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	return a.do(ctx, method, path, bytes.NewReader(b), "application/json", nil)
+	return a.do(ctx, method, path, bytes.NewReader(b), "application/json", out)
 }
 
 // firstMessage pulls a readable message out of an *arr validation error
-// (a list of {propertyName, errorMessage}), or returns the body.
+// (a list of {propertyName, errorMessage}), a Django REST error ({detail},
+// {error} or {field: [messages]}), or returns the body.
 func firstMessage(raw []byte) string {
 	var errs []struct{ PropertyName, ErrorMessage string }
 	if json.Unmarshal(raw, &errs) == nil && len(errs) > 0 {
@@ -151,6 +159,9 @@ func firstMessage(raw []byte) string {
 	if json.Unmarshal(raw, &one) == nil && one.Message != "" {
 		return one.Message
 	}
+	if m := restMessage(raw); m != "" {
+		return m
+	}
 	if len(raw) > 300 {
 		raw = raw[:300]
 	}
@@ -161,4 +172,27 @@ func firstMessage(raw []byte) string {
 func unauthorized(err error) bool {
 	var se *statusError
 	return errors.As(err, &se) && se.code == http.StatusUnauthorized
+}
+
+func restMessage(raw []byte) string {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return ""
+	}
+	for _, k := range []string{"detail", "error"} {
+		var m string
+		if json.Unmarshal(obj[k], &m) == nil && m != "" {
+			return m
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(obj)) {
+		var list []string
+		if json.Unmarshal(obj[k], &list) == nil && len(list) > 0 {
+			if k == "non_field_errors" {
+				return list[0]
+			}
+			return strings.ReplaceAll(k, "_", " ") + ": " + list[0]
+		}
+	}
+	return ""
 }

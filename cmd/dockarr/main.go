@@ -107,6 +107,7 @@ func run() error {
 		Self:        selfURL(cfg),
 		// On a Mac, Docker's "host" network is Docker Desktop's VM.
 		NoHostNetwork: runtime.GOOS == "darwin",
+		Arch:          runtime.GOARCH,
 	}, stack.CLI{Dir: stackDir})
 
 	wirer := wiring.New(stk, host.CLI{})

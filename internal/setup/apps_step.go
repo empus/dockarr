@@ -78,6 +78,7 @@ func (s *Service) deploy(ctx context.Context, w io.Writer, e *env, ids ...string
 		if err := run(ctx, w); err != nil {
 			return err
 		}
+		s.syncNewNames(ctx, w, e, apply)
 	}
 	for _, id := range start {
 		fmt.Fprintf(w, "Starting %s\n", id)

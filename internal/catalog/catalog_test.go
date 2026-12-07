@@ -12,16 +12,18 @@ func TestEmbeddedCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Services) != 17 {
-		t.Errorf("got %d services, want 17", len(c.Services))
+	if len(c.Services) != 20 {
+		t.Errorf("got %d services, want 20", len(c.Services))
 	}
 	hostPorts := map[int]string{}
 	for _, m := range c.Services {
 		if m.Description == "" {
 			t.Errorf("%s: missing description", m.ID)
 		}
-		if m.Tag == "latest" || strings.Contains(m.Tag, "develop") {
-			t.Errorf("%s: tag %q must be a pinned release", m.ID, m.Tag)
+		for _, tag := range []string{m.Tag, m.ARM64Tag} {
+			if tag == "latest" || strings.Contains(tag, "develop") {
+				t.Errorf("%s: tag %q must be a pinned release", m.ID, tag)
+			}
 		}
 		if m.WebPort != 0 && !slices.ContainsFunc(m.Ports, func(p Port) bool { return p.Container == m.WebPort }) {
 			t.Errorf("%s: web_port %d is not published", m.ID, m.WebPort)
@@ -51,5 +53,19 @@ func TestLoadRejectsBadManifests(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s: loaded without error", name)
 		}
+	}
+}
+
+// An image with a separate arm64 build runs it on arm64 hosts.
+func TestImageFor(t *testing.T) {
+	m := Manifest{Image: "ghcr.io/x/app", Tag: "1.2", ARM64Tag: "1.2-arm64"}
+	if got := m.ImageFor("arm64"); got != "ghcr.io/x/app:1.2-arm64" {
+		t.Errorf("arm64: %s", got)
+	}
+	if got := m.ImageFor("amd64"); got != "ghcr.io/x/app:1.2" {
+		t.Errorf("amd64: %s", got)
+	}
+	if got := (&Manifest{Image: "i", Tag: "t"}).ImageFor("arm64"); got != "i:t" {
+		t.Errorf("no arm64 tag: %s", got)
 	}
 }

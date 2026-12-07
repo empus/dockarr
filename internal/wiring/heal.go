@@ -91,6 +91,7 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string
 			refreshHealth(ctx, a)
 		}
 	}
+	r.healChannels(ctx, note)
 }
 
 // retest tests, once per interval, each provider that a health message names

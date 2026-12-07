@@ -1,22 +1,27 @@
+import type { ReactNode } from 'react'
 import type { SetupCheck } from '../../api/setup'
 import { Led, type Tone } from '../../components/ui/Led'
 import styles from './CheckList.module.css'
 
 const tones: Record<SetupCheck['status'], Tone> = { ok: 'ok', warn: 'warn', fail: 'err', skip: 'off' }
 
-/** Results of a step's checks. */
-export function CheckList({ checks }: { checks: SetupCheck[] }) {
+/** Results of a step's checks, each with fix(check): the button that fixes it, if any. */
+export function CheckList({ checks, fix }: { checks: SetupCheck[]; fix?: (c: SetupCheck) => ReactNode }) {
   return (
     <ul className={styles.list}>
-      {checks.map((c) => (
-        <li key={c.id} className={styles.item}>
-          <Led tone={tones[c.status]} label={c.status} />
-          <div>
-            <div className={styles.label}>{c.label}</div>
-            {c.detail && <Detail text={c.detail} />}
-          </div>
-        </li>
-      ))}
+      {checks.map((c) => {
+        const button = c.status !== 'ok' && fix?.(c)
+        return (
+          <li key={c.id} className={styles.item}>
+            <Led tone={tones[c.status]} label={c.status} />
+            <div>
+              <div className={styles.label}>{c.label}</div>
+              {c.detail && <Detail text={c.detail} />}
+              {button && <div className={styles.fix}>{button}</div>}
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
 }

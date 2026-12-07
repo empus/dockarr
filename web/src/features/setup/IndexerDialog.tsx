@@ -118,7 +118,7 @@ function Picker({
         />
       </Field>
       {error ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={dialog.error}>
           {error.message}
         </p>
       ) : isLoading ? (
@@ -208,7 +208,7 @@ function IndexerFields({
   if (loadError) {
     return (
       <div className={dialog.body}>
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={dialog.error}>
           {loadError}
         </p>
         <div className={dialog.actions}>
@@ -224,7 +224,7 @@ function IndexerFields({
     <form className={dialog.body} onSubmit={submit}>
       <h2 className={dialog.title}>{form.name}</h2>
       {form.description && <p className={styles.desc}>{form.description}</p>}
-      <p className={styles.info}>
+      <p className={dialog.info}>
         {usenet
           ? 'Copy the API key from your account on the indexer’s site, usually under your profile or API settings.'
           : 'Check the values before saving: each try signs in to the site, and trackers lock you out after a few failed logins.'}
@@ -233,11 +233,11 @@ function IndexerFields({
           " A pass key, API key or RSS key isn't your password. Copy it from your account on the site, usually your profile or security settings."}
       </p>
       {form.unsupported ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={dialog.error}>
           {form.unsupported}
         </p>
       ) : (
-        <div className={styles.fields}>
+        <div className={dialog.fields}>
           {form.fields.map((f) => (
             <IndexerInput
               key={f.name}
@@ -249,7 +249,7 @@ function IndexerFields({
         </div>
       )}
       {saveError && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={dialog.error}>
           {saveError}
         </p>
       )}
@@ -279,12 +279,12 @@ function IndexerInput({ f, value, onChange }: { f: IndexerField; value: unknown;
     <>
       {f.label}
       {f.saved && <span className="muted"> · saved</span>}
-      {f.help && <span className={styles.help}>{f.help}</span>}
+      {f.help && <span className={dialog.help}>{f.help}</span>}
     </>
   )
   switch (f.type) {
     case 'info':
-      return <p className={styles.info}>{String(f.value ?? '')}</p>
+      return <p className={dialog.info}>{String(f.value ?? '')}</p>
     case 'checkbox':
       return <Switch label={f.label} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
     case 'number':

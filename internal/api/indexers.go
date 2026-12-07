@@ -103,7 +103,11 @@ func (s *Server) registerIndexers() {
 }
 
 // indexerErr maps problems the user can fix to 422 and Prowlarr failures to 502.
-func indexerErr(err error) error {
+func indexerErr(err error) error { return appErr(err, "Prowlarr: ") }
+
+// appErr maps problems the user can fix (wiring.Rejected) to 422, and an
+// app failing to 502, its message after prefix.
+func appErr(err error, prefix string) error {
 	var rj *wiring.Rejected
 	switch {
 	case err == nil:
@@ -111,6 +115,6 @@ func indexerErr(err error) error {
 	case errors.As(err, &rj):
 		return huma.Error422UnprocessableEntity(rj.Message)
 	default:
-		return huma.Error502BadGateway("Prowlarr: " + err.Error())
+		return huma.Error502BadGateway(prefix + err.Error())
 	}
 }

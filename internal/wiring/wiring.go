@@ -33,7 +33,7 @@ var wireOrder = append(append([]string{sabnzbd}, Apps...), "qbit_manage", "clean
 // change how the apps are connected.
 func Touches(ids []string) bool {
 	return len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool {
-		return slices.Contains(wireOrder, id) || id == "qbittorrent" || id == "flaresolverr"
+		return slices.Contains(wireOrder, id) || slices.Contains(LiveTV, id) || id == "qbittorrent" || id == "flaresolverr"
 	})
 }
 
@@ -63,6 +63,10 @@ type Wirer struct {
 	schema    schemaCache
 	onNetwork atomic.Bool // joined the stack network once; it stays joined
 	healed    healState   // what the self-heal job last tested (heal.go)
+	// dispatcharrToken is Dispatcharr's access token, reused while it works.
+	dispatcharrToken tokenCache
+	// guideMisses are new channels the self-heal job found no guide for.
+	guideMisses missCache
 	// Ready is how long to wait for an app's API after it starts; Wait is
 	// the pause between tries. Shortened in tests.
 	Ready, Wait time.Duration
@@ -131,7 +135,7 @@ func (w *Wirer) Wire(ctx context.Context, out io.Writer, folders Folders) error 
 	}
 	fmt.Fprintf(out, "› Connecting the apps (dockarr reaches them %s)\n", r.via())
 	var errs []error
-	for _, id := range wireOrder {
+	for _, id := range append(slices.Clone(wireOrder), liveOrder...) {
 		if !r.enabled(id) {
 			continue
 		}
@@ -164,6 +168,10 @@ func (r *run) wireOne(ctx context.Context, out io.Writer, id string) error {
 		return r.syncRecyclarr(ctx, out)
 	case "seerr":
 		return r.wireSeerr(ctx, out)
+	case "tunarr":
+		return r.wireTunarr(ctx, out)
+	case "dispatcharr":
+		return r.wireDispatcharr(ctx, out)
 	}
 	return r.wireArr(ctx, out, id)
 }

@@ -17,7 +17,8 @@ import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
 import { SettingsForm } from './SettingsForm'
 import { UnsentNotice } from './UnsentNotice'
-import { categoryLabels } from './categories'
+import { CategorySwitch } from './CategorySwitch'
+import { categoryLabels, groupedCategories } from './categories'
 import styles from './StackPage.module.css'
 
 /** The media stack: turn services on and off, configure them, review and apply. */
@@ -32,6 +33,7 @@ export function StackPage() {
   const refresh = useRefreshStack()
   const [reviewing, setReviewing] = useState(false)
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
+  const [groupError, setGroupError] = useState<Error | null>(null)
   const wanted = useSearch({ from: '/stack' }).cat
   const navigate = useNavigate({ from: '/stack' })
   const categories = stack ? stack.categories.filter((c) => stack.services.some((s) => s.category === c)) : []
@@ -167,9 +169,23 @@ export function StackPage() {
         </nav>
 
         <section className={styles.services} aria-labelledby="cat-title">
-          <h2 id="cat-title" className={styles.catTitle}>
-            {categoryLabels[current] ?? current}
-          </h2>
+          <div className={styles.catHead}>
+            <h2 id="cat-title" className={styles.catTitle}>
+              {categoryLabels[current] ?? current}
+            </h2>
+            {groupedCategories.has(current) && (
+              <CategorySwitch
+                category={current}
+                services={stack.services.filter((s) => s.category === current)}
+                onError={setGroupError}
+              />
+            )}
+          </div>
+          {groupError && (
+            <p role="alert" className="error">
+              {groupError.message}
+            </p>
+          )}
           <ul className={styles.list}>
             {stack.services
               .filter((s) => s.category === current)

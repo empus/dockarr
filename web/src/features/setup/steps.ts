@@ -43,8 +43,10 @@ export type StepConfig = {
   links?: string[]
   /** A step-specific panel: its own stage before the actions (the Plex
    *  panel brings all its stages, including the actions). */
-  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain'
+  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain' | 'livetv'
   panelTitle?: string
+  /** Show the panel after the actions, when it needs what they deploy. */
+  panelLast?: boolean
 }
 
 /** Cloudflare's permission group IDs for what dockarr needs. They're the
@@ -363,6 +365,39 @@ export const stepConfig: Record<string, StepConfig> = {
     actions: [{ action: 'connect', label: 'Set up Plex', keys: 'd' }], // shown by the panel
     links: ['tautulli'],
   },
+  livetv: {
+    intro:
+      'Watch 24/7 channels of your own shows and movies, your IPTV channels and your live streams in Plex, with a guide.',
+    points: [
+      [
+        'Tunarr',
+        'makes channels from your Plex libraries, playing the files straight from the share. You choose what each channel shows in Tunarr.',
+      ],
+      [
+        'Dispatcharr',
+        "brings in your IPTV provider's channels and guide: an M3U playlist, or an Xtream Codes login (a server, username and password).",
+      ],
+      ['MediaMTX', 'receives live video from OBS or a camera. Each stream becomes a channel, from 900 up.'],
+      [
+        'Plex',
+        "gets each as a tuner with its guide, at this server's address, whether Plex runs here or on another machine. Live TV in Plex needs Plex Pass.",
+      ],
+      ['Without a GPU,', 'Tunarr transcodes at 720p, which most CPUs keep up with for two viewers at once.'],
+      ['Your logins', 'go straight to Dispatcharr. dockarr never keeps or shows them, nor your streaming password.'],
+    ],
+    forms: [
+      { title: 'Your live streams', service: 'mediamtx', keys: ['stream_password', 'streams'] },
+      { title: 'Dispatcharr through the VPN', service: 'dispatcharr', keys: ['vpn'] },
+    ],
+    actions: [
+      { action: 'deploy', label: 'Deploy and connect', keys: 'd' },
+      { action: 'register', label: 'Register in Plex', keys: 'r' },
+    ],
+    links: ['tunarr', 'dispatcharr'],
+    panel: 'livetv',
+    panelTitle: 'Your channels',
+    panelLast: true,
+  },
   domain: {
     intro:
       'Give every app an HTTPS name on your domain, like sonarr.example.com, and, if you like, publish Seerr for your Plex users.',
@@ -437,4 +472,7 @@ export const serviceStep: Record<string, string> = {
   traefik: 'domain',
   cloudflared: 'domain',
   seerr: 'requests',
+  tunarr: 'livetv',
+  dispatcharr: 'livetv',
+  mediamtx: 'livetv',
 }

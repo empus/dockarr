@@ -157,6 +157,20 @@ func (s *Service) SyncDNS(ctx context.Context, w io.Writer) error {
 	return s.syncDNS(ctx, w, e, Input{})
 }
 
+// syncNewNames adds the names of apps a setup step just deployed to
+// Cloudflare, as an apply from the Stack page does, when a domain is set up
+// and one of them has a name. A failure is reported, not returned: the apps
+// are deployed, and Setup → Domain syncs DNS again.
+func (s *Service) syncNewNames(ctx context.Context, w io.Writer, e *env, applied []string) {
+	if !dnsReady(e) || !slices.ContainsFunc(s.routes(e), func(r stack.Route) bool { return slices.Contains(applied, r.ID) }) {
+		return
+	}
+	fmt.Fprintln(w, "Adding their names to Cloudflare's DNS")
+	if err := s.syncDNS(ctx, w, e, Input{}); err != nil {
+		fmt.Fprintf(w, "Deployed, but Cloudflare's DNS isn't updated: %v. Sync DNS in Setup → Domain updates it.\n", err)
+	}
+}
+
 // unusedCheck reports dockarr's records that no app's name uses any more.
 func (s *Service) unusedCheck(ctx context.Context, e *env, cf *cloudflare.Client, zone cloudflare.Zone) []Check {
 	tunnel, _ := s.findTunnel(ctx, e, cf, zone)
