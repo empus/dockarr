@@ -4,10 +4,11 @@ import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { buttonClass } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
+import { Notice } from '../../components/ui/Notice'
 import { Stat } from '../../components/ui/Card'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
-import { formatAgo, formatPercent, formatSize } from '../../lib/format'
+import { formatAgo, formatClock, formatPercent, formatSize } from '../../lib/format'
 import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
@@ -55,6 +56,13 @@ export function StoragePage() {
       )}
 
       <Panel index={1} title="Media share">
+        {data?.stuck && (
+          <Notice tone="warn">
+            The share hasn't accepted writes since {formatClock(data.stuck)}, so apps writing to it wait until it
+            answers, and dockarr pauses downloads until it does. Check the NAS (its pools, disks and file service), or
+            restart it. Reading still works, so the numbers below may look fine.
+          </Notice>
+        )}
         {!data ? (
           <p className="muted">Loading…</p>
         ) : !share ? (

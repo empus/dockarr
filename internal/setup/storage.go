@@ -24,6 +24,9 @@ const (
 	forecastMinDays = 7
 	forecastMaxDays = 3650
 	shareName       = "Media share"
+	// dfTimeout limits reading a disk's usage, so a hung NAS can't stall
+	// the self-heal round.
+	dfTimeout = 20 * time.Second
 )
 
 // shareApps mount the data share at /data; its usage is read inside the
@@ -62,6 +65,7 @@ type Storage struct {
 	History    []UsagePoint `json:"history" doc:"The share's usage per day, oldest first"`
 	DaysToFull *int         `json:"daysToFull,omitempty" doc:"When the share is full at the last 30 days' rate; absent while it isn't growing or there's less than a week of history"`
 	CheckedAt  *time.Time   `json:"checkedAt,omitempty" doc:"When the disks were last read"`
+	Stuck      *time.Time   `json:"stuck,omitempty" doc:"Since when the share hasn't accepted writes; absent while it does"`
 	NAS        *NASStatus   `json:"nas,omitempty" doc:"The NAS, read through its API; absent unless that's set up"`
 }
 
@@ -71,6 +75,8 @@ type diskState struct {
 	at             time.Time
 	saved          time.Time // the share's usage last written to the database
 	level          int       // 0 below the warning, 1 at it, 2 at the full level
+	probed         time.Time // the share's writes last checked (WatchShare)
+	stuck          time.Time // since when the share hasn't taken writes; zero while it does
 }
 
 // WatchStorage reads the share and scratch disk every heal round, records
@@ -174,6 +180,9 @@ func (s *Service) Storage(ctx context.Context) (Storage, error) {
 		out.CheckedAt = &ds.at
 	}
 	out.NAS = s.NAS()
+	if !ds.stuck.IsZero() {
+		out.Stuck = &ds.stuck
+	}
 	if ds.share != nil {
 		out.DaysToFull = forecast(hist, ds.share.Free, time.Now())
 	}
@@ -234,6 +243,8 @@ func (s *Service) shareDisk(ctx context.Context, e *env) (Space, bool) {
 	if !s.mac() {
 		return Space{}, false
 	}
+	ctx, cancel := context.WithTimeout(ctx, dfTimeout)
+	defer cancel()
 	out, err := s.machine.Shell(ctx, nil, "df -Pk "+host.Quote(e.global("data_dir"))+" | tail -1")
 	if err != nil {
 		return Space{}, false
@@ -245,7 +256,9 @@ func (s *Service) shareDisk(ctx context.Context, e *env) (Space, bool) {
 // is running.
 func (s *Service) dfIn(ctx context.Context, containers []string, dir string) (Space, bool) {
 	for _, id := range containers {
+		ctx, cancel := context.WithTimeout(ctx, dfTimeout)
 		out, err := host.Exec(ctx, s.docker, nil, id, "df", "-Pk", dir)
+		cancel()
 		if err != nil {
 			continue // not running, or not deployed
 		}

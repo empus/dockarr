@@ -2771,6 +2771,11 @@ export interface components {
             /** @description The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs */
             share?: components["schemas"]["Space"];
             /**
+             * Format: date-time
+             * @description Since when the share hasn't accepted writes; absent while it does
+             */
+            stuck?: string;
+            /**
              * Format: int64
              * @description Warn when the share is this full
              */

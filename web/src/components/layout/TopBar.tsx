@@ -79,10 +79,20 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
           </span>
         </span>
         {share && storage && (
-          <Link to="/storage" className={styles.stat} title={`${formatSize(share.free)} free on the media share`}>
+          <Link
+            to="/storage"
+            className={styles.stat}
+            title={
+              storage.stuck
+                ? "The media share isn't accepting writes"
+                : `${formatSize(share.free)} free on the media share`
+            }
+          >
             <Led
-              tone={diskTone(sharePct, storage.warnPct, storage.fullPct)}
-              label={`Media share ${formatPercent(sharePct)} full`}
+              tone={storage.stuck ? 'err' : diskTone(sharePct, storage.warnPct, storage.fullPct)}
+              label={
+                storage.stuck ? "Media share isn't accepting writes" : `Media share ${formatPercent(sharePct)} full`
+              }
             />
             <span className={styles.wide}>Share</span>
             <span className="mono">{formatPercent(sharePct)}</span>

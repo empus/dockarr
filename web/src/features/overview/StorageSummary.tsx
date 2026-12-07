@@ -3,7 +3,7 @@ import { diskTone, hottest, nasSummary, nasTone, usedPct, useStorage } from '../
 import { Led } from '../../components/ui/Led'
 import { LiveStatus } from '../../components/ui/LiveStatus'
 import { Progress } from '../../components/ui/Progress'
-import { formatPercent, formatSize } from '../../lib/format'
+import { formatClock, formatPercent, formatSize } from '../../lib/format'
 import styles from './OverviewPage.module.css'
 
 /** How full the media share is and when it's full at the current rate, and the NAS's health when it's monitored. */
@@ -21,6 +21,12 @@ export function StorageSummary() {
   const tone = diskTone(pct, data.warnPct, data.fullPct)
   const hot = nas?.reading ? hottest(nas.reading.disks) : undefined
   if (!share && !nas) return null
+  const stuck = data.stuck && (
+    <span className={styles.line}>
+      <Led tone="err" label="Not accepting writes" /> Not accepting writes since {formatClock(data.stuck)}: check the
+      NAS. Apps writing to it wait until it answers.
+    </span>
+  )
   const nasLine = nas && (
     <span className={styles.line}>
       <Led tone={nasTone(nas)} label={nasSummary(nas)} /> NAS {nasSummary(nas)}
@@ -30,7 +36,12 @@ export function StorageSummary() {
   return (
     <section className={styles.tunnel} aria-label="Storage">
       {share ? (
-        <LiveStatus card tone={worst(tone, nas ? nasTone(nas) : 'ok')} label={`Storage · ${formatPercent(pct)} full`}>
+        <LiveStatus
+          card
+          tone={data.stuck ? 'err' : worst(tone, nas ? nasTone(nas) : 'ok')}
+          label={data.stuck ? 'Storage · not accepting writes' : `Storage · ${formatPercent(pct)} full`}
+        >
+          {stuck}
           <span className={styles.line}>
             <Progress value={pct} tone={tone} label="Media share used" />
           </span>

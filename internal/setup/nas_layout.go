@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/empus/dockarr/internal/host"
 )
@@ -15,6 +17,8 @@ import (
 // Existing folders and files on the share are never changed, moved or
 // deleted. Checks only read; "Create folders" makes the missing ones; write
 // tests use a fresh, uniquely named folder and remove only their own files.
+// Each test also tidies what earlier ones left (see tidyFn): only folders
+// and files with dockarr's test names, and only the files a test writes.
 
 // layout is the folders dockarr needs on the share, from the shared
 // settings (defaults: torrents, torrents/tv, torrents/movies, tv, movies,
@@ -68,23 +72,65 @@ const resolveFn = `resolve() {
 }
 `
 
-// testName is a folder name no existing file can have.
-func testName() string {
+// testName is a name no existing file can have: .dockarr-check-<12 hex>
+// for a test folder, .dockarr-probe-<12 hex> for a probe file.
+func testName(kind string) string {
 	b := make([]byte, 6)
 	rand.Read(b)
-	return ".dockarr-check-" + hex.EncodeToString(b)
+	return ".dockarr-" + kind + "-" + hex.EncodeToString(b)
 }
+
+// hex12 is a glob for the 12 hex digits of a test name.
+var hex12 = strings.Repeat("[0-9a-f]", 12)
+
+// tidyFn removes what earlier tests left in a folder ($1): a test folder
+// whose files were still open when it was deleted (Docker Desktop's file
+// sharing holds them, and NFS keeps them as .nfs.* files until it lets go),
+// macOS's ._ files beside them, and probe files a hung share never let go.
+// It matches dockarr's test names exactly and removes only the files a test
+// writes, so nothing else can be touched. A folder whose files are still
+// open stays until a later run.
+const tidyFn = `tidy() {
+  for d in "$1"/.dockarr-check-HEX; do
+    [ -d "$d" ] || continue
+    rm -f "$d/a" "$d/b" "$d/._a" "$d/._b" "$d"/.nfs.* 2>/dev/null
+    if rmdir "$d" 2>/dev/null; then echo "› Removed an earlier test folder, ${d#./}/" >&2; fi
+  done
+  for f in "$1"/._.dockarr-check-HEX; do
+    [ -f "$f" ] && [ ! -e "$1/${f##*/._}" ] && rm -f "$f"
+  done
+  for f in "$1"/.dockarr-probe-HEX "$1"/._.dockarr-probe-HEX; do
+    [ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f"
+  done
+  return 0
+}
+`
 
 // onShare runs a script as the stack user in the data share's root: in a
 // container on Linux, exactly as the apps see the share, or directly on a
 // Mac, because Docker Desktop's file sharing keeps files open after they're
 // deleted (NFS then leaves them behind as .nfs.* files). Docker Desktop maps
 // file ownership to the Mac user anyway.
+// A script on the share that takes longer than shareTimeout fails with
+// errShareStuck, and is killed with everything it started.
 func (s *Service) onShare(ctx context.Context, w io.Writer, e *env, script string) (string, error) {
+	return s.onShareFor(ctx, w, e, shareTimeout, script)
+}
+
+func (s *Service) onShareFor(ctx context.Context, w io.Writer, e *env, limit time.Duration, script string) (string, error) {
+	tctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	var out string
+	var err error
 	if s.mac() {
-		return s.machine.Shell(ctx, w, "cd "+host.Quote(e.global("data_dir"))+" || exit 1\n"+script)
+		out, err = s.machine.Shell(tctx, w, "cd "+host.Quote(e.global("data_dir"))+" || exit 1\n"+script)
+	} else {
+		out, err = host.As(tctx, s.docker, w, e.user, []string{e.global("data_dir") + ":/data"}, "cd /data || exit 1\n"+script)
 	}
-	return host.As(ctx, s.docker, w, e.user, []string{e.global("data_dir") + ":/data"}, "cd /data || exit 1\n"+script)
+	if err != nil && ctx.Err() == nil && errors.Is(tctx.Err(), context.DeadlineExceeded) {
+		return out, fmt.Errorf("%w (no answer in %s)", errShareStuck, limit)
+	}
+	return out, err
 }
 
 // statFn is stat -c (Linux, busybox) or stat -f (macOS), with Linux's format.
@@ -97,7 +143,7 @@ const statFn = `st() { stat -c "$1" "$2" 2>/dev/null || stat -f "$(echo "$1" | s
 // "dev <id>…" (one per existing folder), then "write", "owner", "read",
 // "link" and "df" results.
 func nasScript(e *env) string {
-	return resolveFn + statFn + `
+	return resolveFn + statFn + strings.ReplaceAll(tidyFn, "HEX", hex12) + `
 echo "› Looking for the folders" >&2
 devs=""
 for p in ` + quoted(layout(e)) + `; do
@@ -113,10 +159,12 @@ echo "dev$devs"
 T=$(resolve ` + host.Quote(e.global("torrents_dir")) + `)
 base=.
 if [ -n "$T" ] && [ -w "$T" ]; then base=$T; fi
-t="$base/` + testName() + `"
+tidy .
+[ "$base" = . ] || tidy "$base"
+t="$base/` + testName("check") + `"
 if out=$(mkdir "$t" 2>&1); then
-  echo "› Writing a 64 MB test file in ${t#./}/" >&2
-  if out=$(dd if=/dev/zero of="$t/a" bs=1M count=64 conv=fsync 2>&1); then echo "write ok $(echo "$out" | tail -1)"; else echo "write $(echo "$out" | tail -1)"; fi
+  echo "› Writing an 8 MB test file in ${t#./}/" >&2
+  if out=$(dd if=/dev/zero of="$t/a" bs=1M count=8 conv=fsync 2>&1); then echo "write ok $(echo "$out" | tail -1)"; else echo "write $(echo "$out" | tail -1)"; fi
   if [ -f "$t/a" ]; then
     echo "owner $(st %u:%g "$t/a")"
     echo "› Reading it back" >&2
@@ -125,8 +173,8 @@ if out=$(mkdir "$t" 2>&1); then
     if out=$(ln "$t/a" "$t/b" 2>&1); then echo "link ok $(st %h "$t/a") $(st %i "$t/a") $(st %i "$t/b")"; else echo "link $out"; fi
   fi
   echo "› Removing the test folder" >&2
-  rm -f "$t/a" "$t/b"
-  rmdir "$t"
+  rm -f "$t/a" "$t/b" "$t/._a" "$t/._b"
+  rmdir "$t" 2>/dev/null && rm -f "$base/._${t##*/}"
 else
   echo "write can't create a test folder in $base: $out"
 fi
@@ -204,6 +252,11 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab"
 	}
 
+	if err := s.probeShare(ctx, w, e); errors.Is(err, errShareStuck) {
+		skipAll("the share isn't accepting writes")
+		checks[2].Status, checks[2].Detail = Fail, stuckDetail
+		return result()
+	}
 	out, err := s.onShare(ctx, w, e, nasScript(e))
 	if err != nil {
 		return skipAll("test failed to run: " + err.Error())
@@ -217,9 +270,9 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 			c.Status, c.Detail = Fail, strings.TrimSpace(v)
 		}
 	}
-	pass(&checks[2], t["write"], "64 MB written in a temporary folder, then removed")
+	pass(&checks[2], t["write"], "8 MB written in a temporary folder, then removed")
 	if m := ddRate(t["write"]); m != "" && checks[2].Status == OK {
-		checks[2].Detail = "64 MB at " + m + " (temporary file, removed)"
+		checks[2].Detail = "8 MB at " + m + " (temporary file, removed)"
 	}
 	pass(&checks[3], t["read"], "ok")
 	link := strings.Fields(t["link"])

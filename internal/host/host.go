@@ -13,6 +13,9 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 )
 
 // HelperImage is the small image used for helper containers. Pinned like
@@ -33,19 +36,57 @@ func (CLI) Run(ctx context.Context, w io.Writer, args ...string) (string, error)
 	return run(exec.CommandContext(ctx, "docker", args...), w)
 }
 
+// waitDelay is how long a command's output is waited for once it ends or is
+// cancelled. A child stuck in a hung NFS mount can't be killed and would
+// otherwise hold its output open, and dockarr with it, until the NAS answers.
+const waitDelay = 5 * time.Second
+
+// running are the process groups of the commands running now, to kill on
+// shutdown.
+var running = struct {
+	sync.Mutex
+	pgids map[int]bool
+}{pgids: map[int]bool{}}
+
 // run returns a command's standard output, copying standard error to w and
-// adding its last line to the error on failure.
+// adding its last line to the error on failure. The command runs in its own
+// process group, and the whole group is killed when ctx ends or dockarr
+// stops (see Stop), so a script's children don't outlive it.
 func run(cmd *exec.Cmd, w io.Writer) (string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = io.MultiWriter(&errb, orDiscard(w))
-	if err := cmd.Run(); err != nil {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = waitDelay
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	pgid := cmd.Process.Pid
+	running.Lock()
+	running.pgids[pgid] = true
+	running.Unlock()
+	err := cmd.Wait()
+	running.Lock()
+	delete(running.pgids, pgid)
+	running.Unlock()
+	if err != nil {
 		if last := lastLine(errb.String()); last != "" {
 			return out.String(), fmt.Errorf("%s: %w", last, err)
 		}
 		return out.String(), err
 	}
 	return out.String(), nil
+}
+
+// Stop kills every command dockarr started that's still running, and its
+// children. Call it when dockarr shuts down.
+func Stop() {
+	running.Lock()
+	defer running.Unlock()
+	for pgid := range running.pgids {
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	}
 }
 
 // Machine runs scripts on the computer whose folders, mounts and ports the

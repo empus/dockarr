@@ -65,6 +65,7 @@ func main() {
 func run() error {
 	cfg := config.Load()
 	host.UseDockerDesktop()
+	defer host.Stop() // no script dockarr started outlives it
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

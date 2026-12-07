@@ -4054,6 +4054,11 @@
             "$ref": "#/components/schemas/Space",
             "description": "The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"
           },
+          "stuck": {
+            "description": "Since when the share hasn't accepted writes; absent while it does",
+            "format": "date-time",
+            "type": "string"
+          },
           "warnPct": {
             "description": "Warn when the share is this full",
             "format": "int64",
