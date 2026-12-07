@@ -112,11 +112,19 @@ func (s *Service) checkApps(ctx context.Context, _ io.Writer, e *env) []Check {
 	}
 	out := []Check{login}
 	for _, f := range s.wirer.Check(ctx, s.folders(e)) {
-		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail}
-		if c.Status == Fail {
+		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix}
+		if c.Status == Fail && c.Fix == "" {
 			c.Fix = "deploy"
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// moveLibrary moves Sonarr's shows or Radarr's movies to the quality
+// profile Recyclarr adds. Only on request: it changes what gets upgraded.
+func (s *Service) moveLibrary(id string) action {
+	return func(ctx context.Context, w io.Writer, _ *env, _ Input) error {
+		return s.wirer.MoveLibrary(ctx, w, id)
+	}
 }

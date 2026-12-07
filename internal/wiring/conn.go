@@ -111,7 +111,7 @@ func (a api) do(ctx context.Context, method, path string, body io.Reader, conten
 		return err
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 64<<20)) // a large library's movie list is tens of MB
 	if err != nil {
 		return err
 	}

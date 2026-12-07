@@ -1,6 +1,6 @@
 id: recyclarr
 name: Recyclarr
-description: Keeps Sonarr and Radarr quality profiles in line with the TRaSH Guides (1080p), every night.
+description: Keeps Sonarr's and Radarr's 1080p quality profile and file sizes in line, every night.
 category: maintenance
 image: ghcr.io/recyclarr/recyclarr
 tag: 9.0.0
@@ -15,11 +15,23 @@ env:
   SONARR_API_KEY: '{{ if enabled "sonarr" }}{{ secretOf "sonarr" "api_key" }}{{ end }}'
   RADARR_API_KEY: '{{ if enabled "radarr" }}{{ secretOf "radarr" "api_key" }}{{ end }}'
 files:
-  # TRaSH Guides profiles by ID: WEB-1080p for TV, HD Bluray + WEB for
-  # movies. Recyclarr never deletes custom formats (delete_old_custom_formats
-  # is off) or profiles, and never touches files.
+  # Recyclarr never deletes custom formats (delete_old_custom_formats is off)
+  # or profiles, and never touches files. Switching profiles leaves the other
+  # one in the apps, no longer updated.
+  #
+  # Compact 1080p: dockarr's own profile. 1080p WEB and Bluray (720p when
+  # that's all there is); CAMs, Remux, 4K and disc images aren't allowed.
+  # x265 scores higher, TRaSH's unwanted formats (LQ, BR-DISK, upscaled…) are
+  # blocked, and sizes come from the settings: the largest allowed, a
+  # preferred size of half that, and a floor of a sixth. Upgrades stop once a
+  # file reaches the cutoff (Bluray for movies, any 1080p for TV) with no
+  # blocked format, so a library doesn't keep growing.
+  #
+  # TRaSH: the TRaSH Guides profiles by ID, WEB-1080p for TV and HD Bluray +
+  # WEB for movies, with the guide's sizes.
   - path: recyclarr.yml
     content: |
+      {{- $compact := eq (setting "quality") "compact" }}
       {{- if enabled "sonarr" }}
       sonarr:
         sonarr:
@@ -28,10 +40,59 @@ files:
           delete_old_custom_formats: false
           quality_definition:
             type: series
+      {{- if $compact }}
+      {{- $gb := setting "episode_size_gb" }}
+      {{- $size := printf "min: %s, preferred: %s, max: %s" (perMinute $gb 360) (perMinute $gb 120) (perMinute $gb 60) }}
+            qualities:
+              - {name: WEBDL-1080p, {{ $size }}}
+              - {name: WEBRip-1080p, {{ $size }}}
+              - {name: Bluray-1080p, {{ $size }}}
+              - {name: WEBDL-720p, {{ $size }}}
+              - {name: WEBRip-720p, {{ $size }}}
+              - {name: Bluray-720p, {{ $size }}}
+          quality_profiles:
+            - name: Compact 1080p
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: 1080p
+                until_score: 0
+              min_format_score: 0
+              qualities:
+                - name: 1080p
+                  qualities: [WEBDL-1080p, WEBRip-1080p, Bluray-1080p]
+                - name: 720p
+                  qualities: [WEBDL-720p, WEBRip-720p, Bluray-720p]
+          custom_formats:
+            - trash_ids:
+                # Unwanted: AV1, Bad Dual Groups, BR-DISK, Extras, LQ, LQ (Release Title), Upscaled
+                - 15a05bc7c1a36e2b57fd628f8977e2fc
+                - 32b367365729d530ca1c124a0b180c64
+                - 85c61753df5da1fb2aab6f2a47426b09
+                - fbcb31d8dabd2a319072b84fc0b7249c
+                - 9c11cd3f07101cdba90a2d81cf0e56b4
+                - e2315f990da2e2cbfc9fa5b7a6fcfe48
+                - 23297a736ca77c0fc8e70f8edd7ee56c
+              assign_scores_to:
+                - {name: Compact 1080p, score: -10000}
+            - trash_ids:
+                - 47435ece6b99a0b477caf360e79ba0bb # x265 (HD)
+              assign_scores_to:
+                - {name: Compact 1080p, score: 100}
+            - trash_ids:
+                # Repack/Proper, Repack2, Repack3
+                - ec8fa7296b64e8cd390a1600981f3923
+                - eb3d5cc0a2be0db205fb823640db6a3c
+                - 44e7c4de10ae50265753082e5dc76047
+              assign_scores_to:
+                - name: Compact 1080p
+      {{- else }}
           quality_profiles:
             - trash_id: 72dae194fc92bf828f32cde7744e51a1 # WEB-1080p
               reset_unmatched_scores:
                 enabled: true
+      {{- end }}
       {{- end }}
       {{- if enabled "radarr" }}
       radarr:
@@ -41,13 +102,94 @@ files:
           delete_old_custom_formats: false
           quality_definition:
             type: movie
+      {{- if $compact }}
+      {{- $gb := setting "movie_size_gb" }}
+      {{- $size := printf "min: %s, preferred: %s, max: %s" (perMinute $gb 720) (perMinute $gb 240) (perMinute $gb 120) }}
+            qualities:
+              - {name: Bluray-1080p, {{ $size }}}
+              - {name: WEBDL-1080p, {{ $size }}}
+              - {name: WEBRip-1080p, {{ $size }}}
+              - {name: Bluray-720p, {{ $size }}}
+              - {name: WEBDL-720p, {{ $size }}}
+              - {name: WEBRip-720p, {{ $size }}}
+          quality_profiles:
+            - name: Compact 1080p
+              language: Original
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: Bluray-1080p
+                until_score: 0
+              min_format_score: 0
+              qualities:
+                - name: Bluray-1080p
+                - name: WEB 1080p
+                  qualities: [WEBDL-1080p, WEBRip-1080p]
+                - name: Bluray-720p
+                - name: WEB 720p
+                  qualities: [WEBDL-720p, WEBRip-720p]
+          custom_formats:
+            - trash_ids:
+                # Unwanted: 3D, AV1, Bad Dual Groups, Black and White Editions, BR-DISK,
+                # Extras, Generated Dynamic HDR, Line/Mic Dubbed, LQ, LQ (Release Title),
+                # Sing-Along Versions, Upscaled
+                - b8cd450cbfa689c0259a01d9e29ba3d6
+                - cae4ca30163749b891686f95532519bd
+                - b6832f586342ef70d9c128d40c07b872
+                - cc444569854e9de0b084ab2b8b1532b2
+                - ed38b889b31be83fda192888e2286d83
+                - 0a3f082873eb454bde444150b70253cc
+                - e6886871085226c3da1830830146846c
+                - c465ccc73923871b3eb1802042331306
+                - 90a6f9a284dff5103f6346090e6280c8
+                - e204b80c87be9497a8a6eaff48f72905
+                - 712d74cd88bceb883ee32f773656b1f5
+                - bfd8eb01832d646a0a89c4deb46f8564
+              assign_scores_to:
+                - {name: Compact 1080p, score: -10000}
+            - trash_ids:
+                - dc98083864ea246d05a42df0d05f81cc # x265 (HD)
+              assign_scores_to:
+                - {name: Compact 1080p, score: 100}
+            - trash_ids:
+                # Repack/Proper, Repack2, Repack3
+                - e7718d7a3ce595f289bfee26adc178f5
+                - ae43b294509409a6a13919dedd4764c4
+                - 5caaaa1c08c1742aa4342d8c4cc463f2
+              assign_scores_to:
+                - name: Compact 1080p
+      {{- else }}
           quality_profiles:
             - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
               reset_unmatched_scores:
                 enabled: true
       {{- end }}
+      {{- end }}
 settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: Required by Recyclarr's server. Generated for you.}
+  - key: quality
+    label: Quality profile
+    type: enum
+    default: compact
+    options: [compact, trash]
+    option_labels: {compact: Compact 1080p (recommended), trash: TRaSH Guides 1080p}
+    help: >-
+      Compact 1080p keeps files small (movies about 2–6 GB, episodes about 1 GB) and prefers x265. TRaSH Guides 1080p
+      prefers the best encodes, often 10–20 GB a movie. Neither allows CAMs. Seerr requests with this profile.
+  - key: movie_size_gb
+    label: Largest movie (GB for 2 hours)
+    type: int
+    default: "6"
+    when: {quality: [compact]}
+    help: Radarr skips bigger releases, scaled by runtime (a 3-hour film may be half as big again), and prefers ones about half this size. 1 to 50.
+  - key: episode_size_gb
+    label: Largest episode (GB per hour)
+    type: int
+    default: "2"
+    when: {quality: [compact]}
+    help: Sonarr skips bigger releases, scaled by runtime, and prefers ones about half this size. 1 to 50.
 notes: >-
-  Adds the WEB-1080p profile to Sonarr and HD Bluray + WEB to Radarr, with the TRaSH custom formats, and syncs them
-  every night at midnight. Setup → Apps runs a first sync; new shows and movies use these profiles.
+  Adds the chosen 1080p profile and its file sizes to Sonarr and Radarr, and syncs them after every apply and every
+  night at midnight. Seerr requests with it. Shows and movies you already have keep their profile until you move them
+  (Sonarr's or Radarr's page, or Setup → Apps).

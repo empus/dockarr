@@ -157,7 +157,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
 		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},
-		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps}, nil},
+		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
 		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
 		{"domain", "Domain", s.checkDomain, map[string]action{"connect": s.setupNames, "tunnel": s.setupPublic, "sync": s.syncDNS}, []string{"traefik", stack.TunnelService}},

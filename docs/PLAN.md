@@ -46,7 +46,7 @@ Scratch stays small because of these guards:
 | prowlarr | lscr.io/linuxserver/prowlarr | default | Option to route through gluetun |
 | flaresolverr | ghcr.io/flaresolverr/flaresolverr | default | |
 | bazarr | lscr.io/linuxserver/bazarr | default | |
-| recyclarr | ghcr.io/recyclarr/recyclarr | default | TRaSH quality profiles, scheduled |
+| recyclarr | ghcr.io/recyclarr/recyclarr | default | 1080p quality profile and sizes (Compact or TRaSH), scheduled |
 | unpackerr | golift/unpackerr | default | |
 | seerr | Seerr official image | default | Check the merged project's status/image at build time; fall back to Jellyseerr |
 | cloudflared | cloudflare/cloudflared | default | Remotely-managed tunnel, exposes Seerr only |
@@ -138,7 +138,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 - **Queue:** combined from Sonarr/Radarr queues, qBittorrent and SABnzbd. Pause, remove, retry.
 - **Requests:** approve/decline from Seerr, works well on a phone.
 - **Seeding rules:** presets (private-safe defaults) plus per-tracker rules → qbit_manage/Cleanuparr config, with a diff preview.
-- **Quality profiles:** pick TRaSH templates → Recyclarr config.
+- **Quality profiles:** ✅ Recyclarr's *Quality profile* setting: dockarr's *Compact 1080p* (sizes from two settings, x265 preferred, no CAMs/Remux/4K) or the TRaSH Guides 1080p profiles. Seerr requests with it; Setup → Apps and the apps' pages offer to move the existing library to it.
 - **Updates:** pinned versions, available-update checks, one-click update with an app-data snapshot first, rollback.
 - **Backups:** scheduled app-data and database backups to the NAS, restore from the UI.
 - **Notifications:** Discord and Pushover for VPN down, port-forward lost, container unhealthy, disk guard triggered, update available, new request.
@@ -153,7 +153,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 | 1 | **Skeleton** | Repo, Go server, auth, SPA shell, design tokens, keyboard layer + palette, read-only Docker views (containers, stats, live logs); storage layer (Store interface, sqlc, golang-migrate, master schema); passkeys and optional built-in TLS | ✅ Done |
 | 2 | **Catalog + apply** | Service manifests, compose rendering into the separate `dockarr-stack` project, diff, per-service apply, start/stop/restart/update | ✅ Done |
 | 3 | **Wizard I** | Host checks, admin, scratch, NAS test suite, VPN + port forwarding + leak test, deploy gluetun + qBittorrent | ✅ Done |
-| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with fixed TRaSH 1080p profiles, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
+| 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with a choice of 1080p profile and file sizes (*Compact 1080p* or TRaSH), Seerr using it and moving the library to it, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
 | 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity). Notifications for what it can't fix are still to do |
 | 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
@@ -189,5 +189,5 @@ dockarr/
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - License choice before any open-source release (MIT vs AGPL-3.0).
 - Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works); the scratch guard's thresholds are saved but enforced in Phase 6 (disk guard).
-- Phase 4 left for later: choosing other TRaSH profiles (*Quality profiles*); qbit_manage's and Cleanuparr's seeding and clean-up rules (Phase 6, with seeding rules); Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.
+- Phase 4 left for later: 4K and anime profiles; qbit_manage's and Cleanuparr's seeding and clean-up rules (Phase 6, with seeding rules); Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.
 - Phase 5 left for later: Plex sign-in for Seerr's other users is Seerr's own; the host port check doesn't cover Plex's 32400.

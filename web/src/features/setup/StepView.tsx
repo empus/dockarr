@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
-import { useAppPorts, useSaveGlobal, useSaveService, type SettingView, type StackView } from '../../api/stack'
+import {
+  useAppPorts,
+  useSaveGlobal,
+  useSaveService,
+  type ServiceView,
+  type SettingView,
+  type StackView,
+} from '../../api/stack'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Stage, Stages, stageStates } from '../../components/ui/Stages'
@@ -74,19 +81,25 @@ export function StepView({
   const actions = ownsActions ? [] : cfg.actions.filter((a) => !a.onlyAsFix || wanted.has(a.action))
   const recheck = () => onRun('check')
 
-  const svc = cfg.service ? stack.services.find((s) => s.id === cfg.service) : undefined
   const domain = stack.global.find((s) => s.key === 'domain')?.value || 'your domain'
-  const saved = savedValues(svc?.settings ?? [])
+  // Each form's settings: shared ones, then its service's (the step's, or
+  // its own, shown only while that service is on).
   const forms = (cfg.forms ?? [])
-    .map((f) => ({
-      ...f,
-      settings: [
-        ...(f.global ?? []).flatMap((k) => stack.global.filter((s) => s.key === k)),
-        ...(f.keys ?? []).flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []),
-      ],
-    }))
-    .filter((f) => f.settings.some((s) => visible(s, saved)))
-  const saveSettings = async (values: Record<string, string>) => {
+    .map((f) => {
+      const id = f.service ?? cfg.service
+      const svc = id ? stack.services.find((s) => s.id === id) : undefined
+      return {
+        ...f,
+        svc,
+        saved: savedValues(svc?.settings ?? []),
+        settings: [
+          ...(f.global ?? []).flatMap((k) => stack.global.filter((s) => s.key === k)),
+          ...(f.keys ?? []).flatMap((k) => svc?.settings.filter((s) => s.key === k) ?? []),
+        ],
+      }
+    })
+    .filter((f) => (!f.service || f.svc?.enabled) && f.settings.some((s) => visible(s, f.saved)))
+  const saveSettings = async (svc: ServiceView | undefined, values: Record<string, string>) => {
     const isGlobal = (k: string) => stack.global.some((s) => s.key === k)
     const pick = (global: boolean) => Object.fromEntries(Object.entries(values).filter(([k]) => isGlobal(k) === global))
     const shared = pick(true)
@@ -103,7 +116,7 @@ export function StepView({
   // Stages in order, each with whether it's done.
   const panelStage = cfg.panel === 'services' || cfg.panel === 'indexers' || cfg.panel === 'vpn'
   const done = [
-    ...forms.map((f) => f.settings.filter((s) => visible(s, saved) && (f.needed || s.required)).every(filled)),
+    ...forms.map((f) => f.settings.filter((s) => visible(s, f.saved) && (f.needed || s.required)).every(filled)),
     ...(needsMount ? [false] : []),
     ...(panelStage ? [cfg.panel !== 'indexers' || canContinue] : []),
     ...(ownsActions ? [] : [canContinue]),
@@ -198,10 +211,10 @@ export function StepView({
             )}
             <SettingsForm
               settings={f.settings}
-              all={svc?.settings}
+              all={f.svc?.settings}
               saving={saveGlobal.isPending || saveService.isPending}
               error={(saveGlobal.error ?? saveService.error)?.message}
-              onSave={saveSettings}
+              onSave={(values) => saveSettings(f.svc, values)}
               note={
                 f.keys?.includes('vpn_provider')
                   ? (values) => <VpnProviderNote providers={stack.vpnProviders} values={values} />

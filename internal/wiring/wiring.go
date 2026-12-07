@@ -44,8 +44,9 @@ const (
 	Fail = "fail"
 )
 
-// Finding is the result of checking one app's wiring.
-type Finding struct{ ID, Label, Status, Detail string }
+// Finding is the result of checking one app's wiring. Fix names the Setup
+// action that fixes it, when it's not the step's main one.
+type Finding struct{ ID, Label, Status, Detail, Fix string }
 
 // Folders returns the share's existing folder for a configured relative
 // path (matched in any case), so the apps use e.g. an existing TV/.
@@ -196,6 +197,9 @@ func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
 		}
 		f.Status, f.Detail = c.result()
 		out = append(out, f)
+		if (id == "sonarr" || id == "radarr") && r.profileName(id) != "" {
+			out = append(out, r.checkQuality(ctx, id))
+		}
 	}
 	for _, id := range Helpers {
 		if r.enabled(id) {

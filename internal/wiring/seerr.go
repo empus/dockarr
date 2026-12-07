@@ -12,13 +12,10 @@ import (
 	"github.com/empus/dockarr/internal/stack"
 )
 
-// seerrProfiles are the quality profiles Seerr requests with: Recyclarr's
-// TRaSH profiles when they're there.
-var seerrProfiles = map[string]string{"sonarr": "WEB-1080p", "radarr": "HD Bluray + WEB"}
-
 type seerrArr struct {
-	ID       int    `json:"id,omitempty"`
-	Hostname string `json:"hostname"`
+	ID        int    `json:"id,omitempty"`
+	Hostname  string `json:"hostname"`
+	ProfileID int    `json:"activeProfileId"`
 }
 
 func (r *run) seerr() (api, error) {
@@ -141,10 +138,7 @@ func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) err
 	mf, _ := r.Stack.Catalog().Get(id)
 	conn := map[string]any{"hostname": id, "port": mf.WebPort, "apiKey": r.cfg.Services[id].Values["api_key"], "useSsl": false}
 	var opts struct {
-		Profiles []struct {
-			ID   int
-			Name string
-		} `json:"profiles"`
+		Profiles    []arrProfile `json:"profiles"`
 		RootFolders []struct {
 			ID   int
 			Path string
@@ -156,19 +150,23 @@ func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) err
 	if len(opts.Profiles) == 0 || len(opts.RootFolders) == 0 {
 		return fmt.Errorf("it has no quality profile or library folder yet; run Setup → Apps first")
 	}
-	profile := opts.Profiles[0]
-	for _, p := range opts.Profiles {
-		if p.Name == seerrProfiles[id] {
-			profile = p
-		}
+	var have []seerrArr
+	if err := a.get(ctx, "/settings/"+id, &have); err != nil {
+		return err
+	}
+	cur := slices.IndexFunc(have, func(x seerrArr) bool { return x.Hostname == id })
+	want := r.profileName(id) // none while Recyclarr is off
+	profile, ok := seerrProfile(opts.Profiles, have, cur, want)
+	if !ok && want != "" {
+		fmt.Fprintf(out, "  %s has no %s profile yet, so Seerr keeps %s; Deploy and connect has Recyclarr add it\n", mf.Name, want, profile.Name)
 	}
 	root := opts.RootFolders[0].Path
-	want := r.share(ctx, arrs[id].root)
+	lib := r.share(ctx, arrs[id].root)
 	if i := slices.IndexFunc(opts.RootFolders, func(f struct {
 		ID   int
 		Path string
 	}) bool {
-		return strings.TrimSuffix(f.Path, "/") == want
+		return strings.TrimSuffix(f.Path, "/") == lib
 	}); i >= 0 {
 		root = opts.RootFolders[i].Path
 	}
@@ -185,15 +183,26 @@ func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) err
 	} else {
 		body["minimumAvailability"] = "released"
 	}
-	var have []seerrArr
-	if err := a.get(ctx, "/settings/"+id, &have); err != nil {
-		return err
-	}
 	fmt.Fprintf(out, "  %s with profile %s, library %s\n", mf.Name, profile.Name, root)
-	if i := slices.IndexFunc(have, func(x seerrArr) bool { return x.Hostname == id }); i >= 0 {
-		return a.send(ctx, http.MethodPut, fmt.Sprintf("/settings/%s/%d", id, have[i].ID), body)
+	if cur >= 0 {
+		return a.send(ctx, http.MethodPut, fmt.Sprintf("/settings/%s/%d", id, have[cur].ID), body)
 	}
 	return a.send(ctx, http.MethodPost, "/settings/"+id, body)
+}
+
+// seerrProfile picks the profile Seerr requests with: the quality profile
+// (want), else the one Seerr already uses (have[cur], if any), else the
+// app's first. ok reports whether it's the quality profile.
+func seerrProfile(profiles []arrProfile, have []seerrArr, cur int, want string) (p arrProfile, ok bool) {
+	if i := slices.IndexFunc(profiles, func(p arrProfile) bool { return p.Name == want }); i >= 0 {
+		return profiles[i], true
+	}
+	if cur >= 0 {
+		if i := slices.IndexFunc(profiles, func(p arrProfile) bool { return p.ID == have[cur].ProfileID }); i >= 0 {
+			return profiles[i], false
+		}
+	}
+	return profiles[0], false
 }
 
 // publicURL is an app's https address on the domain, if it has one.

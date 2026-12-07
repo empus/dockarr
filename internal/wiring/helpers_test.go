@@ -133,7 +133,7 @@ func (f *fakeSeerr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/settings/plex/library/sync":
 		reply([]map[string]any{{"id": "1", "name": "TV Shows", "enabled": false}})
 	case p == "/settings/sonarr/test":
-		reply(map[string]any{"profiles": []map[string]any{{"id": 1, "name": "Any"}, {"id": 7, "name": "WEB-1080p"}},
+		reply(map[string]any{"profiles": []map[string]any{{"id": 1, "name": "Any"}, {"id": 7, "name": "WEB-1080p"}, {"id": 8, "name": "Compact 1080p"}},
 			"rootFolders": []map[string]any{{"id": 1, "path": "/data/Other"}, {"id": 2, "path": "/data/TV"}}})
 	case p == "/settings/sonarr" && r.Method == http.MethodGet:
 		reply([]any{})
@@ -141,7 +141,7 @@ func (f *fakeSeerr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // Seerr is set up end to end: Plex as its admin, the library, Sonarr with
-// the TRaSH profile and its library folder, and its public address.
+// the quality profile and its library folder, and its public address.
 func TestSetupSeerr(t *testing.T) {
 	w, stk, _ := newTestWirer(t, &recDocker{})
 	ctx := context.Background()
@@ -166,7 +166,7 @@ func TestSetupSeerr(t *testing.T) {
 		t.Error("library not turned on")
 	}
 	s := f.got["POST /api/v1/settings/sonarr"].(map[string]any)
-	if s["hostname"] != "sonarr" || s["activeProfileName"] != "WEB-1080p" || s["activeDirectory"] != "/data/TV" || s["isDefault"] != true {
+	if s["hostname"] != "sonarr" || s["activeProfileName"] != "Compact 1080p" || s["activeDirectory"] != "/data/TV" || s["isDefault"] != true {
 		t.Errorf("Sonarr = %v", s)
 	}
 	if b := f.got["POST /api/v1/settings/main"].(map[string]any); b["applicationUrl"] != "https://seerr.example.com" {

@@ -30,7 +30,10 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
   const recheck = () => run('check')
   const on = (sid: string) => !!stack.services.find((s) => s.id === sid)?.enabled
   const failing = step.checks.some((c) => c.status === 'fail')
-  const wanted = new Set(step.checks.filter((c) => c.status !== 'ok').map((c) => c.fix))
+  // Fixes this service's checks ask for, when the step has any of its own
+  // (e.g. only Radarr's on Radarr's page); else the whole step's.
+  const own = step.checks.filter((c) => c.id === svc.id || c.id.startsWith(svc.id + '.'))
+  const wanted = new Set((own.length ? own : step.checks).filter((c) => c.status !== 'ok').map((c) => c.fix))
   const actions = cfg.panel === 'plex' ? [] : cfg.actions.filter((a) => !a.onlyAsFix || wanted.has(a.action))
   const checks = (
     <StepChecks
