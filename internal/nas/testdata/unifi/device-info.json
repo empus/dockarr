@@ -1,0 +1,37 @@
+{
+  "networkInterfaces": [
+    {
+      "interface": "ethernet",
+      "interfaceName": "eth0",
+      "connected": true,
+      "maxSpeed": "2.5 GbE",
+      "linkSpeed": "2.5 GbE",
+      "address": "192.0.2.10",
+      "mac": "AABBCC000001"
+    }
+  ],
+  "usbs": [
+    {
+      "portId": "1",
+      "connected": false
+    }
+  ],
+  "version": "4.6.4",
+  "name": "UNAS",
+  "fabricName": "",
+  "fabricId": "",
+  "model": "UNAS2B",
+  "startupTime": "2026-12-07T10:23:23Z",
+  "memory": {
+    "free": 354624,
+    "total": 3964160,
+    "available": 2454272
+  },
+  "cpu": {
+    "currentload": 0.03,
+    "temperature": 66.5
+  },
+  "firmwareVersion": "6.0.20",
+  "status": "STATE_RUNNING",
+  "sfpAggregation": false
+}

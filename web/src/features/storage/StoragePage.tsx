@@ -1,19 +1,20 @@
 import { Link } from '@tanstack/react-router'
 import { useSaveGlobal, useStack } from '../../api/stack'
-import { diskTone, usedPct, useStorage, type Disk } from '../../api/storage'
+import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Stat } from '../../components/ui/Card'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import { formatAgo, formatPercent, formatSize } from '../../lib/format'
 import { SettingsForm } from '../stack/SettingsForm'
+import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
 
-const alertKeys = ['share_warn_pct', 'share_full_pct']
+const alertKeys = ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max']
 
 /** A disk's usage as a bar with its numbers. */
-function DiskBar({ label, disk, warn, full }: { label: string; disk: Disk; warn: number; full: number }) {
+function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn: number; full: number }) {
   const pct = usedPct(disk)
   return (
     <div className={styles.bar}>
@@ -34,6 +35,10 @@ export function StoragePage() {
   const alertSettings = alertKeys.flatMap((k) => stack?.global.filter((s) => s.key === k) ?? [])
   const share = data?.share
   const pct = share ? usedPct(share) : 0
+  const nas = data?.nas
+  const nasType = stack?.global.find((s) => s.key === 'nas_type')?.value
+  // Panels after the NAS's are numbered on from them.
+  const next = 2 + (nas ? (nas.reading?.disks.length ? 2 : 1) : 0)
 
   return (
     <>
@@ -72,13 +77,26 @@ export function StoragePage() {
             {data.checkedAt && <p className="muted">Read {formatAgo(Date.parse(data.checkedAt) / 1000)}.</p>}
           </>
         )}
+        {data && !nas && nasType !== 'none' && (
+          <p className="muted">
+            To see the NAS's pools, disks and health here, enter its address and API key in{' '}
+            <Link to="/setup" search={{ step: 'nas' }}>
+              Setup → Media share
+            </Link>
+            .
+          </p>
+        )}
       </Panel>
 
-      <Panel index={2} title="Share history">
+      {nas && data && (
+        <NasPanels nas={nas} warn={data.warnPct} full={data.fullPct} tempMax={global('nas_disk_temp_max')} index={2} />
+      )}
+
+      <Panel index={next} title="Share history">
         {data && <UsageChart points={data.history} />}
       </Panel>
 
-      <Panel index={3} title="Scratch disk">
+      <Panel index={next + 1} title="Scratch disk">
         {data?.scratch ? (
           <>
             <DiskBar
@@ -101,9 +119,10 @@ export function StoragePage() {
         )}
       </Panel>
 
-      <Panel index={4} title="Space alerts">
+      <Panel index={next + 2} title="Alerts">
         <p className="muted">
-          dockarr tells you on Discord or Pushover when the share gets this full, and again when it's back below.
+          dockarr tells you on Discord or Pushover when the share or a NAS pool gets this full, when a disk gets too
+          hot, and again when it's over.
         </p>
         {alertSettings.length > 0 && (
           <SettingsForm

@@ -91,6 +91,32 @@
         ],
         "type": "object"
       },
+      "Alert": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message",
+          "time"
+        ],
+        "type": "object"
+      },
       "AppRoute": {
         "additionalProperties": false,
         "properties": {
@@ -760,26 +786,64 @@
       "Disk": {
         "additionalProperties": false,
         "properties": {
-          "free": {
-            "description": "Bytes the stack can still use",
+          "badSectors": {
             "format": "int64",
             "type": "integer"
           },
-          "total": {
+          "health": {
+            "description": "The NAS's score, 1 (worst) to 5",
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "ok": {
+            "description": "The NAS reports it healthy",
+            "type": "boolean"
+          },
+          "pool": {
+            "type": "string"
+          },
+          "powerOnHours": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "size": {
             "description": "Bytes",
             "format": "int64",
             "type": "integer"
           },
-          "used": {
-            "description": "Bytes",
+          "slot": {
+            "type": "string"
+          },
+          "status": {
+            "description": "What the NAS says, for people",
+            "type": "string"
+          },
+          "temp": {
+            "description": "°C",
+            "format": "int64",
+            "type": "integer"
+          },
+          "uncorrectable": {
             "format": "int64",
             "type": "integer"
           }
         },
         "required": [
-          "total",
-          "used",
-          "free"
+          "slot",
+          "model",
+          "size",
+          "ok",
+          "status",
+          "risks"
         ],
         "type": "object"
       },
@@ -1893,6 +1957,37 @@
         ],
         "type": "object"
       },
+      "NASStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "description": "Why the last reading failed",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The nas_type setting",
+            "type": "string"
+          },
+          "name": {
+            "description": "The kind of NAS, for people",
+            "type": "string"
+          },
+          "readAt": {
+            "description": "When the last good reading was taken",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading",
+            "description": "The last good reading"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
       "NewIPTVSource": {
         "additionalProperties": false,
         "properties": {
@@ -2408,6 +2503,99 @@
           "servers",
           "choice",
           "stackOn"
+        ],
+        "type": "object"
+      },
+      "Pool": {
+        "additionalProperties": false,
+        "properties": {
+          "lastScrub": {
+            "description": "The last scrub's result, when it found something",
+            "type": "string"
+          },
+          "level": {
+            "description": "RAID level, e.g. raid1",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "progress": {
+            "description": "Of the running operation, 0–100",
+            "format": "int64",
+            "type": "integer"
+          },
+          "scrubScheduled": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "healthy",
+              "busy",
+              "degraded",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "What the NAS says, for people",
+            "type": "string"
+          },
+          "total": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "status",
+          "total",
+          "used"
+        ],
+        "type": "object"
+      },
+      "Reading": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "description": "The NAS's own alerts; empty when it has none, or can't give them",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array"
+          },
+          "alertsSupported": {
+            "type": "boolean"
+          },
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/Disk"
+            },
+            "type": "array"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/Pool"
+            },
+            "type": "array"
+          },
+          "system": {
+            "$ref": "#/components/schemas/System"
+          }
+        },
+        "required": [
+          "system",
+          "pools",
+          "disks",
+          "alerts",
+          "alertsSupported"
         ],
         "type": "object"
       },
@@ -3099,6 +3287,32 @@
         ],
         "type": "object"
       },
+      "Space": {
+        "additionalProperties": false,
+        "properties": {
+          "free": {
+            "description": "Bytes the stack can still use",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "used",
+          "free"
+        ],
+        "type": "object"
+      },
       "StackOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -3321,12 +3535,16 @@
             },
             "type": "array"
           },
+          "nas": {
+            "$ref": "#/components/schemas/NASStatus",
+            "description": "The NAS, read through its API; absent unless that's set up"
+          },
           "scratch": {
-            "$ref": "#/components/schemas/Disk",
+            "$ref": "#/components/schemas/Space",
             "description": "The scratch disk; absent until qBittorrent or SABnzbd runs"
           },
           "share": {
-            "$ref": "#/components/schemas/Disk",
+            "$ref": "#/components/schemas/Space",
             "description": "The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"
           },
           "warnPct": {
@@ -3480,6 +3698,60 @@
           "users",
           "cards",
           "since"
+        ],
+        "type": "object"
+      },
+      "System": {
+        "additionalProperties": false,
+        "properties": {
+          "cpuPct": {
+            "format": "double",
+            "type": "number"
+          },
+          "cpuTemp": {
+            "description": "°C",
+            "format": "double",
+            "type": "number"
+          },
+          "memTotal": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "memUsed": {
+            "description": "Bytes",
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netRx": {
+            "description": "Bytes per second",
+            "format": "double",
+            "type": "number"
+          },
+          "netTx": {
+            "description": "Bytes per second",
+            "format": "double",
+            "type": "number"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its OS and storage app versions",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "model",
+          "version"
         ],
         "type": "object"
       },

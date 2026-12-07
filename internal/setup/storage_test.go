@@ -13,14 +13,14 @@ import (
 
 func TestReadDF(t *testing.T) {
 	d, ok := readDF("172.16.4.8:/var/nfs/shared/media 9765625000 950195312 8815429688 10% /data")
-	want := Disk{Total: 9765625000 * 1024, Used: 950195312 * 1024, Free: 8815429688 * 1024}
+	want := Space{Total: 9765625000 * 1024, Used: 950195312 * 1024, Free: 8815429688 * 1024}
 	if !ok || d != want {
 		t.Fatalf("readDF = %+v, %v", d, ok)
 	}
 	if _, ok := readDF("Filesystem 1024-blocks Used Available Capacity Mounted on"); ok {
 		t.Fatal("read the header line")
 	}
-	if got := (Disk{Used: 85, Free: 15}).Pct(); got != 85 {
+	if got := (Space{Used: 85, Free: 15}).Pct(); got != 85 {
 		t.Fatalf("Pct = %v", got)
 	}
 }

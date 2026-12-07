@@ -30,15 +30,15 @@ const (
 // first one that's running.
 var shareApps = []string{"sonarr", "radarr", qbit, sab, "bazarr", "plex", "unpackerr", "tunarr", "qbit_manage"}
 
-// Disk is a filesystem's size and use, as df reports it.
-type Disk struct {
+// Space is a filesystem's size and use, as df reports it.
+type Space struct {
 	Total int64 `json:"total" doc:"Bytes"`
 	Used  int64 `json:"used" doc:"Bytes"`
 	Free  int64 `json:"free" doc:"Bytes the stack can still use"`
 }
 
 // Pct is how full it is, as df's Use% (used of used plus free).
-func (d Disk) Pct() float64 {
+func (d Space) Pct() float64 {
 	if d.Used+d.Free <= 0 {
 		return 0
 	}
@@ -55,18 +55,19 @@ type UsagePoint struct {
 // Storage is the data share and the scratch disk, for the Storage page and
 // the Overview.
 type Storage struct {
-	Share      *Disk        `json:"share,omitempty" doc:"The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"`
-	Scratch    *Disk        `json:"scratch,omitempty" doc:"The scratch disk; absent until qBittorrent or SABnzbd runs"`
+	Share      *Space       `json:"share,omitempty" doc:"The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"`
+	Scratch    *Space       `json:"scratch,omitempty" doc:"The scratch disk; absent until qBittorrent or SABnzbd runs"`
 	WarnPct    int          `json:"warnPct" doc:"Warn when the share is this full"`
 	FullPct    int          `json:"fullPct" doc:"Warn again, urgently, when it's this full"`
 	History    []UsagePoint `json:"history" doc:"The share's usage per day, oldest first"`
 	DaysToFull *int         `json:"daysToFull,omitempty" doc:"When the share is full at the last 30 days' rate; absent while it isn't growing or there's less than a week of history"`
 	CheckedAt  *time.Time   `json:"checkedAt,omitempty" doc:"When the disks were last read"`
+	NAS        *NASStatus   `json:"nas,omitempty" doc:"The NAS, read through its API; absent unless that's set up"`
 }
 
 // diskState is the latest reading, kept between heal rounds.
 type diskState struct {
-	share, scratch *Disk
+	share, scratch *Space
 	at             time.Time
 	saved          time.Time // the share's usage last written to the database
 	level          int       // 0 below the warning, 1 at it, 2 at the full level
@@ -110,7 +111,7 @@ func (s *Service) WatchStorage(ctx context.Context, note Note) {
 // shareAlert tells you once when the share passes the warning level, again
 // at the full level, and once it's back below the warning level (by a point,
 // so it doesn't flap).
-func (s *Service) shareAlert(ctx context.Context, e *env, d Disk, note Note) {
+func (s *Service) shareAlert(ctx context.Context, e *env, d Space, note Note) {
 	warn, full, ok := shareLevels(e)
 	if !ok {
 		return
@@ -172,13 +173,14 @@ func (s *Service) Storage(ctx context.Context) (Storage, error) {
 	if !ds.at.IsZero() {
 		out.CheckedAt = &ds.at
 	}
+	out.NAS = s.NAS()
 	if ds.share != nil {
 		out.DaysToFull = forecast(hist, ds.share.Free, time.Now())
 	}
 	return out, nil
 }
 
-func (s *Service) daysToFull(ctx context.Context, d Disk) *int {
+func (s *Service) daysToFull(ctx context.Context, d Space) *int {
 	hist, err := s.store.ShareUsageSince(ctx, time.Now().AddDate(0, 0, -forecastDays))
 	if err != nil {
 		return nil
@@ -225,23 +227,23 @@ func forecast(hist []store.ShareUsage, free int64, now time.Time) *int {
 
 // shareDisk reads the share as the apps see it. On a Mac the share is a
 // local folder, so it can be read before any app runs.
-func (s *Service) shareDisk(ctx context.Context, e *env) (Disk, bool) {
+func (s *Service) shareDisk(ctx context.Context, e *env) (Space, bool) {
 	if d, ok := s.dfIn(ctx, shareApps, "/data"); ok {
 		return d, true
 	}
 	if !s.mac() {
-		return Disk{}, false
+		return Space{}, false
 	}
 	out, err := s.machine.Shell(ctx, nil, "df -Pk "+host.Quote(e.global("data_dir"))+" | tail -1")
 	if err != nil {
-		return Disk{}, false
+		return Space{}, false
 	}
 	return readDF(out)
 }
 
 // dfIn reads a folder's filesystem inside the first of the containers that
 // is running.
-func (s *Service) dfIn(ctx context.Context, containers []string, dir string) (Disk, bool) {
+func (s *Service) dfIn(ctx context.Context, containers []string, dir string) (Space, bool) {
 	for _, id := range containers {
 		out, err := host.Exec(ctx, s.docker, nil, id, "df", "-Pk", dir)
 		if err != nil {
@@ -252,24 +254,24 @@ func (s *Service) dfIn(ctx context.Context, containers []string, dir string) (Di
 			return d, true
 		}
 	}
-	return Disk{}, false
+	return Space{}, false
 }
 
 // readDF reads a `df -Pk` data line.
-func readDF(line string) (Disk, bool) {
+func readDF(line string) (Space, bool) {
 	f := strings.Fields(strings.TrimSpace(line))
 	if len(f) < 6 {
-		return Disk{}, false
+		return Space{}, false
 	}
 	var n [3]int64
 	for i := range n {
 		v, err := strconv.ParseInt(f[i+1], 10, 64)
 		if err != nil {
-			return Disk{}, false
+			return Space{}, false
 		}
 		n[i] = v * 1024
 	}
-	return Disk{Total: n[0], Used: n[1], Free: n[2]}, true
+	return Space{Total: n[0], Used: n[1], Free: n[2]}, true
 }
 
 // formatBytes is a size for people, in decimal units like the NAS shows.

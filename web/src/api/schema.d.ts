@@ -1182,6 +1182,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        Alert: {
+            /** @enum {string} */
+            level: "info" | "warning" | "critical";
+            message: string;
+            /** Format: date-time */
+            time: string;
+        };
         AppRoute: {
             /** @description Service ID, or dockarr */
             id: string;
@@ -1415,21 +1422,35 @@ export interface components {
             readonly $schema?: string;
         };
         Disk: {
+            /** Format: int64 */
+            badSectors?: number;
             /**
              * Format: int64
-             * @description Bytes the stack can still use
+             * @description The NAS's score, 1 (worst) to 5
              */
-            free: number;
+            health?: number;
+            model: string;
+            /** @description The NAS reports it healthy */
+            ok: boolean;
+            pool?: string;
+            /** Format: int64 */
+            powerOnHours?: number;
+            risks: string[];
             /**
              * Format: int64
              * @description Bytes
              */
-            total: number;
+            size: number;
+            slot: string;
+            /** @description What the NAS says, for people */
+            status: string;
             /**
              * Format: int64
-             * @description Bytes
+             * @description °C
              */
-            used: number;
+            temp?: number;
+            /** Format: int64 */
+            uncorrectable?: number;
         };
         DomainState: {
             /**
@@ -1883,6 +1904,21 @@ export interface components {
             readWrite: boolean;
             source: string;
         };
+        NASStatus: {
+            /** @description Why the last reading failed */
+            error?: string;
+            /** @description The nas_type setting */
+            kind: string;
+            /** @description The kind of NAS, for people */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When the last good reading was taken
+             */
+            readAt?: string;
+            /** @description The last good reading */
+            reading?: components["schemas"]["Reading"];
+        };
         NewIPTVSource: {
             /**
              * Format: uri
@@ -2098,6 +2134,41 @@ export interface components {
             /** @description Plex Media Server is turned on in the stack */
             stackOn: boolean;
             user?: string;
+        };
+        Pool: {
+            /** @description The last scrub's result, when it found something */
+            lastScrub?: string;
+            /** @description RAID level, e.g. raid1 */
+            level?: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Of the running operation, 0–100
+             */
+            progress?: number;
+            scrubScheduled?: boolean;
+            /** @enum {string} */
+            state: "healthy" | "busy" | "degraded" | "failed";
+            /** @description What the NAS says, for people */
+            status: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
+        };
+        Reading: {
+            /** @description The NAS's own alerts; empty when it has none, or can't give them */
+            alerts: components["schemas"]["Alert"][];
+            alertsSupported: boolean;
+            disks: components["schemas"]["Disk"][];
+            pools: components["schemas"]["Pool"][];
+            system: components["schemas"]["System"];
         };
         "Remove-downloadRequest": {
             /**
@@ -2341,6 +2412,23 @@ export interface components {
             /** Format: date-time */
             time: string;
         };
+        Space: {
+            /**
+             * Format: int64
+             * @description Bytes the stack can still use
+             */
+            free: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
+        };
         StackOutputBody: {
             /**
              * Format: uri
@@ -2436,10 +2524,12 @@ export interface components {
             fullPct: number;
             /** @description The share's usage per day, oldest first */
             history: components["schemas"]["UsagePoint"][];
+            /** @description The NAS, read through its API; absent unless that's set up */
+            nas?: components["schemas"]["NASStatus"];
             /** @description The scratch disk; absent until qBittorrent or SABnzbd runs */
-            scratch?: components["schemas"]["Disk"];
+            scratch?: components["schemas"]["Space"];
             /** @description The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs */
-            share?: components["schemas"]["Disk"];
+            share?: components["schemas"]["Space"];
             /**
              * Format: int64
              * @description Warn when the share is this full
@@ -2499,6 +2589,41 @@ export interface components {
             totals: components["schemas"]["Totals"];
             /** @description Most plays first */
             users: components["schemas"]["UserTally"][];
+        };
+        System: {
+            /** Format: double */
+            cpuPct?: number;
+            /**
+             * Format: double
+             * @description °C
+             */
+            cpuTemp?: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            memTotal?: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            memUsed?: number;
+            model: string;
+            name: string;
+            /**
+             * Format: double
+             * @description Bytes per second
+             */
+            netRx?: number;
+            /**
+             * Format: double
+             * @description Bytes per second
+             */
+            netTx?: number;
+            /** Format: date-time */
+            started?: string;
+            /** @description Its OS and storage app versions */
+            version: string;
         };
         SystemOutputBody: {
             /**
