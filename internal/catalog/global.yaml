@@ -96,32 +96,45 @@
   label: Your NAS
   type: enum
   default: unifi
-  options: [none, unifi]
-  option_labels: {none: Don't monitor the NAS, unifi: UniFi UNAS}
+  options: [none, unifi, truenas]
+  option_labels: {none: Don't monitor the NAS, unifi: UniFi UNAS, truenas: TrueNAS}
   help: dockarr reads the NAS's pools, disks and health through its API, shows them on the Storage page and tells you when something's wrong. It only reads.
 - key: nas_url
   label: NAS address
   type: string
   help: Its IP address or host name, e.g. 192.168.1.20, or a URL like https://nas.local:8443.
-  when: {nas_type: [unifi]}
+  when: {nas_type: [unifi, truenas]}
+- key: nas_username
+  label: Username
+  type: string
+  help: The TrueNAS user the API key belongs to. Leave empty only on releases before 25.04.
+  when: {nas_type: [truenas]}
 - key: nas_api_key
   label: API key
   type: secret
-  help: "On a UNAS: UniFi OS → Settings → Control Plane → Integrations → Create API key. It can only read Drive's storage and system data."
-  when: {nas_type: [unifi]}
+  help: "On a UNAS: UniFi OS → Settings → Control Plane → Integrations → Create API key. On TrueNAS: create a user with the Read-Only Administrator role, then its API key (your user menu → API Keys)."
+  when: {nas_type: [unifi, truenas]}
 - key: nas_skip_tls_verify
   label: Skip certificate verification
   type: bool
   default: "false"
   help: NAS boxes usually make their own HTTPS certificate, which can't be verified. Turn this on to accept it.
-  when: {nas_type: [unifi]}
+  when: {nas_type: [unifi, truenas]}
 - key: nas_disk_temp_max
   label: Warn when a disk is hotter than (°C)
   type: int
   default: "55"
   required: true
   help: Hard disks usually run at 35–50 °C and are rated to about 60 °C. 0 turns this off.
-  when: {nas_type: [unifi]}
+  when: {nas_type: [unifi, truenas]}
+- key: nas_forward_alerts
+  label: Pass on the NAS's own alerts
+  type: enum
+  default: critical
+  options: ["off", critical, warning]
+  option_labels: {"off": "No", critical: Critical ones, warning: Warnings and critical ones}
+  help: The NAS's own alerts (failed scrubs, SMART errors, UPS on battery…), sent like dockarr's, once each and when they're gone. Off if the NAS already emails you.
+  when: {nas_type: [truenas]}
 - key: scratch_dir
   label: Scratch disk (host path)
   type: path

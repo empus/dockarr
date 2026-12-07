@@ -19,7 +19,13 @@ const (
 )
 
 // nasKinds name each kind of NAS for people.
-var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS"}
+var nasKinds = map[string]string{nas.UniFi: "UniFi UNAS", nas.TrueNAS: "TrueNAS"}
+
+// nasKeyHelp says where each kind of NAS makes API keys.
+var nasKeyHelp = map[string]string{
+	nas.UniFi:   "UniFi OS → Settings → Control Plane → Integrations",
+	nas.TrueNAS: "TrueNAS: your user menu → API Keys, as a user with the Read-Only Administrator role",
+}
 
 // NASStatus is the NAS as last read, for the Storage page and the Overview.
 type NASStatus struct {
@@ -48,7 +54,7 @@ type nasState struct {
 // nasConfig is how to reach the NAS, when monitoring is set up.
 func nasConfig(e *env) (nas.Config, bool) {
 	cfg := nas.Config{
-		Kind: e.global("nas_type"), URL: e.global("nas_url"), APIKey: e.global("nas_api_key"),
+		Kind: e.global("nas_type"), URL: e.global("nas_url"), APIKey: e.global("nas_api_key"), Username: e.global("nas_username"),
 		SkipTLSVerify: e.global("nas_skip_tls_verify") == "true",
 	}
 	_, known := nasKinds[cfg.Kind]
@@ -115,7 +121,7 @@ func (s *Service) nasRead(cfg nas.Config, snap nas.Reading, err error, l nas.Lim
 	}
 	now := time.Now()
 	if err != nil {
-		st.err = nasErr(err)
+		st.err = nasErr(cfg.Kind, err)
 		switch {
 		case errors.Is(err, nas.ErrAuth):
 			st.refused, st.down = true, true
@@ -166,10 +172,10 @@ func (s *Service) nasRead(cfg nas.Config, snap nas.Reading, err error, l nas.Lim
 }
 
 // nasErr explains a failed reading.
-func nasErr(err error) string {
+func nasErr(kind string, err error) string {
 	switch {
 	case errors.Is(err, nas.ErrAuth):
-		return "The NAS refused dockarr's API key. Create a new one (UniFi OS → Settings → Control Plane → Integrations) and enter it in Setup → Media share."
+		return "The NAS refused dockarr's API key. Create a new one (" + nasKeyHelp[kind] + ") and enter it in Setup → Media share."
 	case errors.Is(err, nas.ErrUnavailable):
 		return "The NAS answered with its web page instead of its API: it's probably starting or updating."
 	}
@@ -216,7 +222,7 @@ func (s *Service) checkNASAPI(ctx context.Context, w io.Writer, e *env) []Check 
 		snap, err = p.Read(ctx)
 	}
 	if err != nil {
-		api.Status, api.Detail = Fail, nasErr(err)
+		api.Status, api.Detail = Fail, nasErr(kind, err)
 		if errors.Is(err, nas.ErrUnavailable) {
 			api.Status = Warn
 		}

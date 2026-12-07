@@ -11,7 +11,7 @@ import { NasPanels } from './NasPanels'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
 
-const alertKeys = ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max']
+const alertKeys = ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts']
 
 /** A disk's usage as a bar with its numbers. */
 function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn: number; full: number }) {

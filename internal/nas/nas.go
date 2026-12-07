@@ -16,8 +16,9 @@ import (
 
 // Kinds of NAS, as the nas_type setting names them.
 const (
-	UniFi = "unifi"
-	None  = "none"
+	UniFi   = "unifi"
+	TrueNAS = "truenas"
+	None    = "none"
 )
 
 var (
@@ -34,6 +35,7 @@ type Config struct {
 	Kind          string
 	URL           string // https://host[:port]
 	APIKey        string
+	Username      string // TrueNAS: the user the API key belongs to
 	SkipTLSVerify bool
 }
 
@@ -125,6 +127,14 @@ func New(cfg Config) (Provider, error) {
 			return nil, errors.New("enter the NAS's API key")
 		}
 		return &unifi{c: c, key: cfg.APIKey}, nil
+	case TrueNAS:
+		if cfg.APIKey == "" {
+			return nil, errors.New("enter the NAS's API key")
+		}
+		if u.Scheme != "https" {
+			return nil, errors.New("TrueNAS revokes an API key sent without HTTPS: use an https:// address")
+		}
+		return &truenas{c: c, username: cfg.Username, key: cfg.APIKey}, nil
 	}
 	return nil, fmt.Errorf("unknown kind of NAS %q", cfg.Kind)
 }

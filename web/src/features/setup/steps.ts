@@ -161,7 +161,15 @@ export const stepConfig: Record<string, StepConfig> = {
       { title: 'Space alerts', global: ['share_warn_pct', 'share_full_pct'] },
       {
         title: 'NAS monitoring',
-        global: ['nas_type', 'nas_url', 'nas_api_key', 'nas_skip_tls_verify', 'nas_disk_temp_max'],
+        global: [
+          'nas_type',
+          'nas_url',
+          'nas_username',
+          'nas_api_key',
+          'nas_skip_tls_verify',
+          'nas_disk_temp_max',
+          'nas_forward_alerts',
+        ],
       },
     ],
     actions: [
