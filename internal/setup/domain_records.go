@@ -178,7 +178,11 @@ func (s *Service) findTunnel(ctx context.Context, e *env, cf *cloudflare.Client,
 	if sc := e.cfg.Services[stack.TunnelService]; sc == nil || !sc.Enabled {
 		return nil, nil
 	}
-	t, err := cf.FindTunnel(ctx, zone.Account.ID, tunnelName)
+	name, err := tunnelName(e)
+	if err != nil {
+		return nil, err
+	}
+	t, err := cf.FindTunnel(ctx, zone.Account.ID, name)
 	switch {
 	case cloudflare.Denied(err):
 		return nil, errTunnelDenied
@@ -186,6 +190,17 @@ func (s *Service) findTunnel(ctx context.Context, e *env, cf *cloudflare.Client,
 		return nil, fmt.Errorf("find the tunnel: %w", err)
 	}
 	return t, nil
+}
+
+// tunnelName is this installation's Cloudflare tunnel (cloudflared's
+// tunnel_name setting). Each installation needs its own: a tunnel has one
+// set of routes, and Cloudflare spreads visitors over every connector.
+func tunnelName(e *env) (string, error) {
+	n := e.service(stack.TunnelService, "tunnel_name")
+	if !tunnelPattern.MatchString(n) {
+		return "", &InputError{"the tunnel name must be letters, digits, dots, dashes or underscores, like dockarr-2"}
+	}
+	return n, nil
 }
 
 // fixLabels names the buttons of the domain step's actions.

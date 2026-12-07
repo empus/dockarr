@@ -73,8 +73,10 @@ func (f *fakeCloudflare) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/accounts/a1/cfd_tunnel" && r.Method == http.MethodGet:
 		ok(f.tunnels)
 	case p == "/accounts/a1/cfd_tunnel" && r.Method == http.MethodPost:
-		f.tunnels = append(f.tunnels, cloudflare.Tunnel{ID: "t1", Name: "dockarr", Status: "inactive"})
-		ok(f.tunnels[0])
+		var body struct{ Name string }
+		json.NewDecoder(r.Body).Decode(&body)
+		f.tunnels = append(f.tunnels, cloudflare.Tunnel{ID: "t1", Name: body.Name, Status: "inactive"})
+		ok(f.tunnels[len(f.tunnels)-1])
 	case p == "/accounts/a1/cfd_tunnel/t1/configurations" && r.Method == http.MethodGet:
 		ok(json.RawMessage(cmp.Or(f.ingress, "{}")))
 	case p == "/accounts/a1/cfd_tunnel/t1/configurations":
@@ -328,5 +330,37 @@ func TestDeploySyncsNames(t *testing.T) {
 	}
 	if got := cf.record("tunarr.example.com").Content; got != "192.168.1.50" {
 		t.Errorf("tunarr.example.com = %q\n%s", got, out.String())
+	}
+}
+
+// Another installation's tunnel in the same account is left alone: with its
+// own tunnel name, this one creates and routes a tunnel of its own.
+func TestOwnTunnel(t *testing.T) {
+	d := &fakeDocker{
+		shell: func(string) (string, error) { return "192.168.1.50\n", nil },
+		other: func(args []string) (string, error) { return "running", nil },
+	}
+	s := newService(t, d)
+	cf := &fakeCloudflare{tunnels: []cloudflare.Tunnel{{ID: "t0", Name: "dockarr", Status: "healthy"}}}
+	srv := httptest.NewServer(cf)
+	defer srv.Close()
+	s.CloudflareAPI = srv.URL
+	ctx := context.Background()
+	s.stack.UpdateGlobal(ctx, map[string]string{"domain": "example.com", "cloudflare_api_token": "cftoken"})
+	on := true
+	s.stack.UpdateService(ctx, "cloudflared", &on, map[string]string{"tunnel_name": "bad name"})
+	if err := run(t, s, "domain", "tunnel", Input{}); err == nil || !strings.Contains(err.Error(), "tunnel name") {
+		t.Errorf("bad tunnel name: err = %v", err)
+	}
+
+	s.stack.UpdateService(ctx, "cloudflared", nil, map[string]string{"tunnel_name": "dockarr-2"})
+	if err := run(t, s, "domain", "tunnel", Input{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(cf.tunnels) != 2 || cf.tunnels[1].Name != "dockarr-2" {
+		t.Fatalf("tunnels = %+v", cf.tunnels)
+	}
+	if r := cf.record("seerr.example.com"); r.Content != "t1.cfargotunnel.com" {
+		t.Errorf("seerr = %+v (must point at the new tunnel)", r)
 	}
 }

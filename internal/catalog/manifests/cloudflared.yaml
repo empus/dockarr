@@ -10,6 +10,12 @@ command: [tunnel, --no-autoupdate, run]
 env:
   TUNNEL_TOKEN: '{{ secret "tunnel_token" }}'
 settings:
+  - key: tunnel_name
+    label: Tunnel name
+    type: string
+    default: dockarr
+    required: true
+    help: The tunnel in your Cloudflare account. Each dockarr needs its own, so give a second one another name, like dockarr-2. A new name makes a new tunnel; the old one stays in Cloudflare until you delete it there.
   - key: tunnel_token
     label: Tunnel token
     type: secret

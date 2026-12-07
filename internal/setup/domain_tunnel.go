@@ -46,7 +46,7 @@ func (s *Service) setupPublic(ctx context.Context, w io.Writer, e *env, in Input
 	}
 	fmt.Fprintln(w, "Waiting for cloudflared to connect to Cloudflare…")
 	connected := s.waitFor(ctx, 15*s.Wait, func() bool {
-		t, err := cf.FindTunnel(ctx, zone.Account.ID, tunnelName)
+		t, err := s.findTunnel(ctx, e, cf, zone)
 		return err == nil && t != nil && t.Status == "healthy"
 	})
 	if connected {
@@ -90,8 +90,9 @@ func (s *Service) setupTunnel(ctx context.Context, w io.Writer, e *env, cf *clou
 		return nil, err
 	}
 	if t == nil {
-		fmt.Fprintf(w, "Creating the Cloudflare tunnel %q\n", tunnelName)
-		created, err := cf.CreateTunnel(ctx, zone.Account.ID, tunnelName)
+		name, _ := tunnelName(e) // findTunnel checked it
+		fmt.Fprintf(w, "Creating the Cloudflare tunnel %q\n", name)
+		created, err := cf.CreateTunnel(ctx, zone.Account.ID, name)
 		if err != nil {
 			return nil, fmt.Errorf("create the tunnel: %w", err)
 		}
