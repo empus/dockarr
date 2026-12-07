@@ -133,16 +133,17 @@ A test that fails makes Sonarr, Radarr and Prowlarr wait longer before trying ag
 ## Apps
 
 - **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
+- **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text too (the light still shows it). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
 
 Selecting an app opens its detail page:
 
 | Tab | Contents |
 |---|---|
-| **Logs** (`1`) | The last 500 lines, then new lines as they arrive. Filter text with highlighted matches, level chips (info, warn, error, debug), follow (`f`), wrap (`w`), full width (`x`), and download. Scrolling up pauses follow. |
+| **Logs** (`1`) | The last 500 lines, then new lines as they arrive. Filter text with highlighted matches, level chips (info, warn, error, debug), follow (`f`), wrap (`w`), full width (`x`, the arrows button), and download. Scrolling up pauses follow. While a filter or a level hides lines, the filter box turns orange with a match count and a clear button, and the chosen level's chip takes its colour; switched-on toggles are orange too. |
 | **Info** (`2`) | Networks, published ports, restart policy, and mounts |
 
-- The **Resources** panel shows live CPU and memory graphs, with memory against its limit.
+- The **Resources** panel shows live CPU and memory graphs, with memory against its limit. On a phone, it and the container details come above the logs.
 - **Wide** (`x`) on the logs gives them the full window width and moves the side panels below them. Press it again, or **Narrow**, to go back. The choice is remembered in this browser.
 - **Open ↗** (`o`) opens the app's own web UI in a new tab, on the host port set for it on the Stack page (qBittorrent's is published by gluetun). The link always uses `http://`, since the apps don't serve HTTPS.
 - With your domain set up, the app's HTTPS name (`h`) and, for Seerr with public access on, its **Public address** (`p`) open the same way.
@@ -205,6 +206,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | `.` / `,` | On the Stack page: next / previous group of apps |
 | `e` | On the Stack page: show or hide the shared settings |
 | `x` | On an app's logs: full width or back |
+| `v` | On the Apps page: table or cards |
 | `o` / `u` / `m` / `h` | On the Statistics page: Overview / Users / Media / History |
 | `d` / `t` | On the Statistics page: choose dates / switch between plays and watch time |
 | `b` / `n` / `p` | On the Statistics page: back to all users / next / previous page of history |
@@ -229,7 +231,12 @@ Appearance settings are saved per browser.
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Statistics, Stack, Settings, Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Setup, Apps, Statistics, Stack, Settings, Search), the header keeps only the app count, the mode switch and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
+
+- **Setup:** a menu at the top picks the step (with each step's status light), and DNS records show as stacked blocks instead of a table.
+- **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.
+- **Apps:** see *Table* or *Cards* above; on an app's page, resources and container details come first.
+- **Key hints:** on touch-only devices (phones and tablets with no mouse) the keyboard shortcut hints are hidden.
 
 ## Lost the admin password
 

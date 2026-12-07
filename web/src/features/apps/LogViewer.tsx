@@ -81,7 +81,7 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
   return (
     <section aria-label="Logs" className={styles.viewer}>
       <div className={styles.toolbar}>
-        <label className={styles.filter}>
+        <label className={q ? `${styles.filter} ${styles.filtering}` : styles.filter}>
           <Icon name="search" size={14} />
           <span className="sr-only">Filter logs</span>
           <input
@@ -91,7 +91,22 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && (setFilter(''), e.currentTarget.blur())}
           />
-          {q && <span className="muted">{shown.length} matches</span>}
+          {q && (
+            <>
+              <span className={styles.matches}>{shown.length} matches</span>
+              <button
+                type="button"
+                className={styles.clear}
+                aria-label="Clear the filter"
+                onClick={() => {
+                  setFilter('')
+                  filterRef.current?.focus()
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </>
+          )}
         </label>
         <div role="radiogroup" aria-label="Level" className={styles.chips}>
           {(['all', ...levels] as const).map((lv) => (
@@ -116,12 +131,14 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
         </Button>
         <Button
           size="sm"
+          className={styles.wideButton}
           aria-pressed={wide}
+          aria-label={wide ? 'Back to normal width' : 'Use the full window width'}
           onClick={() => onWide(!wide)}
-          tip="Use the full window width"
+          tip={wide ? 'Back to normal width' : 'Use the full window width'}
           shortcut="x"
         >
-          {wide ? 'Narrow' : 'Wide'}
+          <Icon name={wide ? 'shrink' : 'expand'} size={14} />
         </Button>
         <Button size="sm" onClick={download} tip="Download logs" aria-label="Download logs">
           <Icon name="download" size={14} />
@@ -147,7 +164,7 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
         {!lines.length && !ended && <div className={`${styles.line} muted`}>Waiting for output…</div>}
       </div>
 
-      <div className={styles.hints}>
+      <div className={`${styles.hints} shortcut`}>
         <span>
           <Kbd keys="/" /> filter
         </span>

@@ -25,6 +25,51 @@
   right: 0;
 }
 
+/* Phones: the ranges fill a row, evenly; Custom and the measure share the next. */
+@media (max-width: 760px) {
+  .controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .range {
+    display: contents;
+  }
+
+  .presets {
+    grid-column: 1 / -1;
+  }
+
+  .presets,
+  .metricSwitch {
+    display: flex;
+  }
+
+  .presets > button,
+  .metricSwitch > button {
+    flex: 1 1 0;
+    padding: 0 4px;
+  }
+
+  .metric {
+    flex-wrap: nowrap;
+  }
+
+  .metricSwitch {
+    flex: 1;
+  }
+
+  .custom > :global(button) {
+    min-height: var(--control-h);
+  }
+
+  .popover {
+    right: auto;
+    left: 0;
+  }
+}
+
 .body {
   display: flex;
   flex-direction: column;

@@ -49,6 +49,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
+  overflow-wrap: break-word;
 }
 
 .title {
@@ -136,7 +137,7 @@
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 12px;
 }
 
@@ -187,18 +188,67 @@
   }
 }
 
+.pick {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
   .steps {
-    flex-direction: row;
-    overflow-x: auto;
+    display: none;
   }
 
-  .stepLink {
+  .pick {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pick > div {
+    width: 100%;
+  }
+
+  .pickButton {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--inset);
+    color: var(--text);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pickButton:hover {
+    border-color: var(--line-hover);
+  }
+
+  .pickButton[aria-expanded='true'] {
+    border-color: var(--focus);
+  }
+
+  .pickButton > svg {
+    margin-left: auto;
+    transform: rotate(90deg);
+  }
+
+  .pickTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .step {
+    padding: 16px 14px;
   }
 }
 

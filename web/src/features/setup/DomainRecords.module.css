@@ -1,5 +1,6 @@
 .records {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -84,4 +85,46 @@
   padding-left: 18px;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+/* Phones: each record is a stacked block instead of a table row. */
+@media (max-width: 760px) {
+  .table,
+  .table tbody,
+  .table td {
+    display: block;
+  }
+
+  .table thead tr:has(th:first-child:empty) {
+    display: none;
+  }
+
+  .table thead th:not(:first-child) {
+    display: none;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table td {
+    grid-column: 2;
+    padding: 1px 0;
+    border: 0;
+  }
+
+  .table td:first-child {
+    grid-row: 1 / span 4;
+    grid-column: 1;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-family: var(--font-ui);
+  }
 }

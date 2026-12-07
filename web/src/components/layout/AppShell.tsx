@@ -54,7 +54,7 @@ export function AppShell() {
         <main className={styles.main}>
           <Outlet />
         </main>
-        <footer className={styles.hints}>
+        <footer className={`${styles.hints} shortcut`}>
           <span>
             <Kbd keys="mod+k" /> command
           </span>

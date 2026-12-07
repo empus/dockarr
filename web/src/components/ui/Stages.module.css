@@ -1,5 +1,6 @@
 .stages {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -9,6 +10,7 @@
 .stage {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 0 0 24px 40px;
   counter-increment: stage;

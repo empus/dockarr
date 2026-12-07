@@ -31,6 +31,36 @@
   border-color: var(--focus);
 }
 
+/* A filter is on: make it hard to miss that lines are hidden. */
+.filtering {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--inset));
+}
+
+.matches {
+  color: var(--accent-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--chip);
+  color: var(--text);
+}
+
 .filter input {
   flex: 1;
   min-width: 0;
@@ -61,9 +91,17 @@
   border-color: var(--line-hover);
 }
 
-.chip[aria-checked='true'] {
+.all[aria-checked='true'] {
   background: var(--chip);
   color: var(--text);
+}
+
+/* A level other than "all" hides lines, so it wears its level's colour
+   (from .info, .warn… below). */
+.chip:not(.all)[aria-checked='true'] {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-weight: 600;
 }
 
 .box {
@@ -126,4 +164,16 @@
   gap: 16px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.toolbar .wideButton {
+  width: 30px;
+  padding: 0;
+}
+
+/* Phones already use the whole width. */
+@media (max-width: 760px) {
+  .toolbar .wideButton {
+    display: none;
+  }
 }

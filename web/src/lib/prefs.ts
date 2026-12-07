@@ -59,3 +59,6 @@ export const densityPref = createPref<Density>('dockarr.density', 'comfortable',
 export const sidebarPref = createPref<'open' | 'collapsed'>('dockarr.sidebar', 'open', ['open', 'collapsed'])
 
 export const toggleSidebar = () => sidebarPref.set(sidebarPref.get() === 'open' ? 'collapsed' : 'open')
+
+/** How the Apps page lists containers. */
+export const appsViewPref = createPref<'table' | 'cards'>('dockarr.apps.view', 'table', ['table', 'cards'])

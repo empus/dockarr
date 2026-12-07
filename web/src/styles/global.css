@@ -77,3 +77,12 @@ textarea {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Touch-only devices (phones, tablets) have no keyboard for shortcuts, so
+   hide the key hints. A .shortcut wraps text that only explains a key. */
+@media (hover: none) and (pointer: coarse) {
+  kbd,
+  .shortcut {
+    display: none !important;
+  }
+}

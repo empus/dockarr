@@ -8,11 +8,13 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  className,
 }: {
   label: string
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
+  className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const move = (e: KeyboardEvent) => {
@@ -25,7 +27,13 @@ export function Segmented<T extends string>({
     ref.current?.querySelectorAll('button')[i]?.focus()
   }
   return (
-    <div ref={ref} role="radiogroup" aria-label={label} className={styles.group} onKeyDown={move}>
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label={label}
+      className={className ? `${styles.group} ${className}` : styles.group}
+      onKeyDown={move}
+    >
       {options.map((o, i) => (
         <button
           key={o.value}

@@ -99,3 +99,11 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
+
+/* Phones: resources and container details above the logs. */
+@media (max-width: 760px) {
+  .side {
+    order: -1;
+    padding-top: 0;
+  }
+}

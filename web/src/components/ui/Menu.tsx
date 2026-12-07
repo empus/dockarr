@@ -4,11 +4,23 @@ import { Icon, type IconName } from './Icon'
 import { Kbd } from './Kbd'
 import styles from './Menu.module.css'
 
-export type MenuItem = { label: string; icon?: IconName; keys?: string; onSelect: () => void }
+export type MenuItem = {
+  label: string
+  icon?: IconName
+  /** Shown before the label instead of an icon, e.g. a status light. */
+  lead?: ReactNode
+  /** Quiet text at the end, e.g. "skipped". */
+  note?: ReactNode
+  keys?: string
+  /** The chosen one, when the menu picks between options; it gets focus on opening. */
+  current?: boolean
+  onSelect: () => void
+}
 
 /**
  * A button that opens a list of actions. Arrow keys move through them,
- * Enter picks one, Escape or a click outside closes it.
+ * Enter picks one, Escape or a click outside closes it. With fill, the list
+ * is as wide as the button (for a picker that spans its row).
  */
 export function Menu({
   label,
@@ -16,6 +28,7 @@ export function Menu({
   buttonClass,
   header,
   items,
+  fill,
 }: {
   label: string
   button: ReactNode
@@ -23,6 +36,7 @@ export function Menu({
   /** Shown above the actions, e.g. who is signed in. */
   header?: ReactNode
   items: MenuItem[]
+  fill?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -35,7 +49,11 @@ export function Menu({
   useDismiss(open, box, close)
 
   useEffect(() => {
-    if (open) list.current?.querySelector('button')?.focus()
+    if (!open) return
+    const first =
+      list.current?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? list.current?.querySelector('button')
+    first?.focus()
+    first?.scrollIntoView({ block: 'nearest' })
   }, [open])
 
   const move = (e: KeyboardEvent) => {
@@ -62,7 +80,13 @@ export function Menu({
         {button}
       </button>
       {open && (
-        <div ref={list} role="menu" aria-label={label} className={styles.list} onKeyDown={move}>
+        <div
+          ref={list}
+          role="menu"
+          aria-label={label}
+          className={fill ? `${styles.list} ${styles.fill}` : styles.list}
+          onKeyDown={move}
+        >
           {header && <div className={styles.header}>{header}</div>}
           {items.map((item) => (
             <button
@@ -70,14 +94,16 @@ export function Menu({
               type="button"
               role="menuitem"
               tabIndex={-1}
+              aria-current={item.current || undefined}
               className={styles.item}
               onClick={() => {
                 close(true)
                 item.onSelect()
               }}
             >
-              {item.icon && <Icon name={item.icon} size={14} />}
+              {item.lead ?? (item.icon && <Icon name={item.icon} size={14} />)}
               <span>{item.label}</span>
+              {item.note && <span className={styles.note}>{item.note}</span>}
               {item.keys && <Kbd keys={item.keys} />}
             </button>
           ))}

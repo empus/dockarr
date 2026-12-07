@@ -45,6 +45,7 @@ export function RangePicker({
   return (
     <div className={styles.range}>
       <Segmented
+        className={styles.presets}
         label="Range"
         value={custom ? '' : String(search.days ?? 30)}
         options={presets}

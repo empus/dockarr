@@ -58,6 +58,15 @@
   font: 12px var(--font-mono);
 }
 
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font: 12px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .hint {
   position: absolute;
   left: 16px;

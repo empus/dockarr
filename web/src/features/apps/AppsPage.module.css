@@ -73,3 +73,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--gap);
+}
+
+/* Narrower screens: the table drops image and ports (the cards show them),
+   and phones drop the status text too (the light shows it). */
+@media (max-width: 1100px) {
+  .more {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .status {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .filter {
+    flex: 1;
+  }
+
+  .filter input {
+    width: 100%;
+    min-width: 0;
+  }
+}

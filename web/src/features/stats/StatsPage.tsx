@@ -82,6 +82,7 @@ export function StatsPage() {
             : 'Plex · from Tautulli'
         }
         title="Statistics"
+        wideActions
         actions={
           <div className={styles.controls}>
             <RangePicker
@@ -89,7 +90,13 @@ export function StatsPage() {
               onChange={(r) => go({ days: undefined, start: undefined, end: undefined, ...r })}
             />
             <div className={styles.metric}>
-              <Segmented label="Measure" value={metric} options={metrics} onChange={setMetric} />
+              <Segmented
+                className={styles.metricSwitch}
+                label="Measure"
+                value={metric}
+                options={metrics}
+                onChange={setMetric}
+              />
               <Kbd keys="t" />
             </div>
           </div>

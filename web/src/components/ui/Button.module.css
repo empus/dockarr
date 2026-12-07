@@ -57,6 +57,13 @@
   color: var(--text);
 }
 
+/* A toggle that's on (Follow, Wrap…). */
+.button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent-text);
+}
+
 .warn {
   border-color: var(--warn-line);
   color: var(--warn);

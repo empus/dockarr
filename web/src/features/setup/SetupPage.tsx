@@ -12,7 +12,9 @@ import {
 import { useRefreshStack, useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
 import { Led, type Tone } from '../../components/ui/Led'
+import { Menu } from '../../components/ui/Menu'
 import { useEventSource } from '../../lib/useEventSource'
 import { formatElapsed, useElapsed } from '../../lib/useElapsed'
 import { TaskDialog } from '../tasks/TaskDialog'
@@ -46,6 +48,8 @@ function RunningBanner({ running, steps, onShow }: { running: SetupRunning; step
     </div>
   )
 }
+
+const status = (s: SetupStep) => (s.skipped ? 'skipped' : s.done ? 'done' : 'not done')
 
 function tone(s: SetupStep): Tone {
   if (s.skipped) return 'off'
@@ -140,6 +144,32 @@ export function SetupPage() {
 
       <div className={styles.layout}>
         <nav aria-label="Setup steps">
+          {/* Phones pick a step from a list instead. */}
+          <div className={styles.pick}>
+            <span className="label" aria-hidden="true">
+              Step
+            </span>
+            <Menu
+              label={`Setup step: ${index + 1}. ${current.title}`}
+              fill
+              buttonClass={styles.pickButton}
+              button={
+                <>
+                  <Led tone={tone(current)} label={status(current)} />
+                  <span className={styles.num}>{index + 1}</span>
+                  <span className={styles.pickTitle}>{current.title}</span>
+                  <Icon name="chevron" size={14} />
+                </>
+              }
+              items={steps.map((s, i) => ({
+                label: `${i + 1}. ${s.title}`,
+                lead: <Led tone={tone(s)} label={status(s)} />,
+                note: s.skipped ? 'skipped' : undefined,
+                current: s.id === current.id,
+                onSelect: () => go(s.id),
+              }))}
+            />
+          </div>
           <ol className={styles.steps}>
             {steps.map((s, i) => (
               <li key={s.id}>
@@ -151,7 +181,7 @@ export function SetupPage() {
                     .join(' ')}
                   aria-current={s.id === current.id ? 'step' : undefined}
                 >
-                  <Led tone={tone(s)} label={s.skipped ? 'skipped' : s.done ? 'done' : 'not done'} />
+                  <Led tone={tone(s)} label={status(s)} />
                   <span className={styles.num}>{i + 1}</span>
                   {s.title}
                   {s.skipped && <span className={styles.skipTag}>skipped</span>}

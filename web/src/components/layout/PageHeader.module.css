@@ -25,3 +25,16 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Phones: the title shrinks (its text wraps) so a button or two stays at
+   its right; wide actions get their own full-width row, from the left. */
+@media (max-width: 760px) {
+  .heading {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
+  .wide {
+    width: 100%;
+  }
+}

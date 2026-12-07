@@ -9,6 +9,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 8px;
+  min-width: 0; /* a fieldset is as wide as its content otherwise */
   margin: 0;
   padding: 0;
   border: 0;
@@ -16,7 +17,7 @@
 
 .server {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 10px;
   align-items: center;
   padding: 10px 12px;

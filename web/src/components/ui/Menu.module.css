@@ -15,6 +15,13 @@
   border-radius: var(--radius);
   background: var(--raised);
   box-shadow: var(--shadow);
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+
+.fill {
+  left: 0;
+  min-width: 0;
 }
 
 .header {
@@ -46,6 +53,18 @@
   color: var(--text);
 }
 
-.item kbd {
+.item[aria-current='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.item kbd,
+.note {
   margin-left: auto;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 12px;
 }

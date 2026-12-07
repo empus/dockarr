@@ -26,7 +26,10 @@ export function SettingsPage() {
             <div>
               <div className={styles.name}>Mode</div>
               <div className="muted">
-                Light, dark, or whichever your system uses. Shortcut: <kbd className="mono">L</kbd>
+                Light, dark, or whichever your system uses.{' '}
+                <span className="shortcut">
+                  Shortcut: <kbd className="mono">L</kbd>
+                </span>
               </div>
             </div>
             <Segmented
@@ -66,7 +69,10 @@ export function SettingsPage() {
             <div>
               <div className={styles.name}>Sidebar</div>
               <div className="muted">
-                Collapse to icons. Shortcut: <kbd className="mono">[</kbd>
+                Collapse to icons.{' '}
+                <span className="shortcut">
+                  Shortcut: <kbd className="mono">[</kbd>
+                </span>
               </div>
             </div>
             <Segmented

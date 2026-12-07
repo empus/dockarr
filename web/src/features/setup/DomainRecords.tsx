@@ -116,8 +116,12 @@ export function DomainRecords({
                       <span className={styles.host}>{r.host}</span>
                       <span className={styles.app}>{r.app}</span>
                     </td>
-                    <td className={styles.mono}>{r.have.length ? r.have.join(', ') : '—'}</td>
-                    <td className={styles.mono}>{r.want}</td>
+                    <td className={styles.mono} data-label="Now">
+                      {r.have.length ? r.have.join(', ') : '—'}
+                    </td>
+                    <td className={styles.mono} data-label="dockarr sets">
+                      {r.want}
+                    </td>
                     <td>
                       <span className={styles.status}>
                         <Led tone={tone} label={label} /> {label}

@@ -8,9 +8,12 @@ import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
 import { Panel } from '../../components/ui/Panel'
+import { Segmented } from '../../components/ui/Segmented'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
+import { appsViewPref } from '../../lib/prefs'
 import { useListNav } from '../../lib/useListNav'
+import { ServiceTile } from '../overview/ServiceTile'
 import { containerStatus } from './status'
 import styles from './AppsPage.module.css'
 
@@ -21,9 +24,13 @@ export function AppsPage() {
   const routes = useAppRoutes()
   const [filter, setFilter] = useState('')
   const filterRef = useRef<HTMLInputElement>(null)
-  const listRef = useListNav<HTMLTableSectionElement>()
+  const listRef = useListNav<HTMLDivElement>()
+  const [view, setView] = appsViewPref.use()
 
-  useHotkeys([{ keys: '/', label: 'Filter apps', group: 'Apps', run: () => filterRef.current?.focus() }])
+  useHotkeys([
+    { keys: '/', label: 'Filter apps', group: 'Apps', run: () => filterRef.current?.focus() },
+    { keys: 'v', label: 'Table or cards', group: 'Apps', run: () => setView(view === 'table' ? 'cards' : 'table') },
+  ])
 
   const q = filter.trim().toLowerCase()
   const shown = containers.filter((c) => !q || c.name.toLowerCase().includes(q) || c.image.toLowerCase().includes(q))
@@ -33,18 +40,33 @@ export function AppsPage() {
       <PageHeader
         eyebrow="Apps"
         title={`${containers.filter((c) => c.state === 'running').length} of ${containers.length} running`}
+        wideActions
         actions={
-          <label className={styles.filter}>
-            <span className="sr-only">Filter apps</span>
-            <input
-              ref={filterRef}
-              value={filter}
-              placeholder="Filter…"
-              onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && (setFilter(''), e.currentTarget.blur())}
-            />
-            <Kbd keys="/" />
-          </label>
+          <>
+            <div className={styles.view}>
+              <Segmented
+                label="View"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'table', label: 'Table' },
+                  { value: 'cards', label: 'Cards' },
+                ]}
+              />
+              <Kbd keys="v" />
+            </div>
+            <label className={styles.filter}>
+              <span className="sr-only">Filter apps</span>
+              <input
+                ref={filterRef}
+                value={filter}
+                placeholder="Filter…"
+                onChange={(e) => setFilter(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && (setFilter(''), e.currentTarget.blur())}
+              />
+              <Kbd keys="/" />
+            </label>
+          </>
         }
       />
       <Panel index={1} title="Containers">
@@ -53,51 +75,66 @@ export function AppsPage() {
         ) : isLoading ? (
           <p className="muted">Loading…</p>
         ) : (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Status</th>
-                  <th>CPU</th>
-                  <th>Memory</th>
-                  <th>Image</th>
-                  <th>Ports</th>
-                  <th className={styles.open}>Open</th>
-                </tr>
-              </thead>
-              <tbody ref={listRef}>
-                {shown.map((c) => {
-                  const s = containerStatus(c)
-                  const st = stats[c.id]
-                  return (
-                    <tr key={c.id}>
-                      <td>
-                        <Link to="/apps/$name" params={{ name: c.name }} className={styles.rowLink} data-nav-item>
-                          <Led tone={s.tone} label={s.label} />
-                          {c.name}
-                        </Link>
-                      </td>
-                      <td className="muted">{c.status}</td>
-                      <td>{st ? formatPercent(st.cpu) : '—'}</td>
-                      <td>{st ? formatBytes(st.memUsed) : '—'}</td>
-                      <td className={`muted ${styles.image}`}>{c.image}</td>
-                      <td className="muted">{c.ports.join(' ') || '—'}</td>
-                      <td className={styles.open}>
-                        {c.state === 'running' && (
-                          <OpenApp
-                            name={c.name}
-                            port={ports[c.name]}
-                            routes={routes[c.name]}
-                            className={styles.openApp}
-                          />
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div ref={listRef} className={styles.scroll}>
+            {view === 'cards' ? (
+              <div className={styles.cards}>
+                {shown.map((c) => (
+                  <ServiceTile
+                    key={c.id}
+                    container={c}
+                    stats={stats[c.id]}
+                    port={ports[c.name]}
+                    routes={routes[c.name]}
+                    details
+                  />
+                ))}
+              </div>
+            ) : (
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th className={styles.status}>Status</th>
+                    <th>CPU</th>
+                    <th>Memory</th>
+                    <th className={styles.more}>Image</th>
+                    <th className={styles.more}>Ports</th>
+                    <th className={styles.open}>Open</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((c) => {
+                    const s = containerStatus(c)
+                    const st = stats[c.id]
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <Link to="/apps/$name" params={{ name: c.name }} className={styles.rowLink} data-nav-item>
+                            <Led tone={s.tone} label={s.label} />
+                            {c.name}
+                          </Link>
+                        </td>
+                        <td className={`muted ${styles.status}`}>{c.status}</td>
+                        <td>{st ? formatPercent(st.cpu) : '—'}</td>
+                        <td>{st ? formatBytes(st.memUsed) : '—'}</td>
+                        <td className={`muted ${styles.image} ${styles.more}`}>{c.image}</td>
+                        <td className={`muted ${styles.more}`}>{c.ports.join(' ') || '—'}</td>
+                        <td className={styles.open}>
+                          {c.state === 'running' && (
+                            <OpenApp
+                              name={c.name}
+                              port={ports[c.name]}
+                              routes={routes[c.name]}
+                              className={styles.openApp}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
             {shown.length === 0 && <p className="muted">No apps match “{filter}”.</p>}
           </div>
         )}

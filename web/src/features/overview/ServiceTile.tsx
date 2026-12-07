@@ -10,17 +10,20 @@ import { containerStatus } from '../apps/status'
 import styles from './ServiceTile.module.css'
 
 /** Dashboard tile for one container. The tile links to its detail page; the
- *  corner icons open the app's own web UI, at each address it has. */
+ *  corner icons open the app's own web UI, at each address it has. With
+ *  details, it also shows the container's status, image and ports. */
 export function ServiceTile({
   container: c,
   stats,
   port,
   routes,
+  details,
 }: {
   container: Container
   stats?: LiveStats
   port?: string
   routes?: AppRoute[]
+  details?: boolean
 }) {
   const status = containerStatus(c)
   return (
@@ -43,6 +46,13 @@ export function ServiceTile({
           </span>
         ) : (
           <span className={styles.meta}>{status.label}</span>
+        )}
+        {details && (
+          <span className={styles.details}>
+            <span>{c.status}</span>
+            <span>{c.image}</span>
+            {c.ports.length > 0 && <span>{c.ports.join(' ')}</span>}
+          </span>
         )}
         <span className={styles.hint} aria-hidden="true">
           ↵ details
