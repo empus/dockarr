@@ -1,8 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { usePlexActivity, useTautulliOn } from '../../api/plexStats'
+import { diskTone, usedPct, useStorage } from '../../api/storage'
 import { useAuthStatus, useContainers, useSignOut } from '../../api/queries'
 import { useStats } from '../../api/useStats'
-import { formatBytes, formatPercent } from '../../lib/format'
+import { formatBytes, formatPercent, formatRate, formatSize } from '../../lib/format'
 import { toggleMode, useMode } from '../../lib/theme'
 import { useScrollHide } from '../../lib/useScrollHide'
 import { Icon } from '../ui/Icon'
@@ -13,7 +14,8 @@ import { Tooltip } from '../ui/Tooltip'
 import styles from './TopBar.module.css'
 
 /**
- * The bar above every page: search, how the stack is doing, and the account
+ * The bar above every page: search, how the stack is doing (apps running,
+ * CPU, memory, network, how full the media share is, Plex streams), and the account
  * menu (your account, light or dark mode, shortcuts, signing out). It tucks away while scrolling down and comes
  * back on the way up.
  */
@@ -31,6 +33,11 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
   const running = containers.filter((c) => c.state === 'running').length
   const cpu = stats.reduce((n, s) => n + s.cpu, 0)
   const mem = stats.reduce((n, s) => n + s.memUsed, 0)
+  const rx = stats.reduce((n, s) => n + s.rxRate, 0)
+  const tx = stats.reduce((n, s) => n + s.txRate, 0)
+  const storage = useStorage().data
+  const share = storage?.share
+  const sharePct = share ? usedPct(share) : 0
   const tone = containers.length === 0 ? 'off' : running === containers.length ? 'ok' : 'warn'
   const user = auth?.user
   const other = mode === 'dark' ? 'light' : 'dark'
@@ -65,6 +72,22 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
           <span className="label">Mem</span>
           <span className="mono">{formatBytes(mem)}</span>
         </span>
+        <span className={`${styles.stat} ${styles.wide}`} title="The apps' network traffic">
+          <span className="label">Net</span>
+          <span className="mono">
+            ↓{formatRate(rx)} ↑{formatRate(tx)}
+          </span>
+        </span>
+        {share && storage && (
+          <Link to="/storage" className={styles.stat} title={`${formatSize(share.free)} free on the media share`}>
+            <Led
+              tone={diskTone(sharePct, storage.warnPct, storage.fullPct)}
+              label={`Media share ${formatPercent(sharePct)} full`}
+            />
+            <span className={styles.wide}>Share</span>
+            <span className="mono">{formatPercent(sharePct)}</span>
+          </Link>
+        )}
         {plexOn && (
           <Link to="/stats" className={styles.stat}>
             <Icon name="play" size={12} />

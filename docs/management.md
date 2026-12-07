@@ -138,7 +138,7 @@ dockarr adds each tuner to Plex at this server's LAN address (Tunarr's port 8000
 
 ## Overview
 
-Every page has a header with search (`⌘K`), how many apps are running (it links to Apps), the apps' CPU and memory, and, with Tautulli on, how many Plex streams are playing (it links to Statistics). Its right side is your avatar, which opens the account menu: **Account** (`g u`), switching light or dark mode (`L`), keyboard shortcuts and sign out. **Account** is also at the bottom of the sidebar, above **Collapse**: your appearance (theme and density), password and passkeys. The header slides away while you scroll down and comes back when you scroll up. **Collapse** at the bottom of the sidebar, or `[`, folds the sidebar to icons.
+Every page has a header with search (`⌘K`), how many apps are running (it links to Apps), the apps' CPU and memory, their network traffic down and up (live, every 3 seconds), how full the media share is (with a light that turns amber and red at the share's warning levels; it links to Storage), and, with Tautulli on, how many Plex streams are playing (it links to Statistics). Its right side is your avatar, which opens the account menu: **Account** (`g u`), switching light or dark mode (`L`), keyboard shortcuts and sign out. **Account** is also at the bottom of the sidebar, above **Collapse**: your appearance (theme and density), password and passkeys. The header slides away while you scroll down and comes back when you scroll up. **Collapse** at the bottom of the sidebar, or `[`, folds the sidebar to icons.
 
 The landing page shows:
 
