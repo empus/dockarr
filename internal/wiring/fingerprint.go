@@ -11,7 +11,7 @@ import (
 )
 
 // unwired are shared settings Wire doesn't send to the apps.
-var unwired = []string{"tz", "domain", "cloudflare_api_token", "lan_ip", "dockarr_subdomain", "plex_subdomain",
+var unwired = []string{"tz", "cloudflare_api_token", "lan_ip", "dockarr_subdomain", "plex_subdomain",
 	"scratch_dir", "scratch_pause_pct", "scratch_resume_pct"}
 
 // Fingerprint identifies the settings Wire sends to the apps: the shared

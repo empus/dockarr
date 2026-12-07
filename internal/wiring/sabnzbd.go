@@ -12,8 +12,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/empus/dockarr/internal/stack"
 )
 
 const sabnzbd = "sabnzbd"
@@ -111,6 +114,9 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 			return fmt.Errorf("category %s: %w", cat, err)
 		}
 	}
+	if err := r.sabNames(ctx, out, s); err != nil {
+		return err
+	}
 	v := r.cfg.Services[sabnzbd].Values
 	if v["server_host"] == "" {
 		fmt.Fprintln(out, "  no Usenet server yet; enter yours in Setup → Usenet")
@@ -120,6 +126,62 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 	return s.set(ctx, "servers", "name", v["server_host"], "displayname", v["server_host"], "host", v["server_host"],
 		"port", v["server_port"], "username", v["server_username"], "password", v["server_password"],
 		"connections", v["server_connections"], "ssl", "1", "enable", "1")
+}
+
+// SABnzbd answers only to names in its host_whitelist (unless it has a web
+// login), to stop DNS rebinding. Its names on the domain, which Traefik
+// passes on, are added to it; names already there are kept.
+
+// sabHosts are SABnzbd's names on the domain, e.g. sabnzbd.example.com.
+func (r *run) sabHosts() []string {
+	var out []string
+	for _, rt := range stack.Routes(r.Stack.Catalog(), r.cfg, r.Stack.Paths()) {
+		if rt.ID == sabnzbd {
+			out = append(out, rt.Host)
+		}
+	}
+	return out
+}
+
+// sabWhitelist reads SABnzbd's host_whitelist.
+func sabWhitelist(ctx context.Context, s sabAPI) ([]string, error) {
+	var cfg struct {
+		Config struct {
+			Misc struct {
+				HostWhitelist []string `json:"host_whitelist"`
+			} `json:"misc"`
+		} `json:"config"`
+	}
+	q := url.Values{"mode": {"get_config"}, "section": {"misc"}, "keyword": {"host_whitelist"}}
+	if err := s.call(ctx, q, &cfg); err != nil {
+		return nil, fmt.Errorf("read SABnzbd's allowed names: %w", err)
+	}
+	return cfg.Config.Misc.HostWhitelist, nil
+}
+
+// missingNames returns the hosts not in list, whatever their case.
+func missingNames(list, hosts []string) []string {
+	var out []string
+	for _, h := range hosts {
+		if !slices.ContainsFunc(list, func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), h) }) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// sabNames lets SABnzbd answer at its names on the domain.
+func (r *run) sabNames(ctx context.Context, out io.Writer, s sabAPI) error {
+	list, err := sabWhitelist(ctx, s)
+	if err != nil {
+		return err
+	}
+	add := missingNames(list, r.sabHosts())
+	if len(add) == 0 {
+		return nil
+	}
+	fmt.Fprintf(out, "  answering at %s\n", strings.Join(add, ", "))
+	return s.set(ctx, "misc", "keyword", "host_whitelist", "value", strings.Join(append(list, add...), ", "))
 }
 
 // sabClient points a Sonarr or Radarr download client at SABnzbd.
@@ -176,6 +238,14 @@ func (w *Wirer) CheckSab(ctx context.Context, folders Folders) Finding {
 		c.fail("finished downloads go to %s, not %s", cfg.Config.Misc.CompleteDir, done)
 	} else {
 		c.good("finished downloads in " + done)
+	}
+	switch list, err := sabWhitelist(ctx, sabAPI{r.HTTP, base, key}); {
+	case err != nil:
+		c.fail("%v", err)
+	case len(missingNames(list, r.sabHosts())) > 0:
+		c.fail("refuses its names %s (not in its allowed host names)", strings.Join(missingNames(list, r.sabHosts()), ", "))
+	case len(r.sabHosts()) > 0:
+		c.good("answers at " + strings.Join(r.sabHosts(), ", "))
 	}
 	host := r.cfg.Services[sabnzbd].Values["server_host"]
 	switch {

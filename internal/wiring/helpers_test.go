@@ -227,14 +227,19 @@ func TestWireSab(t *testing.T) {
 			rw.Write([]byte(`{"error":"API Key Incorrect"}`))
 			return
 		}
-		if q.Get("mode") == "set_config" {
+		switch q.Get("mode") {
+		case "set_config":
 			set[q.Get("section")+"/"+q.Get("keyword")+q.Get("name")] = q.Encode()
+		case "get_config":
+			rw.Write([]byte(`{"config":{"misc":{"host_whitelist":["sabnzbd"]}}}`))
+			return
 		}
 		rw.Write([]byte(`{"version":"5.1.3"}`))
 	}))
 	defer srv.Close()
 	on := true
-	stk.UpdateService(ctx, sabnzbd, &on, map[string]string{"port_8080": port(srv), "server_host": "news.example.com", "server_password": "usenetpw"})
+	stk.UpdateService(ctx, sabnzbd, &on, map[string]string{"port_8080": port(srv), "server_host": "news.example.com", "server_password": "usenetpw", "aliases": "nzb"})
+	stk.UpdateGlobal(ctx, map[string]string{"domain": "example.com"})
 	os.MkdirAll(filepath.Join(dir, "appdata", sabnzbd), 0o755)
 	os.WriteFile(filepath.Join(dir, "appdata", sabnzbd, "sabnzbd.ini"), []byte("[misc]\nnzb_key = x\napi_key = sabkey\n"), 0o600)
 	r, _ := w.start(ctx, func(_ context.Context, rel string) string { return rel })
@@ -244,6 +249,10 @@ func TestWireSab(t *testing.T) {
 	}
 	if !strings.Contains(set["misc/download_dir"], "value=%2Fscratch%2Fusenet") || !strings.Contains(set["misc/complete_dir"], "value=%2Fdata%2Fusenet") {
 		t.Errorf("folders: %v", set)
+	}
+	// Traefik passes on its names, which SABnzbd refuses unless they're allowed.
+	if s := set["misc/host_whitelist"]; !strings.Contains(s, "value=sabnzbd%2C+sabnzbd.example.com%2C+nzb.example.com") {
+		t.Errorf("host_whitelist: %q", s)
 	}
 	if s := set["servers/news.example.com"]; !strings.Contains(s, "password=usenetpw") || !strings.Contains(s, "ssl=1") || !strings.Contains(s, "port=563") {
 		t.Errorf("server: %q", s)

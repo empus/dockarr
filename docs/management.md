@@ -65,7 +65,7 @@ Steps link to each app's own web UI. Sign in to any of them with the app login.
 
 dockarr sets up the apps so they work together without configuring them by hand. It does this in step 8 (and the Usenet and Plex steps) and again after every **Apply** that touches an app, so a changed setting (a new password, a renamed folder) reaches every app.
 
-Some settings only reach the apps this way and change nothing in `compose.yaml`: the library folders, categories and recycle bin, SABnzbd's Usenet server, Bazarr's OpenSubtitles login, qBittorrent's download limit, and Sonarr's and Radarr's **Rename** settings. After you change one, the Stack page (and the app's Settings tab) says so and offers **Connect apps** (`w`), which sends them to the running apps without restarting anything. dockarr notes what it last sent, so it knows. qBittorrent's login and folders are written to its config file while it's stopped, so they change only with **Deploy and configure** in Setup → qBittorrent.
+Some settings only reach the apps this way and change nothing in `compose.yaml`: the library folders, categories and recycle bin, SABnzbd's Usenet server and the names it answers to on your domain, Bazarr's OpenSubtitles login, qBittorrent's download limit, and Sonarr's and Radarr's **Rename** settings. After you change one, the Stack page (and the app's Settings tab) says so and offers **Connect apps** (`w`), which sends them to the running apps without restarting anything. dockarr notes what it last sent, so it knows. qBittorrent's login and folders are written to its config file while it's stopped, so they change only with **Deploy and configure** in Setup → qBittorrent.
 
 | App | What dockarr sets |
 |---|---|
