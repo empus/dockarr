@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -82,9 +83,11 @@ func (c *Client) List(ctx context.Context) ([]Container, error) {
 		if s.Health != nil {
 			ct.Health = string(s.Health.Status)
 		}
+		// Docker lists a port once per address family (0.0.0.0 and ::).
 		for _, p := range s.Ports {
-			if p.PublicPort != 0 {
-				ct.Ports = append(ct.Ports, fmt.Sprintf("%d:%d/%s", p.PublicPort, p.PrivatePort, p.Type))
+			port := fmt.Sprintf("%d:%d/%s", p.PublicPort, p.PrivatePort, p.Type)
+			if p.PublicPort != 0 && !slices.Contains(ct.Ports, port) {
+				ct.Ports = append(ct.Ports, port)
 			}
 		}
 		out = append(out, ct)
