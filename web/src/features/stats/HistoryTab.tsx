@@ -9,6 +9,7 @@ import {
 } from '../../api/plexStats'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Kbd } from '../../components/ui/Kbd'
 import { Panel } from '../../components/ui/Panel'
 import { Segmented } from '../../components/ui/Segmented'
 import table from '../../components/ui/Table.module.css'
@@ -81,7 +82,12 @@ export function HistoryTab({ range }: { range: StatsRange }) {
   return (
     <Panel title={`History · ${data ? formatCount(data.total) : '…'} plays`}>
       <div className={styles.filters}>
-        <Segmented label="Media type" value={f.type} options={types} onChange={(type) => set({ type })} />
+        <div className={styles.filter}>
+          <span className="label" aria-hidden="true">
+            Type
+          </span>
+          <Segmented label="Media type" value={f.type} options={types} onChange={(type) => set({ type })} />
+        </div>
         <label className={styles.filter}>
           <span className="label">User</span>
           <select className={fields.input} value={f.user} onChange={(e) => set({ user: e.target.value })}>
@@ -93,14 +99,16 @@ export function HistoryTab({ range }: { range: StatsRange }) {
             ))}
           </select>
         </label>
-        <label className={styles.filter}>
-          <span className="label">Search</span>
+        <label className={`${styles.filter} ${styles.search}`}>
+          <span className="label">
+            Search <Kbd keys="/" />
+          </span>
           <input
             id="history-search"
             className={fields.input}
             type="search"
             value={text}
-            placeholder="Title, user, player…  /"
+            placeholder="Title, user or player"
             maxLength={100}
             onChange={(e) => setText(e.target.value)}
           />

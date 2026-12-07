@@ -112,13 +112,14 @@ export function StepView({
   const finalState = states[states.length - 1]
   const mountState = states[forms.length]
 
-  // The one thing to do next: the action a check asks for, or the main
-  // action until it has worked, or else running the checks.
+  // The one thing to do next, shown in orange until the step is done: the
+  // action a check asks for, or the main action until it has worked, or
+  // else running the checks.
   const main =
-    finalState !== 'current'
+    finalState === 'done'
       ? undefined
       : (actions.find((a) => wanted.has(a.action)) ?? (step.checkedAt && failing.length === 0 ? undefined : actions[0]))
-  const checkFirst = !ownsActions && finalState === 'current' && !main
+  const checkFirst = !ownsActions && finalState !== 'done' && !main
 
   useHotkeys([
     { keys: 'c', label: 'Run checks', group: 'Setup', run: () => !busy && recheck() },
@@ -154,7 +155,7 @@ export function StepView({
       {links.length > 0 && (
         <nav className={styles.row} aria-label="Open the apps">
           {links.map((l) => (
-            <a key={l.name} className={buttonClass('ghost')} href={l.url} target="_blank" rel="noreferrer">
+            <a key={l.name} className={buttonClass()} href={l.url} target="_blank" rel="noreferrer">
               Open {l.name} <Icon name="external" size={14} />
             </a>
           ))}

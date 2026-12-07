@@ -60,7 +60,7 @@
 
 .hint {
   position: absolute;
-  right: 42px;
+  left: 16px;
   bottom: 12px;
   color: var(--focus);
   font: 11px var(--font-mono);

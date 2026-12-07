@@ -254,16 +254,26 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gap);
+  gap: var(--gap) 16px;
   align-items: flex-end;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .filter {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 180px;
+}
+
+.filter select,
+.filter input {
+  min-height: var(--control-h);
+}
+
+.search {
+  flex: 1 1 340px;
+  max-width: 560px;
 }
 
 .pager {
