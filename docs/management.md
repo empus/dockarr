@@ -159,6 +159,19 @@ Every chart has a **Table** button that shows its numbers as a table. Hover a ch
 
 The charts are built from up to 100,000 plays per range; a longer history shows a note and leaves the oldest out. Tautulli's top lists and the History tab filter by date in Tautulli's own time zone, so with the browser in another one their edges can differ from the charts' by a few hours.
 
+## Backups
+
+**Backups** (`g b`; on a phone, through Search) keeps a copy of every app's data and dockarr's own database.
+
+- **Daily**, at 4am by default: each app is stopped for the moment its folder is read, so its databases are consistent, then started again. An app other apps share the network of (gluetun) is read while it runs. dockarr's database is copied while it runs.
+- **What's left out:** caches, logs and artwork the apps download again (Plex's *Metadata* and *Media*, Sonarr's and Radarr's *MediaCover*, the apps' own *Backups* folders).
+- **Where:** on this server in `/opt/dockarr/backups/<app>/`, and a copy in `backups/dockarr/` on the data share (change or turn off the copy in *Schedule*). The newest 7 of each app's are kept in both places; older ones are removed. dockarr never touches other files in those folders.
+- **Back up now** (`b`) backs up everything; **Back up** on a row backs up that app only.
+- **Restore…** lists an app's backups. Restoring one backs up the app's current data first (so you can go back), stops it, puts its folder back as it was, keeps what backups leave out, and starts it again. Anything the app did since that backup is undone.
+- A backup that fails is sent as a [notification](#notifications).
+
+**dockarr's own database** isn't restored from the page, since dockarr is using it. To restore it, stop dockarr, copy `dockarr-<time>.db` over `/opt/dockarr/dockarr.db`, and start it. Its secrets are sealed with `/opt/dockarr/secret.key`, which isn't backed up (a copy next to the database would unseal them): keep your own copy of it somewhere safe.
+
 ## Self-heal
 
 Every minute dockarr repairs what commonly breaks a running stack after a VPN blip or a restart. It only acts once it has confirmed the cause is gone, and the Overview lists what it did.
@@ -287,7 +300,7 @@ Press `?` anywhere to see the shortcuts active on the current screen. Every shor
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
-| `g o` / `g w` / `g a` / `g c` / `g t` / `g s` | Go to Overview / Setup / Apps / Statistics / Stack / Settings |
+| `g o` / `g w` / `g a` / `g q` / `g c` / `g b` / `g t` / `g s` | Go to Overview / Setup / Apps / Downloads / Statistics / Backups / Stack / Settings |
 | `j` `k` (or `↓` `↑`) | Move through tiles and lists |
 | `↵` | Open the focused item |
 | `1`–`9` | Focus a numbered panel (on app pages, `1`/`2`/`3` switch tabs) |

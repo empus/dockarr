@@ -20,6 +20,8 @@ type Paths struct {
 	Dir         string // stack directory as dockarr sees it, e.g. /config/stack
 	AppData     string // app data directory as dockarr sees it, e.g. /config/appdata
 	HostAppData string // the same directory as the Docker host sees it, e.g. /opt/dockarr/appdata
+	Backups     string // backups directory as dockarr sees it, e.g. /config/backups
+	HostBackups string // the same directory as the Docker host sees it
 	// Self is dockarr's web UI as the stack's containers reach it, e.g.
 	// http://host.docker.internal:8484, so it gets a name on the domain too.
 	// Empty when dockarr serves HTTPS with its own certificate.

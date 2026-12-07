@@ -11,6 +11,10 @@ ports:
   - {container: 9696, host: 9696, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
+backup_exclude:
+  - "Backups"
+  - "Sentry"
+  - "logs"
 needs_global: [app_password]
 env:
   # Fixed here, so they can't drift: dockarr wires the apps with this key.

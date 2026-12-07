@@ -60,6 +60,9 @@ func (s *Service) containerState(ctx context.Context, name string) (status, heal
 		return "", "", fmt.Errorf("%s is not deployed", name)
 	}
 	f := strings.Fields(out)
+	if len(f) == 0 {
+		return "", "", fmt.Errorf("%s has no state", name)
+	}
 	if len(f) == 1 {
 		return f[0], "", nil
 	}

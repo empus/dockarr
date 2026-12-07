@@ -259,22 +259,12 @@ func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io
 			return nil, err
 		}
 	}
-	if !s.busy.TryLock() {
-		if r := s.Running(); r != nil {
-			return nil, fmt.Errorf("%w (%s: %s, for %s); wait for it to finish", ErrBusy, r.Step, r.Action, time.Since(r.Since).Round(time.Second))
-		}
-		return nil, ErrBusy
+	release, err := s.reserve(step, name)
+	if err != nil {
+		return nil, err
 	}
-	s.mu.Lock()
-	s.running = &Running{Step: step, Action: name, Since: time.Now()}
-	s.mu.Unlock()
 	return func(ctx context.Context, w io.Writer) error {
-		defer func() {
-			s.mu.Lock()
-			s.running = nil
-			s.mu.Unlock()
-			s.busy.Unlock()
-		}()
+		defer release()
 		e, err := s.env(ctx)
 		if err != nil {
 			return err
@@ -298,6 +288,26 @@ func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io
 			fmt.Fprintf(w, "[%s] %s %s\n", c.Status, c.Label, c.Detail)
 		}
 		return actErr
+	}, nil
+}
+
+// reserve marks a setup task as running, or fails with ErrBusy while
+// another one is. Call release when it's done.
+func (s *Service) reserve(step, action string) (release func(), err error) {
+	if !s.busy.TryLock() {
+		if r := s.Running(); r != nil {
+			return nil, fmt.Errorf("%w (%s: %s, for %s); wait for it to finish", ErrBusy, r.Step, r.Action, time.Since(r.Since).Round(time.Second))
+		}
+		return nil, ErrBusy
+	}
+	s.mu.Lock()
+	s.running = &Running{Step: step, Action: action, Since: time.Now()}
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.running = nil
+		s.mu.Unlock()
+		s.busy.Unlock()
 	}, nil
 }
 

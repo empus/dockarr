@@ -15,6 +15,16 @@ volumes:
   - {source: appdata, target: /config}
   # Read-only: Plex never changes your media.
   - {source: data, target: /data, read_only: true}
+backup_exclude:
+  - "Library/Application Support/Plex Media Server/Cache"
+  - "Library/Application Support/Plex Media Server/Codecs"
+  - "Library/Application Support/Plex Media Server/Crash Reports"
+  - "Library/Application Support/Plex Media Server/Diagnostics"
+  - "Library/Application Support/Plex Media Server/Drivers"
+  - "Library/Application Support/Plex Media Server/Logs"
+  - "Library/Application Support/Plex Media Server/Media"
+  - "Library/Application Support/Plex Media Server/Metadata"
+  - "Library/Application Support/Plex Media Server/Updates"
 env:
   VERSION: docker
   # Signs the new server in to your Plex account on its first start. dockarr

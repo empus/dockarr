@@ -1,3 +1,4 @@
+import { BackupsPage } from '../features/backups/BackupsPage'
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { useAuthStatus } from '../api/queries'
 import { AppShell } from '../components/layout/AppShell'
@@ -71,6 +72,7 @@ const routes = [
     component: StackPage,
     validateSearch: (s: Record<string, unknown>): { cat?: string } => (typeof s.cat === 'string' ? { cat: s.cat } : {}),
   }),
+  createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
 ] as const
 

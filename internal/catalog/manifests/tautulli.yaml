@@ -11,6 +11,10 @@ ports:
   - {container: 8181, host: 8181, name: Web UI}
 volumes:
   - {source: appdata, target: /config}
+backup_exclude:
+  - "backups"
+  - "cache"
+  - "logs"
 needs_global: [plex_token, plex_host, app_password]
 settings:
   - {key: api_key, label: API key, type: secret, generate: true, help: dockarr reads your Plex statistics with it. Generated for you.}

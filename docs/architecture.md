@@ -90,7 +90,7 @@ internal/
   notify/              alerts to a Discord webhook and Pushover
   host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec
   secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
+  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, backup and backup_share (backups), guard (scratch guard), connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
   wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, sabnzbd.go, plex.go (Plex notifications), seerr.go, maintenance.go (qbit_manage, Cleanuparr), quality.go (Recyclarr's sync, the quality profile check and moving the library to it), indexers.go, indexer_form.go, indexer_edit.go, indexer_check.go, indexer_errors.go (Prowlarr indexers), livetv.go (Live TV in Plex), tunarr.go, dispatcharr.go, iptv.go (IPTV sources), mediamtx.go (live streams), heal.go (clearing backoff)
   stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), routes.go (domain routes), vpn.go (VPN routing), ini.go (INI patches), hash.go (pbkdf2 template func), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
   sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
@@ -400,6 +400,23 @@ The Statistics page reads Tautulli's API v2 (`internal/tautulli`). Tautulli read
 | `GET /api/stats/activity` | What's streaming now |
 
 They answer 404 while Tautulli is off, 409 before it has its key, and 502 when Tautulli can't be reached or refuses. The web UI draws its own SVG charts (no chart library) with series colours from `--series-1`…`--series-5`, chosen for colour-blind separation on every theme's surfaces in light and dark mode; each colour stays with what it shows (movies are always `--series-1`).
+
+## Backups
+
+`setup/backup.go` and `setup/backup_share.go`. Backups live in `<config>/backups/<app>/` (`stack.Paths.Backups`, and `HostBackups` for bind mounts), named `<app>-<YYYYMMDD-HHMMSS>.tar.gz`, or `dockarr-<time>.db` for dockarr's database. Only files matching that pattern are listed or pruned.
+
+- **An app** that's on and has an app data folder: stopped (`docker stop`) unless other services share its network (`stack.Manager.HasSharers`), packed by a helper container (`tar -czf` with the manifest's `backup_exclude` paths, to a `.part` file then renamed), and started again only if it was running.
+- **dockarr's database:** `store.Store.Backup`, SQLite's online backup API (`modernc.org/sqlite`'s `NewBackup`), so dockarr keeps running.
+- **Pruning** keeps the newest `backup_keep` per app.
+- **The share copy** runs as the stack user (`host.As` with the share and the backups folder mounted; directly on a Mac). It creates the missing parts of `backup_share_dir` one by one (matching existing names case-insensitively), copies each new file through a `.part` file, and prunes the same way.
+- **Restore** checks the file name against the app and the folder, backs the app up first, stops it, and in a helper container unpacks the backup to `.<app>.restoring`, moves the excluded paths over from the current folder, swaps the folders and removes the old one.
+- **Scheduling:** `Service.RunBackups` checks every minute; at `backup_hour` with `backup_daily` on, it runs once a day (`backup.last` holds the date). Backups and restores take the setup task lock, so they don't overlap setup tasks, and self-heal waits. A scheduled failure is sent as a notification.
+
+| API | |
+|---|---|
+| `GET /api/backups` | The backups on this server, newest first |
+| `POST /api/backups/run` `{apps?}` | Back up now (a task) |
+| `POST /api/backups/restore` `{app, file}` | Restore (a task) |
 
 ## Self-heal
 

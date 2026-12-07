@@ -78,5 +78,9 @@ type Store interface {
 	// SaveSettings upserts put and removes del in one transaction.
 	SaveSettings(ctx context.Context, put []Setting, del []string) error
 
+	// Backup writes a consistent copy of the whole database to a new file at
+	// path, while the app keeps running.
+	Backup(ctx context.Context, path string) error
+
 	Close() error
 }

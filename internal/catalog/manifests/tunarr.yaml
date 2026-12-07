@@ -15,6 +15,8 @@ volumes:
   - {source: appdata, target: /config/tunarr}
   # Read-only: Tunarr plays your files from the share and never changes them.
   - {source: data, target: /data, read_only: true}
+backup_exclude:
+  - "logs"
 notes: >-
   Setup → Live TV adds your Plex libraries to it, reads files straight from the share, and adds it to Plex as a tuner
   with its guide. Channels are made in Tunarr itself. Without a GPU it transcodes at 720p, which most CPUs keep up

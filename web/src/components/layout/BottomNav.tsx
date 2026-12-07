@@ -5,7 +5,7 @@ import styles from './BottomNav.module.css'
 
 /** Phone navigation: shown instead of the sidebar on narrow screens. */
 export function BottomNav({ onSearch }: { onSearch: () => void }) {
-  const navItems = useNavItems()
+  const navItems = useNavItems().filter((i) => !i.notOnPhone)
   return (
     <nav aria-label="Primary" className={styles.bar}>
       {navItems.map((item) => (
