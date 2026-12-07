@@ -115,9 +115,30 @@ func (s *Server) registerStack() {
 	huma.Register(s.api, huma.Operation{
 		OperationID: "get-stack-plan", Method: http.MethodGet, Path: "/api/stack/plan", Tags: tags,
 		Summary: "What applying would change", Security: secured,
-	}, func(ctx context.Context, _ *struct{}) (*struct{ Body stack.Plan }, error) {
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body planView }, error) {
 		p, err := s.Stack.Plan(ctx)
-		return &struct{ Body stack.Plan }{p}, err
+		if err != nil {
+			return nil, err
+		}
+		out := &struct{ Body planView }{planView{Plan: p}}
+		if s.Setup != nil {
+			if out.Body.Unsent, err = s.Setup.Unsent(ctx); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "connect-apps", Method: http.MethodPost, Path: "/api/stack/connect", Tags: tags,
+		Summary:       "Send the current settings to the running apps, without restarting them",
+		Security:      secured,
+		DefaultStatus: http.StatusAccepted,
+	}, func(ctx context.Context, _ *struct{}) (*taskOutput, error) {
+		if s.Setup == nil {
+			return nil, huma.Error503ServiceUnavailable("setup isn't available")
+		}
+		return s.startTask("Connect apps", s.Setup.Connect), nil
 	})
 
 	huma.Register(s.api, huma.Operation{
@@ -160,6 +181,13 @@ func (s *Server) startTask(name string, run func(context.Context, io.Writer) err
 	out := &taskOutput{}
 	out.Body.TaskID = s.Tasks.Start(name, run)
 	return out
+}
+
+// planView is the plan, plus whether settings changed that only reach the
+// apps by connecting them (Unsent), which applying doesn't show.
+type planView struct {
+	stack.Plan
+	Unsent bool `json:"unsent" doc:"Settings changed since dockarr last sent them to the apps; connect the apps to send them"`
 }
 
 func views(settings []catalog.Setting, values map[string]string, stored map[string]bool) []SettingView {

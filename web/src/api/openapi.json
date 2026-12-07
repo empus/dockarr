@@ -1489,13 +1489,13 @@
         ],
         "type": "object"
       },
-      "Plan": {
+      "PlanView": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/api/schemas/Plan.json"
+              "https://example.com/api/schemas/PlanView.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -1523,9 +1523,14 @@
               "$ref": "#/components/schemas/Issue"
             },
             "type": "array"
+          },
+          "unsent": {
+            "description": "Settings changed since dockarr last sent them to the apps; connect the apps to send them",
+            "type": "boolean"
           }
         },
         "required": [
+          "unsent",
           "changes",
           "issues",
           "diff",
@@ -4811,6 +4816,42 @@
         ]
       }
     },
+    "/api/stack/connect": {
+      "post": {
+        "operationId": "connect-apps",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Send the current settings to the running apps, without restarting them",
+        "tags": [
+          "stack"
+        ]
+      }
+    },
     "/api/stack/global": {
       "put": {
         "operationId": "update-stack-global",
@@ -4868,7 +4909,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Plan"
+                  "$ref": "#/components/schemas/PlanView"
                 }
               }
             },

@@ -14,7 +14,7 @@ func (s *Service) deployUsenet(ctx context.Context, w io.Writer, e *env, _ Input
 	if err := s.deploy(ctx, w, e, "sabnzbd"); err != nil {
 		return err
 	}
-	return s.wirer.Wire(ctx, w, s.folders(e))
+	return s.wire(ctx, w, e)
 }
 
 func (s *Service) checkUsenet(ctx context.Context, _ io.Writer, e *env) []Check {

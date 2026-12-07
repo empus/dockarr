@@ -10,7 +10,7 @@ import { Led } from '../../components/ui/Led'
 import { OpenApp } from '../../components/ui/OpenApp'
 import { Switch } from '../../components/ui/Switch'
 import { containerStatus } from '../apps/status'
-import { SettingsForm } from './SettingsForm'
+import { ServiceSettings } from './ServiceSettings'
 import styles from './ServiceRow.module.css'
 
 type Change = Plan['changes'][number]
@@ -94,15 +94,7 @@ export function ServiceRow({
         ))}
       {open && (
         <div className={styles.settings}>
-          {svc.notes && <p className={styles.notes}>{svc.notes}</p>}
-          {svc.settings.length > 0 && (
-            <SettingsForm
-              settings={svc.settings}
-              saving={save.isPending}
-              error={save.error?.message}
-              onSave={(values) => save.mutate({ id: svc.id, values })}
-            />
-          )}
+          <ServiceSettings svc={svc} />
         </div>
       )}
     </li>

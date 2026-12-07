@@ -1,0 +1,65 @@
+package setup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/empus/dockarr/internal/wiring"
+)
+
+// What dockarr last sent the apps, so it can tell when settings changed
+// since: settings that only reach the apps by connecting them (folders,
+// categories, the recycle bin, logins to other services) make no compose
+// change, so applying doesn't notice them.
+const (
+	wiredKey = "wiring.fingerprint" // the settings the apps were last connected with
+	qbitKey  = "qbit.fingerprint"   // qBittorrent's settings last sent to it
+)
+
+// Connect sends the current settings to the running apps: it connects them,
+// as after an apply, and syncs qBittorrent. It restarts nothing.
+func (s *Service) Connect(ctx context.Context, w io.Writer) error {
+	return errors.Join(s.Wire(ctx, w), s.SyncQbit(ctx, w))
+}
+
+// Unsent reports whether settings changed since dockarr last sent them to
+// the apps. Before it first has (during setup), it reports false.
+func (s *Service) Unsent(ctx context.Context) (bool, error) {
+	e, err := s.env(ctx)
+	if err != nil {
+		return false, err
+	}
+	for key, now := range map[string]string{wiredKey: wiring.Fingerprint(e.cfg), qbitKey: qbitFingerprint(e)} {
+		last, err := s.stored(ctx, key)
+		if err != nil {
+			return false, err
+		}
+		if last != "" && last != now {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// wire connects the apps and notes the settings it used.
+func (s *Service) wire(ctx context.Context, w io.Writer, e *env) error {
+	if err := s.wirer.Wire(ctx, w, s.folders(e)); err != nil {
+		return err
+	}
+	s.note(ctx, w, wiredKey, wiring.Fingerprint(e.cfg))
+	return nil
+}
+
+func qbitFingerprint(e *env) string {
+	return "max_active_downloads=" + e.service(qbit, "max_active_downloads")
+}
+
+// note saves what was sent. Failing to only means Stack may offer to
+// connect the apps again, so it's reported but isn't an error.
+func (s *Service) note(ctx context.Context, w io.Writer, key, value string) {
+	if err := s.saveStored(ctx, key, value); err != nil {
+		fmt.Fprintf(w, "Couldn't note the settings sent: %v\n", err)
+	}
+}

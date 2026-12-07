@@ -18,11 +18,12 @@ type arr struct {
 	root     string // global setting of its library folder
 	category string // global setting of its qBittorrent category
 	field    string // download client field of the category
+	rename   string // naming field that renames imported files
 }
 
 var arrs = map[string]arr{
-	"sonarr": {"tv_dir", "tv_category", "tvCategory"},
-	"radarr": {"movies_dir", "movies_category", "movieCategory"},
+	"sonarr": {"tv_dir", "tv_category", "tvCategory", "renameEpisodes"},
+	"radarr": {"movies_dir", "movies_category", "movieCategory", "renameMovies"},
 }
 
 // client returns an API client for a Servarr app, with the key dockarr gave it.
@@ -67,6 +68,7 @@ func (r *run) wireArr(ctx context.Context, out io.Writer, id string) error {
 		}),
 		r.wirePlex(ctx, out, a, id),
 		r.mediaManagement(ctx, out, a),
+		r.naming(ctx, out, a, id),
 		refreshHealth(ctx, a),
 	)
 }
@@ -164,6 +166,32 @@ func (r *run) mediaManagement(ctx context.Context, out io.Writer, a api) error {
 	return nil
 }
 
+// naming turns renaming of imported files on or off, as the app's Rename
+// setting says (on by default). Files already in the library keep their
+// names: the apps rename only what they import from now on.
+func (r *run) naming(ctx context.Context, out io.Writer, a api, id string) error {
+	field, want := arrs[id].rename, r.cfg.Services[id].Values["rename"] == "true"
+	var n map[string]any
+	if err := a.get(ctx, "/config/naming", &n); err != nil {
+		return fmt.Errorf("naming: %w", err)
+	}
+	if n[field] != want {
+		n[field] = want
+		if err := a.send(ctx, http.MethodPut, fmt.Sprintf("/config/naming/%v", n["id"]), n); err != nil {
+			return fmt.Errorf("naming: %w", err)
+		}
+	}
+	fmt.Fprintf(out, "  renaming imported files %s\n", onOff(want))
+	return nil
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
 func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 	a, err := r.client(id)
 	if err == nil {
@@ -225,6 +253,15 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 		c.fail("file handling changed (hardlinks, permissions or empty folder clean-up)")
 	} else {
 		c.good("recycle bin " + bin)
+	}
+	var n map[string]any
+	want := r.cfg.Services[id].Values["rename"] == "true"
+	if err := a.get(ctx, "/config/naming", &n); err != nil {
+		c.fail("naming: %v", err)
+	} else if n[cfg.rename] != want {
+		c.fail("renaming imported files is %s; its Rename setting says %s", onOff(n[cfg.rename] == true), onOff(want))
+	} else {
+		c.good("renaming " + onOff(want))
 	}
 	r.checkHealth(ctx, c, a)
 }

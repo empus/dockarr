@@ -1,0 +1,38 @@
+package wiring
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/empus/dockarr/internal/stack"
+)
+
+// unwired are shared settings Wire doesn't send to the apps.
+var unwired = []string{"tz", "domain", "cloudflare_api_token", "lan_ip", "dockarr_subdomain", "plex_subdomain",
+	"scratch_dir", "scratch_pause_pct", "scratch_resume_pct"}
+
+// Fingerprint identifies the settings Wire sends to the apps: the shared
+// ones it uses, and whether each app it connects (or connects them to) is
+// on, with its settings. It changes when any of them does.
+func Fingerprint(cfg *stack.Config) string {
+	h := sha256.New()
+	for _, k := range slices.Sorted(maps.Keys(cfg.Global)) {
+		if !slices.Contains(unwired, k) {
+			fmt.Fprintf(h, "%s=%s\n", k, cfg.Global[k])
+		}
+	}
+	for _, id := range append(slices.Clone(wireOrder), "qbittorrent", "flaresolverr", "plex") {
+		sc := cfg.Services[id]
+		if sc == nil {
+			continue
+		}
+		fmt.Fprintf(h, "%s on=%v\n", id, sc.Enabled)
+		for _, k := range slices.Sorted(maps.Keys(sc.Values)) {
+			fmt.Fprintf(h, "%s.%s=%s\n", id, k, sc.Values[k])
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}

@@ -375,3 +375,24 @@ export const stepConfig: Record<string, StepConfig> = {
     links: ['seerr'],
   },
 }
+
+/** The Setup step that sets up each service, for links from its app page. */
+export const serviceStep: Record<string, string> = {
+  gluetun: 'vpn',
+  qbittorrent: 'downloads',
+  sabnzbd: 'usenet',
+  sonarr: 'apps',
+  radarr: 'apps',
+  bazarr: 'apps',
+  flaresolverr: 'apps',
+  unpackerr: 'apps',
+  qbit_manage: 'apps',
+  cleanuparr: 'apps',
+  recyclarr: 'apps',
+  prowlarr: 'indexers',
+  plex: 'plex',
+  tautulli: 'plex',
+  traefik: 'domain',
+  cloudflared: 'domain',
+  seerr: 'requests',
+}

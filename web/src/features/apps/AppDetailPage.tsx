@@ -14,6 +14,7 @@ import { appUrl } from '../../lib/appUrl'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
 import { AppActions } from './AppActions'
+import { AppSettings } from './AppSettings'
 import { LogViewer } from './LogViewer'
 import { containerStatus } from './status'
 import tabStyles from '../../components/ui/Tabs.module.css'
@@ -24,7 +25,10 @@ const open = (url: string) => window.open(url, '_blank')
 const tabs = [
   { id: 'logs', label: 'Logs', keys: '1' },
   { id: 'info', label: 'Info', keys: '2' },
+  { id: 'settings', label: 'Settings', keys: '3' },
 ] as const
+
+const tabSearch = (id: (typeof tabs)[number]['id']) => (id === 'logs' ? {} : { tab: id })
 
 export function AppDetailPage() {
   const { name } = useParams({ from: '/apps/$name' })
@@ -44,7 +48,7 @@ export function AppDetailPage() {
       keys: t.keys,
       label: `${t.label} tab`,
       group: 'App',
-      run: () => navigate({ search: t.id === 'info' ? { tab: 'info' } : {} }),
+      run: () => navigate({ search: tabSearch(t.id) }),
     })),
     { keys: 'o', label: 'Open app UI', group: 'App', run: () => webPort && window.open(appUrl(webPort), '_blank') },
     ...(lan ? [{ keys: 'h', label: 'Open at its HTTPS name', group: 'App', run: () => open(lan.url) }] : []),
@@ -105,7 +109,7 @@ export function AppDetailPage() {
             className={tab === t.id ? `${tabStyles.tab} ${tabStyles.active}` : tabStyles.tab}
             to="/apps/$name"
             params={{ name }}
-            search={t.id === 'info' ? { tab: 'info' } : {}}
+            search={tabSearch(t.id)}
           >
             {t.label} <Kbd keys={t.keys} />
           </Link>
@@ -114,7 +118,13 @@ export function AppDetailPage() {
 
       <div className={wide && tab === 'logs' ? `${styles.body} ${styles.wide}` : styles.body}>
         <div className={styles.primary}>
-          {tab === 'logs' ? <LogViewer name={c.name} wide={wide} onWide={setWide} /> : <InfoPanel c={c} />}
+          {tab === 'logs' ? (
+            <LogViewer name={c.name} wide={wide} onWide={setWide} />
+          ) : tab === 'settings' ? (
+            <AppSettings name={c.name} project={c.project} service={c.service} />
+          ) : (
+            <InfoPanel c={c} />
+          )}
         </div>
         <aside className={styles.side}>
           <Panel index={3} title="Resources">
@@ -140,7 +150,7 @@ export function AppDetailPage() {
               <p className="muted">Not running.</p>
             )}
           </Panel>
-          {tab === 'logs' && <InfoPanel c={c} />}
+          {tab !== 'info' && <InfoPanel c={c} />}
         </aside>
       </div>
     </>

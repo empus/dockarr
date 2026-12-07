@@ -37,7 +37,7 @@ func (s *Service) Wire(ctx context.Context, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return s.wirer.Wire(ctx, w, s.folders(e))
+	return s.wire(ctx, w, e)
 }
 
 // deployApps deploys the enabled apps (applying any pending changes,
@@ -49,7 +49,7 @@ func (s *Service) deployApps(ctx context.Context, w io.Writer, e *env, _ Input) 
 	if err := s.deploy(ctx, w, e, appServices...); err != nil {
 		return err
 	}
-	return s.wirer.Wire(ctx, w, s.folders(e))
+	return s.wire(ctx, w, e)
 }
 
 // deploy applies the pending changes of those of ids that are enabled, and

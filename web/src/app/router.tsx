@@ -41,7 +41,8 @@ const routes = [
     getParentRoute: () => root,
     path: '/apps/$name',
     component: AppDetailPage,
-    validateSearch: (s: Record<string, unknown>): { tab?: 'info' } => (s.tab === 'info' ? { tab: 'info' } : {}),
+    validateSearch: (s: Record<string, unknown>): { tab?: 'info' | 'settings' } =>
+      s.tab === 'info' || s.tab === 'settings' ? { tab: s.tab } : {},
   }),
   createRoute({
     getParentRoute: () => root,
