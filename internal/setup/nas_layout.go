@@ -200,6 +200,43 @@ func parseFolders(out string) []folder {
 	return fs
 }
 
+// shareFolder fills the mount and reboot checks with media on a NAS. It
+// reports false, and why, when the share isn't mounted.
+func (s *Service) shareFolder(ctx context.Context, w io.Writer, dir string, mount, fstab *Check) (string, bool) {
+	src, fstype, inFstab, err := s.shareMount(ctx, w, dir)
+	switch {
+	case err != nil:
+		mount.Status, mount.Detail = Fail, "can't check mounts: "+err.Error()
+		fstab.Status = Skip
+		return "unknown", false
+	case src == "":
+		mount.Status, mount.Detail = Fail, "nothing is mounted at "+dir+". Enter the NAS details to mount it, or, if your media is on this machine, set Where your media lives to that."
+		if s.mac() {
+			mount.Detail += " Or mount it in Finder and set the data share to its folder in /Volumes."
+		}
+		fstab.Status = Skip
+		if inFstab != "" {
+			mount.Detail, mount.Fix = "it's in /etc/fstab ("+inFstab+") but not mounted. Check the NAS, then run: sudo mount "+dir, ""
+		}
+		return "needs the share mounted", false
+	case strings.HasPrefix(fstype, "nfs") || fstype == "cifs" || fstype == "smb3" || fstype == "smbfs":
+		mount.Status, mount.Detail, mount.Fix = OK, src+" ("+fstype+")", ""
+	default:
+		mount.Status, mount.Detail, mount.Fix = Warn, "a local "+fstype+" filesystem ("+src+"), not a network share. If your media is meant to be on this machine, set Where your media lives to that.", ""
+	}
+	switch {
+	case s.mac():
+		s.macStartupCheck(ctx, fstab, src, fstype, dir)
+	case inFstab == "":
+		fstab.Status, fstab.Detail = Warn, "not in /etc/fstab, so it won't be mounted after a reboot"
+	case !s.dockerWaitsFor(ctx, w, dir):
+		fstab.Status, fstab.Detail, fstab.Fix = Warn, "listed in /etc/fstab, but after a reboot Docker may start the apps before it's mounted", "startup"
+	default:
+		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab, and Docker waits for it at boot"
+	}
+	return "", true
+}
+
 func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	dir := e.global("data_dir")
 	mount := Check{ID: "mount", Label: "Share mounted at " + dir, Fix: "mount"}
@@ -222,41 +259,17 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		return result()
 	}
 
-	src, fstype, inFstab, err := s.shareMount(ctx, w, dir)
-	switch {
-	case err != nil:
-		mount.Status, mount.Detail = Fail, "can't check mounts: "+err.Error()
-		fstab.Status = Skip
-		return skipAll("unknown")
-	case src == "":
-		mount.Status, mount.Detail = Fail, "nothing is mounted at "+dir+". Enter the NAS details to mount it."
-		if s.mac() {
-			mount.Detail += " Or mount it in Finder and set the data share to its folder in /Volumes."
+	if e.local() {
+		if !s.localFolder(ctx, w, e, &mount, &fstab) {
+			return skipAll("needs the data folder")
 		}
-		fstab.Status = Skip
-		if inFstab != "" {
-			mount.Detail, mount.Fix = "it's in /etc/fstab ("+inFstab+") but not mounted. Check the NAS, then run: sudo mount "+dir, ""
-		}
-		return skipAll("needs the share mounted")
-	case strings.HasPrefix(fstype, "nfs") || fstype == "cifs" || fstype == "smb3" || fstype == "smbfs":
-		mount.Status, mount.Detail, mount.Fix = OK, src+" ("+fstype+")", ""
-	default:
-		mount.Status, mount.Detail, mount.Fix = Warn, "a local "+fstype+" filesystem ("+src+"), not a network share", ""
-	}
-	switch {
-	case s.mac():
-		s.macStartupCheck(ctx, &fstab, src, fstype, dir)
-	case inFstab == "":
-		fstab.Status, fstab.Detail = Warn, "not in /etc/fstab, so it won't be mounted after a reboot"
-	case !s.dockerWaitsForShare(ctx, w, dir):
-		fstab.Status, fstab.Detail, fstab.Fix = Warn, "listed in /etc/fstab, but after a reboot Docker may start the apps before it's mounted", "startup"
-	default:
-		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab, and Docker waits for it at boot"
+	} else if why, ok := s.shareFolder(ctx, w, dir, &mount, &fstab); !ok {
+		return skipAll(why)
 	}
 
 	if err := s.probeShare(ctx, w, e); errors.Is(err, errShareStuck) {
 		skipAll("the share isn't accepting writes")
-		checks[2].Status, checks[2].Detail = Fail, stuckDetail
+		checks[2].Status, checks[2].Detail = Fail, stuckDetail(e)
 		return result()
 	}
 	out, err := s.onShare(ctx, w, e, nasScript(e))
@@ -294,16 +307,16 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	case owner == "":
 		checks[5].Status, checks[5].Detail = Skip, "no test file"
 	case s.mac():
-		checks[5].Status, checks[5].Detail = OK, "the NAS stores new files as "+owner+"; Docker Desktop shows them to containers as your Mac user"
+		checks[5].Status, checks[5].Detail = OK, e.storage()+" stores new files as "+owner+"; Docker Desktop shows them to containers as your Mac user"
 	case owner == e.user:
 		checks[5].Status, checks[5].Detail = OK, "new files are owned by "+owner
 	default:
 		s.setShareOwner(owner)
 		checks[5].Status, checks[5].Fix = Warn, "owner"
-		checks[5].Detail = "the NAS stores every new file as " + owner + ", whoever writes it, so the apps (" + e.user + ") wouldn't own what they write. Use the NAS's owner runs the stack as " + owner + "."
+		checks[5].Detail = e.storage() + " stores every new file as " + owner + ", whoever writes it, so the apps (" + e.user + ") wouldn't own what they write. Run as that owner switches the stack to " + owner + "."
 		if checks[1].Status == Fail && ownerFixes(owner, folders) {
 			checks[1].Fix = "owner"
-			checks[1].Detail += " Or use the NAS's owner, " + owner + ", which owns them or shares their group."
+			checks[1].Detail += " Or run as " + owner + ", which owns them or shares their group."
 		}
 	}
 	if total, free, ok := parseDF(t["df"]); ok {
@@ -355,7 +368,7 @@ func folderChecks(layoutC, access *Check, fs []folder, user string) {
 	if len(readOnly) > 0 {
 		access.Status = Fail
 		access.Detail = "not writable by " + user + ": " + strings.Join(readOnly, ", ") +
-			". dockarr never changes existing folders: set PUID/PGID to their owner, or fix permissions on the NAS."
+			". dockarr never changes existing folders: set PUID/PGID to their owner, or fix their permissions."
 	}
 }
 
@@ -363,6 +376,14 @@ func folderChecks(layoutC, access *Check, fs []folder, user string) {
 // they get the same owner as everything the apps write). Existing folders,
 // whatever their name's case, are left exactly as they are.
 func (s *Service) prepareNAS(ctx context.Context, w io.Writer, e *env, _ Input) error {
+	if e.local() {
+		if err := s.createLocalFolder(ctx, w, e); err != nil {
+			return err
+		}
+	}
+	if err := s.dataReady(ctx, e); err != nil {
+		return err
+	}
 	fmt.Fprintf(w, "Creating missing folders in %s as %s; existing ones are left alone\n", e.global("data_dir"), e.user)
 	_, err := s.onShare(ctx, w, e, resolveFn+`
 for p in `+quoted(layout(e))+`; do

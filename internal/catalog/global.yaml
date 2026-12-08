@@ -38,12 +38,19 @@
   default: "95"
   required: true
   help: They turn red at this level.
+- key: media_storage
+  label: Where your media lives
+  type: enum
+  default: nas
+  options: [nas, local]
+  option_labels: {nas: On a NAS (a network share), local: On this machine (a local disk or folder)}
+  help: On a NAS, dockarr mounts the share for you (or uses one already mounted). On this machine, it uses the folder as it is and never mounts anything.
 - key: data_dir
-  label: Data share (host path)
+  label: Data folder (host path)
   type: path
   default: /data
   required: true
-  help: Where the NAS share is mounted on the host. Holds the torrents, usenet and library folders below, so hardlinks work. Mounted at /data in every container.
+  help: Where the NAS share is mounted, or the local folder. Holds the torrents, usenet and library folders below, on one filesystem so hardlinks work. Mounted at /data in every container.
 - key: torrents_dir
   label: Torrents folder
   type: relpath
@@ -110,7 +117,7 @@
   default: unifi
   options: [none, unifi, truenas, unraid, synology]
   option_labels: {none: Don't monitor the NAS, unifi: UniFi UNAS, truenas: TrueNAS, unraid: Unraid, synology: Synology}
-  help: dockarr reads the NAS's pools, disks and health through its API, shows them on the Storage page and tells you when something's wrong. It only reads.
+  help: dockarr reads the NAS's pools, disks and health through its API, shows them on the Storage page and tells you when something's wrong. It only reads. With media on this machine, it stays off until you enter a NAS address, e.g. when dockarr runs on the NAS itself.
 - key: nas_url
   label: NAS address
   type: string
@@ -240,10 +247,10 @@
   required: true
   help: How many of each app's backups to keep, on this server and on the share. Older ones are removed.
 - key: backup_share
-  label: Copy backups to the share
+  label: Copy backups to the data folder
   type: bool
   default: "true"
-  help: A copy on the data share survives losing this server.
+  help: A copy on the NAS share survives losing this server. With media on this machine, the copy is only on another disk if the data folder is.
 - key: backup_share_dir
   label: Folder on the share
   type: relpath

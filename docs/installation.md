@@ -2,6 +2,8 @@
 
 dockarr runs on a **Linux machine with Docker**, ideally a dedicated VM, or on a **Mac with Docker Desktop** for trying it out. One script installs it on either, along with everything it needs.
 
+Your media can live **on a NAS** (dockarr mounts its NFS share) or **on this machine** (a local disk or folder, used as it is with nothing mounted). You choose in Settings → Media share.
+
 ## Requirements
 
 Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts inside unprivileged LXC containers is fragile.
@@ -13,7 +15,7 @@ Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts in
 | RAM | 8 GB (6 GB minimum) | |
 | Disk 1 — system | 48–64 GB | OS, images, app databases, local backups |
 | Disk 2 — scratch | 100–150 GB on NVMe | Downloads in progress only ([scratch disk](#scratch-disk)) |
-| Network | On the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network. Live TV, when on, uses 8000 (Tunarr), 9191 (Dispatcharr), and 1935, 8554 and 8888 (MediaMTX) |
+| Network | On the same LAN as the NAS, if you use one | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network. Live TV, when on, uses 8000 (Tunarr), 9191 (Dispatcharr), and 1935, 8554 and 8888 (MediaMTX) |
 
 **Proxmox settings for the scratch disk:** `discard=on`, `ssd=1`, `iothread=1`, and `backup=0` (leave it out of vzdump backups).
 
@@ -94,7 +96,8 @@ A Linux VM remains the place for the real stack; the Mac is for trying dockarr o
 After signing in, open **Settings**: its guided setup walks through every step ([details](management.md#settings)). Before you start, have these ready:
 
 - **The scratch disk** mounted on the host (next section).
-- **NFS turned on for the share on your NAS**, with this VM's IP allowed. NFS has no username or password: the NAS lets each machine in by its IP. On a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then on the shared drive (e.g. `media`) turn NFS on, choose a squash mode (*Collaborative / All Squash* is recommended) and add the VM's IP. In the wizard, **Find exports** lists the paths the NAS exports and the IPs each one allows. On a UNAS with NFS v4 on, the path is `/var/nfs/shared/<drive name>`. dockarr mounts it and adds it to `/etc/fstab` for you.
+- **Where your media lives.** With media on this machine, have the disk mounted (in `/etc/fstab`, like the [scratch disk](#scratch-disk)) and choose **On this machine** in the Media share step. dockarr then uses the folder as it is, creates it if it's missing (its parent must exist), and skips everything about the NAS below. A disk of its own is best, so the library can't fill the system disk. If your own Plex runs on another machine, that machine needs to reach the folder (over SMB or NFS from this one); dockarr doesn't set that up, and the Plex step warns about it.
+- **With media on a NAS: NFS turned on for the share**, with this VM's IP allowed. NFS has no username or password: the NAS lets each machine in by its IP. On a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then on the shared drive (e.g. `media`) turn NFS on, choose a squash mode (*Collaborative / All Squash* is recommended) and add the VM's IP. In the wizard, **Find exports** lists the paths the NAS exports and the IPs each one allows. On a UNAS with NFS v4 on, the path is `/var/nfs/shared/<drive name>`. dockarr mounts it and adds it to `/etc/fstab` for you.
 - **The folder names on that share**, if you already have some. By default dockarr uses `torrents/` for finished downloads, with `torrents/tv/` and `torrents/movies/` for qBittorrent's TV and movie categories, `tv/` and `movies/` for the library, and `usenet/` when SABnzbd is on, all at the top of the share. Change them on the setup page to match what you have, e.g. `media/TV Shows`. dockarr uses existing folders as they are, matching names case-insensitively, and leaves any other folders (`downloads/`, `music/`, `torrents/incomplete/`…) alone. Downloads in progress go to the scratch disk, not the share.
 - **Optional, to monitor the NAS itself:** an API key. On a UniFi UNAS: UniFi OS (the UNAS's own address) → Settings → Control Plane → Integrations → **Create API key**. dockarr only reads with it: Drive's pools, disks and system data. It can't see the shares' contents, the users or the notifications. UniFi OS uses its own HTTPS certificate, so turn on **Skip certificate verification** in the step. Ubiquiti doesn't publish this API, so a UniFi Drive update could change it; dockarr then says it can't read the NAS rather than reporting a false problem. On TrueNAS (25.04 or later): create a user for dockarr with the **Read-Only Administrator** role, sign in as it, and create an API key (user menu → **API Keys**); enter the user's name and the key. Use an `https://` address: TrueNAS revokes a key sent without HTTPS. On Unraid (7.2 or later, or earlier with the Unraid Connect plugin): Settings → Management Access → **API Keys**, create a key with the **Viewer** role, which can only read. On Synology (DSM 7), which has no API keys: create a user for dockarr (Control Panel → User & Group), add it to the **administrators** group (DSM shows storage only to them), deny it every application but DSM, and leave two-step verification off for it, since dockarr can't answer a code. Enter its username and password, and the address with DSM's HTTPS port, like `https://192.168.1.20:5001`. dockarr reads it every 15 minutes, so the disks can sleep in between. A wrong password isn't tried again until you change it, since DSM's Auto Block blocks an IP after repeated failed sign-ins.
 - **An app login:** a username (default `admin`) and password you'll use for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr. dockarr sets it in each of them.
@@ -131,9 +134,10 @@ Everything comes back on its own:
 | dockarr | `restart: unless-stopped` | The login item (`io.dockarr.dockarr`), after you log in |
 | The media stack | `restart: unless-stopped` on every app | The same, once Docker Desktop is up |
 | NAS share | `/etc/fstab` entry (`_netdev,nofail`), and Docker waits for it at boot | Launch daemon `io.dockarr.media-share`, retrying until the network is up |
+| Media on a local disk | Your `/etc/fstab` entry; with `nofail`, Docker waits for it too (see below) | macOS mounts it when it's connected |
 | Scratch disk | Your `/etc/fstab` entry ([above](#scratch-disk)) | A folder on the Mac |
 
-On Linux, **Mount** in the Media share step adds the share to `/etc/fstab` and a drop-in (`/etc/systemd/system/docker.service.d/dockarr-media-share.conf`) that starts Docker after the share is mounted, so the apps never see an empty folder. If the NAS is down at boot, Docker still starts once the mount gives up. The step's **Mounted again after a reboot** check confirms both, and **Mount at startup** (`u`) adds the drop-in for a share mounted before dockarr did this.
+On Linux, **Mount** in the Media share step adds the share to `/etc/fstab` and a drop-in (`/etc/systemd/system/docker.service.d/dockarr-media-share.conf`) that starts Docker after the share is mounted, so the apps never see an empty folder. If the NAS is down at boot, Docker still starts once the mount gives up. The step's **Mounted again after a reboot** check confirms both, and **Mount at startup** (`u`) adds the drop-in for a share mounted before dockarr did this. With media on this machine, the same check looks at the disk that holds the data folder: on the system disk there's nothing to wait for; on its own disk it should be in `/etc/fstab`, and with `nofail` the same fix makes Docker wait for it.
 
 To check, reboot and open dockarr: the Overview should show every app running, and Settings → Media share should pass its checks.
 
@@ -152,7 +156,7 @@ To check, reboot and open dockarr: the Overview should show every app running, a
 | `appdata/<app>/` | Each app's own configuration and database, owned by PUID:PGID |
 | `tls/` | Optional HTTPS certificate (see below) |
 
-The media share and scratch disk are separate host paths, `/data` and `/scratch` by default. Mount them on the host before applying the stack, and change them in **Settings → Scratch disk** and **Settings → Media share** if yours differ.
+The data folder (the NAS share or a local folder) and the scratch disk are host paths, `/data` and `/scratch` by default. Change them in **Settings → Media share** and **Settings → Scratch disk** if yours differ. dockarr refuses to deploy apps that use them until they exist (and, with media on a NAS, until the share is mounted), so Docker never creates them empty on the system disk.
 
 > **Keep the admin UI on your LAN or VPN.** Anyone who controls dockarr controls Docker on the host. Never expose port 8484 to the internet or through the Cloudflare Tunnel. Reach it remotely through your own VPN (Twingate, Tailscale, WireGuard…).
 

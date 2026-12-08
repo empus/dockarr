@@ -8,7 +8,7 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ## What it does
 
-- **Guided setup:** checks the host, mounts your NAS, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.
+- **Guided setup:** checks the host, mounts your NAS share or uses a local disk, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.
 - **Wires the apps together:** download clients, indexers, library folders, quality profiles, subtitles, Plex and Seerr, with no copying of API keys.
 - **Keeps it running:** self-heal for the VPN and stalled downloads, alerts to Discord or Pushover, daily backups, and app updates with rollback.
 - **Day to day:** a live dashboard, downloads, requests, Plex statistics and logs, on desktop or phone.
@@ -17,7 +17,7 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ## Install
 
-You need a machine on the same network as your NAS. A Linux VM is best for the real stack (4 vCPU, 8 GB RAM, a second disk for downloads); see [requirements](docs/installation.md#requirements).
+Your media can be on a NAS or on the machine itself. A Linux VM is best for the real stack (4 vCPU, 8 GB RAM, a second disk for downloads); see [requirements](docs/installation.md#requirements).
 
 <details open>
 <summary><b>Linux</b> (Debian or Ubuntu)</summary>

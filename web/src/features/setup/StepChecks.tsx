@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
 import { CheckList } from './CheckList'
-import type { StepAction } from './steps'
+import type { StepAction } from './stepTypes'
 import styles from './SettingsPage.module.css'
 
 /**

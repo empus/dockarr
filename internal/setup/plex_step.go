@@ -310,6 +310,15 @@ func (s *Service) startPlex(ctx context.Context, w io.Writer, e *env) error {
 	return nil
 }
 
+// thisMachine reports whether host names the machine dockarr runs on.
+func thisMachine(e *env, host string) bool {
+	switch host {
+	case "localhost", "127.0.0.1", "::1", "host.docker.internal", e.global("lan_ip"):
+		return true
+	}
+	return false
+}
+
 func (s *Service) checkPlex(ctx context.Context, _ io.Writer, e *env) []Check {
 	acct := Check{ID: "account", Label: "Plex account", Status: Fail, Detail: "sign in with Plex", Fix: "signin"}
 	st, err := s.Plex(ctx)
@@ -381,6 +390,13 @@ func (s *Service) checkPlex(ctx context.Context, _ io.Writer, e *env) []Check {
 		if plexInStack(e) {
 			lib.Fix = "connect"
 		}
+	}
+	if h := e.global("plex_host"); e.local() && !plexInStack(e) && !thisMachine(e, h) {
+		if lib.Status == OK {
+			lib.Status = Warn
+		}
+		lib.Detail += "\nYour media is on this machine, so Plex on " + h + " can only play it if this machine shares the data folder with it " +
+			"(over SMB or NFS) and its libraries point there. dockarr doesn't set that up."
 	}
 	out = append(out, lib)
 	if sc := e.cfg.Services["tautulli"]; sc != nil && sc.Enabled {

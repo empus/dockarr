@@ -123,6 +123,7 @@ func run() error {
 
 	wirer := wiring.New(stk, host.CLI{})
 	wizard := setup.New(st, stk, host.CLI{}, machine(), wirer)
+	stk.Preflight = wizard.Preflight
 	hub := downloads.New(wirer.Access)
 	healer := heal.New(wizard, wirer, hub)
 	go healer.Run(ctx)

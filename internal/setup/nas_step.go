@@ -62,6 +62,9 @@ fi
 // mountNAS adds the share to /etc/fstab (after a test mount) and mounts it.
 // It refuses to touch an existing fstab entry or mount for the folder.
 func (s *Service) mountNAS(ctx context.Context, w io.Writer, e *env, in Input) error {
+	if e.local() {
+		return &InputError{"your media is set to this machine, so there's nothing to mount. Set Where your media lives to a NAS to mount a share."}
+	}
 	mount := s.mountNASLinux
 	if s.mac() {
 		mount = s.mountNASMac
@@ -94,19 +97,22 @@ const dockerAfterShare = `if command -v systemctl >/dev/null 2>&1 && [ -d /etc/s
   echo "Docker now starts after $t is mounted at boot" >&2
 fi`
 
-// dockerWaitsForShare reports whether Docker is set to start after dir is
-// mounted (see dockerAfterShare). Hosts without systemd count as yes.
-func (s *Service) dockerWaitsForShare(ctx context.Context, w io.Writer, dir string) bool {
+// dockerWaitsFor reports whether Docker is set to start after the mount at
+// dir (see dockerAfterShare). Hosts without systemd count as yes.
+func (s *Service) dockerWaitsFor(ctx context.Context, w io.Writer, dir string) bool {
 	out, err := s.machine.Shell(ctx, w, `command -v systemctl >/dev/null 2>&1 || { echo yes; exit 0; }
 grep -qF -- "$(systemd-escape --path --suffix=mount `+host.Quote(dir)+`)" `+dockerDropIn+` 2>/dev/null && echo yes || echo no`)
 	return err == nil && strings.TrimSpace(out) == "yes"
 }
 
-// startupNASLinux sets Docker to start after the share at boot, for a share
-// that's already in /etc/fstab (mounted before dockarr did this).
+// startupNASLinux sets Docker to start after the disk or share holding dir
+// is mounted at boot, for one that's already in /etc/fstab (a share mounted
+// before dockarr did this, or a local disk).
 func (s *Service) startupNASLinux(ctx context.Context, w io.Writer, dir string) error {
-	_, err := s.machine.Shell(ctx, w, `t=`+host.Quote(dir)+`
-awk -v t="$t" '$1 !~ /^#/ && $2 == t {f=1} END {exit !f}' /etc/fstab || { echo "$t isn't in /etc/fstab. Use Mount first." >&2; exit 1; }
+	_, err := s.machine.Shell(ctx, w, `d=`+host.Quote(dir)+`
+t=$(findmnt -n -r -o TARGET --target "$d")
+if [ -z "$t" ] || [ "$t" = / ]; then echo "$d is on the system disk, which is always there at boot." >&2; exit 1; fi
+awk -v t="$t" '$1 !~ /^#/ && $2 == t {f=1} END {exit !f}' /etc/fstab || { echo "$t isn't in /etc/fstab. Mount the share with dockarr, or add the disk to /etc/fstab, first." >&2; exit 1; }
 `+dockerAfterShare)
 	return err
 }

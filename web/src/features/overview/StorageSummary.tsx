@@ -24,7 +24,7 @@ export function StorageSummary() {
   const stuck = data.stuck && (
     <span className={styles.line}>
       <Led tone="err" label="Not accepting writes" /> Not accepting writes since {formatClock(data.stuck)}: check the
-      NAS. Apps writing to it wait until it answers.
+      NAS or disk. Apps writing to it wait until it answers.
     </span>
   )
   const nasLine = nas && (

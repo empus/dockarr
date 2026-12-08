@@ -30,7 +30,16 @@ var probeTimeout = 30 * time.Second
 // until it does.
 var errShareStuck = errors.New("the share isn't answering")
 
-const stuckDetail = "the share didn't take an empty test file within 30 seconds, so the NAS isn't accepting writes. " +
+// stuckDetail explains a share or disk that stopped taking writes.
+func stuckDetail(e *env) string {
+	if e.local() {
+		return "the data folder didn't take an empty test file within 30 seconds, so its disk isn't accepting writes. " +
+			"Check the disk (is it full, read-only or failing? dmesg shows disk errors)."
+	}
+	return stuckNAS
+}
+
+const stuckNAS = "the share didn't take an empty test file within 30 seconds, so the NAS isn't accepting writes. " +
 	"Check the NAS (its pools, disks and file service) or restart it. On a Mac, if it still hangs once the NAS is fine, " +
 	"unmount the share (sudo umount -f) and mount it again."
 
@@ -88,7 +97,7 @@ func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 			return
 		}
 		if now && !stuck {
-			note(shareName, "Not accepting writes: "+stuckDetail+" Apps that write to it hang until it answers.", false)
+			note(shareName, "Not accepting writes: "+stuckDetail(e)+" Apps that write to it hang until it answers.", false)
 		}
 		stuck = now
 	}

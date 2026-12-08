@@ -146,7 +146,11 @@ func (s *Service) shareAlert(ctx context.Context, e *env, d Space, note Note) {
 		if days := s.daysToFull(ctx, d); days != nil {
 			msg += fmt.Sprintf(" At the last month's rate it's full in about %d days.", *days)
 		}
-		note(shareName, msg+" Free some space, or give the share more room on the NAS.", false)
+		more := " Free some space, or give the share more room on the NAS."
+		if e.local() {
+			more = " Free some space, or move the data folder to a bigger disk."
+		}
+		note(shareName, msg+more, false)
 	case now == 0 && was > 0:
 		note(shareName, fmt.Sprintf("Below %d%% full again: %s free.", warn, formatBytes(d.Free)), true)
 	}

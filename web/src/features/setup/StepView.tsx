@@ -125,6 +125,8 @@ export function StepView({
   const panelState = panelLast ? states[states.length - 1] : states[forms.length]
   const mounted = step.checks.find((c) => c.id === 'mount')
   const dataDir = stack.global.find((s) => s.key === 'data_dir')?.value ?? '/data'
+  // Media on this machine: nothing is mounted, so there's no share to describe.
+  const localMedia = stack.global.find((s) => s.key === 'media_storage')?.value === 'local'
 
   // The one thing to do next, shown in orange: the action a check asks for
   // (a warning's too, though it doesn't stop the step), or the main action
@@ -214,7 +216,7 @@ export function StepView({
                 ))}
               </div>
             )}
-            {f.mount && <ShareSource check={mounted} dir={dataDir} />}
+            {f.mount && !localMedia && <ShareSource check={mounted} dir={dataDir} />}
             <SettingsForm
               settings={f.settings}
               all={f.svc?.settings ?? stack.global}

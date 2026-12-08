@@ -109,7 +109,7 @@ func TestNASMountAndChecks(t *testing.T) {
 	if err := run(t, s, "nas", "startup", Input{}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(startupScript, "t='/data'") || !strings.Contains(startupScript, "After=remote-fs.target %s") {
+	if !strings.Contains(startupScript, "d='/data'") || !strings.Contains(startupScript, "After=remote-fs.target %s") {
 		t.Errorf("startup script = %s", startupScript)
 	}
 	run(t, s, "nas", "check", Input{})

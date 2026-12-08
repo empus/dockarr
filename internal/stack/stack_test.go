@@ -259,3 +259,24 @@ func TestBusyAndValidation(t *testing.T) {
 		t.Fatalf("update of undeployed service: err = %v", err)
 	}
 }
+
+func TestPreflightStopsDeploy(t *testing.T) {
+	m, r, _ := setup(t)
+	if err := m.UpdateService(context.Background(), "vpn", nil, map[string]string{"key": "s3cret"}); err != nil {
+		t.Fatal(err)
+	}
+	var uses [][]string
+	m.Preflight = func(_ context.Context, u []string) error {
+		uses = append(uses, u)
+		return errors.New("the data folder is missing")
+	}
+	if err := apply(t, m, "torrent"); err == nil || len(r.calls) != 0 {
+		t.Fatalf("apply with a missing folder: err = %v, compose calls = %v", err, r.calls)
+	}
+	if len(uses) != 1 || strings.Join(uses[0], ",") != "data_dir,scratch_dir" {
+		t.Fatalf("preflight uses = %v", uses)
+	}
+	if err := apply(t, m, "media"); err != nil || len(uses) != 1 {
+		t.Fatalf("an app without host folders: err = %v, preflight calls = %d", err, len(uses))
+	}
+}
