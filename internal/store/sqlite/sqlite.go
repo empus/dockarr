@@ -35,6 +35,15 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 	db.SetMaxOpenConns(1) // one writer; avoids SQLITE_BUSY under concurrent requests
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	// Password hashes and passkeys: owner only. WAL files inherit this mode.
+	if err := os.Chmod(path, 0o600); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("protect the database: %w", err)
+	}
 	if err := upgrade(ctx, db); err != nil {
 		db.Close()
 		return nil, err

@@ -1,6 +1,6 @@
 # dockarr — build plan
 
-Status: approved · Phases 0–4 complete, Phase 5 built · updated 2026-12-07
+Status: approved · Phases 0–4 complete, Phase 5 built, Phases 6–7 started · updated 2026-12-08
 
 dockarr is a self-hosted web app that installs, wires together, monitors and manages an *arr media stack on Docker. Plex runs on another machine. Everything is configured from the browser: a setup wizard first, then settings pages.
 
@@ -162,7 +162,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with a choice of 1080p profile and file sizes (*Compact 1080p* or TRaSH), Seerr using it and moving the library to it, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
 | 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity); a Downloads page (live queue, seeding, wanted, recent). Live TV (Tunarr, Dispatcharr and MediaMTX, set up and registered in Plex, IPTV sources and OBS settings in the step, new channels turned on by self-heal) also landed and works with a real Plex Pass server. Notifications to Discord and Pushover (self-heal problems, app health, the VPN), the scratch disk guard, backups (daily, on the server and the share, restore from the Backups page), updates (checks, update with a backup first, rollback), a Requests page (approve and decline Seerr's requests; Seerr notifies the same Discord and Pushover) and seeding presets (qbit_manage, Cleanuparr's stalled downloads) landed |
-| 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | |
+| 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | Started: `install.sh` (Linux and macOS, prerequisites, start at boot or login, upgrades), MIT licence, CI running `make check`, release tags, a security pass (first-run setup code, cross-origin protection, throttling, security headers, safer mount and backup scripts), Docker waiting for the NAS mount at boot, base images pinned by digest, docs refreshed. Still to do: prebuilt multi-arch images on GHCR, roles, mobile/PWA pass, encrypted backups on the share |
 
 Each phase ends with something running on the VM.
 
@@ -186,14 +186,15 @@ dockarr/
 │   ├── jobs/
 │   └── store/              Store interface; sqlite/ (schema.sql, migrations, sqlc queries)
 ├── web/                    Vite app (built output embedded via go:embed)
-├── deploy/                 install script, dockarr's own compose file
+├── deploy/                 dockarr's own compose file
+├── install.sh              installer and upgrader (Linux, macOS)
 └── docs/
 ```
 
 ## 9. Open items
 
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
-- License choice before any open-source release (MIT vs AGPL-3.0).
+- ✅ License: MIT.
 - Phase 3 left for later: SMB mounts (NFS only today; on a Mac, an SMB share mounted in Finder works). The scratch guard landed in Phase 6.
 - Phase 4 left for later: 4K and anime profiles; per-tracker seeding rules; Bazarr: subtitle languages other than English; public indexers. dockarr joins the stack's network to reach the apps; on a Mac it uses their published ports.
 - Phase 5 left for later: Plex sign-in for Seerr's other users is Seerr's own; the host port check doesn't cover Plex's 32400.

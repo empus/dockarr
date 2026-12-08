@@ -13,6 +13,7 @@ export function AuthPage({ setup }: { setup: boolean }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [setupCode, setSetupCode] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const mismatch = setup && confirm !== '' && confirm !== password
   const error = problem ?? (mismatch ? 'Passwords do not match.' : (signIn.error ?? passkey.error)?.message)
@@ -24,6 +25,7 @@ export function AuthPage({ setup }: { setup: boolean }) {
     if (setup && password.length < 8) return `Password must be at least 8 characters (it has ${password.length}).`
     if (!password) return 'Enter your password.'
     if (setup && confirm !== password) return 'Passwords do not match.'
+    if (setup && !setupCode.trim()) return 'Enter the setup code.'
     return null
   }
 
@@ -31,7 +33,7 @@ export function AuthPage({ setup }: { setup: boolean }) {
     e.preventDefault()
     const p = check()
     setProblem(p)
-    if (!p) signIn.mutate({ username, password })
+    if (!p) signIn.mutate({ username, password, setupCode })
   }
 
   return (
@@ -42,6 +44,25 @@ export function AuthPage({ setup }: { setup: boolean }) {
         </div>
         <h1 className={styles.title}>{setup ? 'Create your admin account' : 'Sign in to dockarr'}</h1>
         {setup && <p className="muted">This is the first run. The account you create here manages the whole stack.</p>}
+
+        {setup && (
+          <Field
+            label={
+              <>
+                Setup code <span className="muted">· printed by the installer and in dockarr's log</span>
+              </>
+            }
+          >
+            <Input
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              required
+              value={setupCode}
+              onChange={(e) => setSetupCode(e.target.value)}
+            />
+          </Field>
+        )}
 
         {passkeys && (
           <>
@@ -55,7 +76,7 @@ export function AuthPage({ setup }: { setup: boolean }) {
         <Field label="Username">
           <Input
             autoComplete="username"
-            autoFocus={!passkeys}
+            autoFocus={!passkeys && !setup}
             required
             minLength={3}
             pattern="[A-Za-z0-9._\-]+"

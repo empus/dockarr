@@ -2619,6 +2619,18 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        SetupInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SetupInputBody.json
+             */
+            readonly $schema?: string;
+            password: string;
+            /** @description The one-time code dockarr prints in its log on first run */
+            setupCode: string;
+            username: string;
+        };
         SetupOutputBody: {
             /**
              * Format: uri
@@ -3395,7 +3407,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CredentialsBody"];
+                "application/json": components["schemas"]["SetupInputBody"];
             };
         };
         responses: {
@@ -3409,6 +3421,15 @@ export interface operations {
                     "application/json": components["schemas"]["UserInfo"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -3420,6 +3441,15 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

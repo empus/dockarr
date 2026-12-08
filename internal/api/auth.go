@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -34,6 +37,14 @@ type credentials struct {
 	Body struct {
 		Username string `json:"username" minLength:"3" maxLength:"64" pattern:"^[A-Za-z0-9._-]+$"`
 		Password string `json:"password" minLength:"8" maxLength:"256"`
+	}
+}
+
+type setupInput struct {
+	Body struct {
+		Username  string `json:"username" minLength:"3" maxLength:"64" pattern:"^[A-Za-z0-9._-]+$"`
+		Password  string `json:"password" minLength:"8" maxLength:"256"`
+		SetupCode string `json:"setupCode" maxLength:"64" doc:"The one-time code dockarr prints in its log on first run"`
 	}
 }
 
@@ -76,8 +87,22 @@ func (s *Server) registerAuth() {
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "auth-setup", Method: http.MethodPost, Path: "/api/auth/setup", Tags: tags,
-		Summary: "Create the first admin account (first run only)", Errors: []int{409},
-	}, func(ctx context.Context, in *credentials) (*sessionOutput, error) {
+		Summary: "Create the first admin account (first run only)", Errors: []int{403, 409, 429},
+	}, func(ctx context.Context, in *setupInput) (*sessionOutput, error) {
+		// Check before hashing, so the open endpoint can't be used to burn CPU.
+		if n, err := s.Store.CountUsers(ctx); err != nil {
+			return nil, err
+		} else if n > 0 {
+			return nil, huma.Error409Conflict("setup has already been completed")
+		}
+		ip := clientIP(ctx)
+		if !s.limiter.Attempt(ip) {
+			return nil, huma.Error429TooManyRequests("too many attempts, try again later")
+		}
+		if s.SetupCode != "" && subtle.ConstantTimeCompare([]byte(strings.ToLower(strings.TrimSpace(in.Body.SetupCode))), []byte(s.SetupCode)) != 1 {
+			return nil, huma.Error403Forbidden("wrong setup code: it's in dockarr's log, and the installer prints it")
+		}
+		s.limiter.Reset(ip)
 		hash, err := auth.HashPassword(in.Body.Password)
 		if err != nil {
 			return nil, err
@@ -89,6 +114,9 @@ func (s *Server) registerAuth() {
 		if err != nil {
 			return nil, err
 		}
+		if s.SetupCodeFile != "" {
+			_ = os.Remove(s.SetupCodeFile) // used up
+		}
 		return s.startSession(ctx, store.User{ID: id, Username: in.Body.Username, Role: "admin"})
 	})
 
@@ -97,19 +125,19 @@ func (s *Server) registerAuth() {
 		Summary: "Sign in", Errors: []int{401, 429},
 	}, func(ctx context.Context, in *credentials) (*sessionOutput, error) {
 		ip := clientIP(ctx)
-		if !s.limiter.Allowed(ip) {
+		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}
 		u, err := s.Store.UserByUsername(ctx, in.Body.Username)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, err
 		}
-		ok := false
+		hash := auth.DummyHash() // an unknown name takes as long as a known one
 		if err == nil {
-			ok, _ = auth.VerifyPassword(in.Body.Password, u.PasswordHash)
+			hash = u.PasswordHash
 		}
-		if !ok {
-			s.limiter.Fail(ip)
+		ok, _ := auth.VerifyPassword(in.Body.Password, hash)
+		if !ok || err != nil {
 			return nil, huma.Error401Unauthorized("invalid username or password")
 		}
 		s.limiter.Reset(ip)
@@ -192,8 +220,8 @@ func userFrom(ctx context.Context) (store.User, bool) {
 	return u, ok
 }
 
-// clientIP is the remote IP without port. dockarr is LAN-only and not meant to
-// sit behind a proxy, so X-Forwarded-For is deliberately ignored.
+// clientIP is the remote IP without port. X-Forwarded-For is deliberately
+// ignored, since anyone can send it. Behind Traefik every browser shares its IP.
 func clientIP(ctx context.Context) string {
 	if r, ok := ctx.Value(remoteAddrKey{}).(string); ok {
 		if host, _, err := net.SplitHostPort(r); err == nil {

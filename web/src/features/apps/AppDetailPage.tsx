@@ -20,7 +20,7 @@ import { containerStatus } from './status'
 import tabStyles from '../../components/ui/Tabs.module.css'
 import styles from './AppDetailPage.module.css'
 
-const open = (url: string) => window.open(url, '_blank')
+const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer')
 
 const tabs = [
   { id: 'logs', label: 'Logs', keys: '1' },
@@ -50,7 +50,7 @@ export function AppDetailPage() {
       group: 'App',
       run: () => navigate({ search: tabSearch(t.id) }),
     })),
-    { keys: 'o', label: 'Open app UI', group: 'App', run: () => webPort && window.open(appUrl(webPort), '_blank') },
+    { keys: 'o', label: 'Open app UI', group: 'App', run: () => webPort && window.open(appUrl(webPort), '_blank', 'noopener,noreferrer') },
     ...(lan ? [{ keys: 'h', label: 'Open at its HTTPS name', group: 'App', run: () => open(lan.url) }] : []),
     ...(pub ? [{ keys: 'p', label: 'Open its public address', group: 'App', run: () => open(pub.url) }] : []),
   ])

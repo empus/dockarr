@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -25,13 +26,33 @@ const (
 
 var errBadHash = errors.New("malformed password hash")
 
+// slots caps concurrent hashing: each argon2id call takes 19 MiB, and the
+// first-run and sign-in endpoints are reachable before signing in.
+var slots = make(chan struct{}, 4)
+
+func acquire() func() {
+	slots <- struct{}{}
+	return func() { <-slots }
+}
+
+// DummyHash is a valid hash of a random password. Checking a password against
+// it when the username doesn't exist makes unknown names take as long as known ones.
+var DummyHash = sync.OnceValue(func() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	h, _ := HashPassword(hex.EncodeToString(b))
+	return h
+})
+
 // HashPassword returns an encoded argon2id hash of password.
 func HashPassword(password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
+	release := acquire()
 	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	release()
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
@@ -58,7 +79,12 @@ func VerifyPassword(password, encoded string) (bool, error) {
 	if err != nil {
 		return false, errBadHash
 	}
+	if m > 256*1024 || t > 10 { // never trust a stored hash to ask for unbounded work
+		return false, errBadHash
+	}
+	release := acquire()
 	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want)))
+	release()
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

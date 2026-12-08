@@ -1,62 +1,85 @@
 # Installation
 
-## Host requirements
+dockarr runs on a **Linux machine with Docker**, ideally a dedicated VM, or on a **Mac with Docker Desktop** for trying it out. One script installs it on either, along with everything it needs.
 
-dockarr is built for a **dedicated Linux VM**. Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts inside unprivileged LXC containers is fragile. It also runs on a **Mac with Docker Desktop** for trying things out ([On a Mac](#on-a-mac)).
+## Requirements
+
+Use a full VM on Proxmox rather than an LXC container: Docker plus NFS mounts inside unprivileged LXC containers is fragile.
 
 | Resource | Recommended | Notes |
 |---|---|---|
-| OS | Debian 13 or Ubuntu 24.04 LTS | Any Linux with Docker Engine 24+ and Compose v2 |
+| OS | Debian 13 or Ubuntu 24.04 LTS | The installer supports Debian, Ubuntu and their derivatives. Other distributions work with Docker Engine 24+ and Compose v2 installed first |
 | vCPU | 4 | Unpacking, qBittorrent, and FlareSolverr's headless Chrome are the heavy parts |
 | RAM | 8 GB (6 GB minimum) | |
 | Disk 1 — system | 48–64 GB | OS, images, app databases, local backups |
-| Disk 2 — scratch | 100–150 GB on NVMe | In-progress downloads only (used from Phase 3) |
-| Network | VirtIO NIC on the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network. Live TV, when on, uses 8000 (Tunarr), 9191 (Dispatcharr), and 1935, 8554 and 8888 (MediaMTX) |
+| Disk 2 — scratch | 100–150 GB on NVMe | Downloads in progress only ([scratch disk](#scratch-disk)) |
+| Network | On the same LAN as the NAS | 2.5 GbE if available. With a domain, Traefik needs ports 80 and 443; Plex in the stack uses 32400 on the host's network. Live TV, when on, uses 8000 (Tunarr), 9191 (Dispatcharr), and 1935, 8554 and 8888 (MediaMTX) |
 
 **Proxmox settings for the scratch disk:** `discard=on`, `ssd=1`, `iothread=1`, and `backup=0` (leave it out of vzdump backups).
 
-## Install Docker
+On a Mac: macOS 14 or later, Apple silicon or Intel, with an administrator account.
 
-Follow Docker's official guide for your distribution: <https://docs.docker.com/engine/install/>. Then check:
+## Install
+
+### Linux
+
+As a user with `sudo` (or as root):
 
 ```sh
-docker version
-docker compose version
+curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-## Install dockarr
+The installer asks before installing anything, then:
 
-dockarr doesn't publish a prebuilt image yet, so build it from source on the host:
+1. installs `git` and `curl` if missing, and **Docker Engine with the Compose plugin** from Docker's own apt repository (Debian, Ubuntu and derivatives);
+2. **enables Docker at boot** (`systemctl enable --now docker`);
+3. clones dockarr into `~/dockarr` and checks out the newest release (`v*` tag), or `main` before the first release;
+4. builds the image and starts the `dockarr` container, with its data in **`/opt/dockarr`**;
+5. prints the address and the one-time **setup code**.
+
+Open `http://<vm-ip>:8484` and create the **admin account**: the setup code, a username, and a password of at least 8 characters. dockarr listens on port **8484**, mounts the Docker socket so it can manage containers, and keeps its data in `/opt/dockarr` (mounted at `/config`).
+
+**Options:** `--data DIR` (data folder, saved in `~/dockarr/deploy/.env`), `--dir DIR` (source folder), `--ref TAG` (a specific version or branch), `--yes` (no questions), `--uninstall`. Pass them after `bash -s --`, e.g. `curl -fsSL …/install.sh | bash -s -- --data /srv/dockarr`. Run `install.sh --help` for the list.
+
+**Without the installer:** install Docker ([docs.docker.com/engine/install](https://docs.docker.com/engine/install/)) and git, run `sudo systemctl enable --now docker`, then:
 
 ```sh
-sudo mkdir -p /opt/dockarr
 git clone https://github.com/empus/dockarr.git ~/dockarr && cd ~/dockarr
-docker compose -f deploy/compose.yaml up -d --build
+sudo docker compose -f deploy/compose.yaml up -d --build
+sudo cat /opt/dockarr/setup-code
 ```
-
-This starts one container, `dockarr`, which:
-
-- listens on port **8484**
-- mounts the Docker socket, so it can see and manage containers
-- stores its data in **`/opt/dockarr`** on the host (mounted at `/config`)
-
-Open `http://<vm-ip>:8484`. On first visit you create the **admin account**: a username and a password of at least 8 characters.
 
 dockarr runs as its own compose project, `dockarr`. The media stack it deploys is a separate project (`dockarr-stack`), so installing, updating or removing dockarr never stops your media apps.
 
-### On a Mac
+### macOS
 
-On macOS, run dockarr natively rather than in a container. In a container its host checks and mounts would see Docker Desktop's Linux VM, not your Mac. You need Docker Desktop, Go 1.27+ and Node 24+:
+On a Mac, dockarr runs natively rather than in a container. In a container, its host checks and mounts would see Docker Desktop's Linux VM, not your Mac. As your own user (not with `sudo`):
 
 ```sh
-git clone https://github.com/empus/dockarr.git && cd dockarr
-make build
-DOCKARR_CONFIG_DIR=$HOME/dockarr ./bin/dockarr
+curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-Then open <http://localhost:8484>. dockarr finds Docker Desktop's socket and CLI on its own. On a Mac, things work differently in a few places:
+The installer asks before installing anything, then:
 
-- **Defaults:** the data share defaults to `/Volumes/media`, the scratch folder to `scratch/` in dockarr's data folder (**Prepare folder** creates it), and PUID/PGID to your Mac user. Settings you already saved keep their values.
+1. installs **Homebrew** if missing, then `git`, **Go** and **Node** (24+) if missing;
+2. installs and opens **Docker Desktop** (accept its terms the first time);
+3. clones dockarr into `~/dockarr`, checks out the newest release and builds it (`make build`);
+4. adds a **login item**, `~/Library/LaunchAgents/io.dockarr.dockarr.plist`, that starts Docker Desktop and then dockarr whenever you log in, and restarts dockarr if it stops;
+5. prints the address and the **setup code**.
+
+Open <http://localhost:8484>. dockarr keeps its data in `~/dockarr-data`, and logs to `~/dockarr-data/dockarr.log`. It finds Docker Desktop's socket and CLI on its own.
+
+**Without the installer:** install Docker Desktop, Go and Node 24+, then:
+
+```sh
+git clone https://github.com/empus/dockarr.git ~/dockarr && cd ~/dockarr
+make build
+DOCKARR_CONFIG_DIR=$HOME/dockarr-data ./bin/dockarr
+```
+
+A few things work differently on a Mac:
+
+- **Defaults:** the data share defaults to `/Volumes/media`, the scratch folder to `scratch/` in dockarr's data folder (`~/dockarr-data`) (**Prepare folder** creates it), and PUID/PGID to your Mac user. Settings you already saved keep their values.
 - **Media share:** allow the Mac's IP for the share on the NAS, as for the VM. **Mount** mounts the NFS share at `/Volumes/<share name>`, makes that folder the data share, and adds a launch daemon (`/Library/LaunchDaemons/io.dockarr.media-share.plist`) that mounts it again at startup, retrying until the network is up. macOS asks for your password once: NAS NFS servers usually accept only privileged ports, which on a Mac need administrator rights. That's also why Finder's *Connect to Server* fails on them with error -5014. You can also mount it in Finder and set the data share to its `/Volumes/…` folder, including over SMB with your NAS username and password (`smb://<nas>/media`), which needs no IP allow list. Whether hardlinks work over SMB depends on the NAS; the wizard tests it. For an NFS share you mounted yourself, **Mount at startup** (`u`) adds the launch daemon. Nothing is written to `/etc/fstab`.
 - **Share tests run on the Mac itself,** not in a container. Docker Desktop's file sharing keeps files open after they're deleted, so on NFS a removed test file would linger as `.nfs.*` until Docker Desktop restarts. The same can happen to files the stack deletes on the share. That's fine for trying dockarr out; it's one more reason to run the real stack on Linux.
 - **Scratch disk:** any folder under `/Users` or `/Volumes`. Docker Desktop shares these with containers by default.
@@ -82,21 +105,37 @@ After signing in, open **Settings**: its guided setup walks through every step (
 
 ### Scratch disk
 
-dockarr doesn't format disks. Add the second disk in Proxmox (see [host requirements](#host-requirements)), then on the VM:
+dockarr doesn't format disks. Add the second disk in Proxmox (see [requirements](#requirements)), then on the VM:
 
 ```sh
 lsblk                                    # find the new, empty disk, e.g. /dev/sdb
 sudo mkfs.ext4 -L scratch /dev/sdb       # erases it
 sudo mkdir -p /scratch
-echo 'LABEL=scratch /scratch ext4 defaults,noatime,discard,nofail 0 2' | sudo tee -a /etc/fstab
+echo 'LABEL=scratch /scratch ext4 defaults,noatime,discard,nofail,x-systemd.before=docker.service 0 2' | sudo tee -a /etc/fstab
 sudo systemctl daemon-reload
 sudo mount /scratch
 findmnt /scratch                         # shows the new disk on /scratch
 ```
 
-Leave out `discard` on a spinning disk. To keep a disk that's already formatted, skip `mkfs` and use `UUID=<uuid>` and its filesystem type from `lsblk -f` in the fstab line. If the Scratch disk step says the folder is on the system disk, the disk isn't mounted there.
+`nofail` lets the VM boot if the disk is missing, and `x-systemd.before=docker.service` makes Docker wait for it, so downloads never land on the system disk. Leave out `discard` on a spinning disk. To keep a disk that's already formatted, skip `mkfs` and use `UUID=<uuid>` and its filesystem type from `lsblk -f` in the fstab line. If the Scratch disk step says the folder is on the system disk, the disk isn't mounted there.
 
-The setup wizard then creates `incomplete/` and hands it to the stack's user.
+The Scratch disk step then creates `incomplete/` and hands it to the stack's user.
+
+## After a reboot
+
+Everything comes back on its own:
+
+| | Linux | macOS |
+|---|---|---|
+| Docker | Enabled at boot by the installer | Started by dockarr's login item |
+| dockarr | `restart: unless-stopped` | The login item (`io.dockarr.dockarr`), after you log in |
+| The media stack | `restart: unless-stopped` on every app | The same, once Docker Desktop is up |
+| NAS share | `/etc/fstab` entry (`_netdev,nofail`), and Docker waits for it at boot | Launch daemon `io.dockarr.media-share`, retrying until the network is up |
+| Scratch disk | Your `/etc/fstab` entry ([above](#scratch-disk)) | A folder on the Mac |
+
+On Linux, **Mount** in the Media share step adds the share to `/etc/fstab` and a drop-in (`/etc/systemd/system/docker.service.d/dockarr-media-share.conf`) that starts Docker after the share is mounted, so the apps never see an empty folder. If the NAS is down at boot, Docker still starts once the mount gives up. The step's **Mounted again after a reboot** check confirms both, and **Mount at startup** (`u`) adds the drop-in for a share mounted before dockarr did this.
+
+To check, reboot and open dockarr: the Overview should show every app running, and Settings → Media share should pass its checks.
 
 ## What's in /opt/dockarr
 
@@ -137,7 +176,7 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 
 Passkeys (Touch ID, Face ID, Windows Hello, phone or security key) need dockarr on an **HTTPS address with a host name**. Browsers refuse WebAuthn over plain HTTP and on bare IP addresses. Passwords work either way.
 
-**The easy way: your domain.** If you set up a domain in Settings → Domain, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik, with a Let's Encrypt certificate. Set `DOCKARR_URL=https://dockarr.example.com` (and `DOCKARR_SECURE_COOKIES=true`) in `deploy/.env`, run `docker compose -f deploy/compose.yaml up -d`, open that address, then add a passkey. The name points to a private address, so it isn't reachable from the internet, and the tunnel never publishes it. Behind Traefik, dockarr sees every request as coming from Traefik, so login throttling counts all browsers together.
+**The easy way: your domain.** If you set up a domain in Settings → Domain, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik, with a Let's Encrypt certificate. Set `DOCKARR_URL=https://dockarr.example.com` (and `DOCKARR_SECURE_COOKIES=true`) in `deploy/.env`, run `sudo docker compose -f deploy/compose.yaml up -d` in `~/dockarr`, open that address, then add a passkey. The name points to a private address, so it isn't reachable from the internet, and the tunnel never publishes it. Behind Traefik, dockarr sees every request as coming from Traefik, so login throttling counts all browsers together.
 
 **Or with dockarr's own certificate:**
 
@@ -161,41 +200,33 @@ Passkeys (Touch ID, Face ID, Windows Hello, phone or security key) need dockarr 
    ```
 
    To use the standard HTTPS port instead, change the port mapping in `deploy/compose.yaml` to `"443:8484"` and drop `:8484` from the URL. The URL must match exactly what you type in the browser, including the port.
-4. Run `docker compose -f deploy/compose.yaml up -d`, open the URL, then go to **Settings → Passkeys → Add passkey**.
+4. Run `sudo docker compose -f deploy/compose.yaml up -d`, open the URL, then go to **Settings → Passkeys → Add passkey**.
 
 > Changing `DOCKARR_URL` to a different host name makes existing passkeys stop working, because each passkey is bound to its host. Remove them and add them again.
 
 ## Upgrade
 
+Run the installer again. It fetches the newest release, rebuilds dockarr and restarts only dockarr:
+
 ```sh
-cd ~/dockarr && git pull
-docker compose -f deploy/compose.yaml up -d --build
+curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-Your data in `/opt/dockarr` is kept, and the database is migrated automatically on start. Only the `dockarr` container is replaced. The media stack is a separate compose project and keeps running throughout. If the new version would change how the stack is defined, dockarr shows the change for you to apply; it never applies it on its own. See [architecture](architecture.md#updating-dockarr-without-disrupting-the-stack).
+Your data is kept, and the database is migrated automatically on start. The media stack is a separate compose project and keeps running throughout. If the new version would change how the stack is defined, dockarr shows the change for you to apply; it never applies it on its own. See [architecture](architecture.md#updating-dockarr-without-disrupting-the-stack).
+
+Without the installer: `cd ~/dockarr && git pull`, then on Linux `sudo docker compose -f deploy/compose.yaml up -d --build`, or on a Mac `make build` and `launchctl kickstart -k gui/$(id -u)/io.dockarr.dockarr`.
 
 ## Uninstall
 
-Remove the media stack first if you no longer want it (this stops and deletes its containers, but not app data or media):
-
 ```sh
-cd /opt/dockarr/stack && sudo docker compose down
+curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash -s -- --uninstall
 ```
 
-The NAS entry dockarr added stays in `/etc/fstab` (marked `# Media share, added by dockarr`), together with `/etc/systemd/system/docker.service.d/dockarr-media-share.conf`. Remove them by hand if you no longer want the share mounted.
+This stops dockarr and removes its container (Linux) or login item (macOS). It leaves the media stack, your data and media alone, and prints what's left to remove by hand:
 
-On a Mac, remove the startup mount with:
-
-```sh
-sudo launchctl bootout system/io.dockarr.media-share
-sudo rm /Library/LaunchDaemons/io.dockarr.media-share.plist
-```
-
-Then remove dockarr:
-
-```sh
-cd ~/dockarr && docker compose -f deploy/compose.yaml down
-sudo rm -rf /opt/dockarr   # deletes dockarr's database, settings, stack files and app data
-```
+- **The media stack** (stops and deletes its containers, not app data or media): `cd /opt/dockarr/stack && sudo docker compose down` (on a Mac, `~/dockarr-data/stack`).
+- **dockarr's data** (database, settings, stack files and app data): `sudo rm -rf /opt/dockarr` (on a Mac, `~/dockarr-data`).
+- **The NAS mount on Linux:** its `/etc/fstab` entry (marked `# Media share, added by dockarr`) and `/etc/systemd/system/docker.service.d/dockarr-media-share.conf`.
+- **The NAS mount on a Mac:** `sudo launchctl bootout system/io.dockarr.media-share && sudo rm /Library/LaunchDaemons/io.dockarr.media-share.plist`.
 
 Containers that dockarr didn't create are never touched.

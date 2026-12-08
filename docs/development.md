@@ -30,13 +30,13 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 - Set the data and scratch paths (**Settings → Media share** and **Settings → Scratch disk**) to folders under your home directory (e.g. `.dev/data`), since Docker Desktop only shares `/Users` and a few others by default.
 - Expect a warning that app data couldn't be chowned to PUID:PGID; Docker Desktop maps file ownership itself, so it's harmless there.
 - gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
-- The setup wizard treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#on-a-mac).
+- Settings treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#macos).
 
-## Settings (the setup wizard)
+## Settings steps
 
-Steps live in `internal/setup/*_step.go`. Each step has a check function and named actions; `Service.Prepare` runs an action and then the step's checks as one task. Host access goes through `internal/host`: a `host.Machine` for the host's own shell (`DockerHost` on Linux, `Local` on a Mac, picked in `cmd/dockarr`), `host.As` (an unprivileged container as PUID:PGID with bind mounts) and `host.Exec`. Mac-specific parsing lives in `internal/setup/macos.go`. Tests use a fake `host.Docker` that scripts the answers to each kind of call, and a fake Mac machine, so no Docker is needed (`internal/setup/setup_test.go`). The UI text and controls per step are in `web/src/features/setup/steps.ts`.
+The steps and their order are listed in `New` in `internal/setup/setup.go`. Each step's check function and named actions live in `internal/setup/<step>_step.go` (Indexers shares `apps_step.go`); `Service.Prepare` runs an action and then the step's checks as one task. Host access goes through `internal/host`: a `host.Machine` for the host's own shell (`DockerHost` on Linux, `Local` on a Mac, picked in `cmd/dockarr`), `host.As` (an unprivileged container as PUID:PGID with bind mounts) and `host.Exec`. Mac-specific parsing lives in `internal/setup/macos.go`. Tests use a fake `host.Docker` that scripts the answers to each kind of call, and a fake Mac machine, so no Docker is needed (`internal/setup/setup_test.go`). The UI text and controls per step are in `web/src/features/setup/steps.ts`. A new step also goes under a heading in `web/src/features/setup/sections.ts`, or it lands under *Other*.
 
-App wiring lives in `internal/wiring`: an API client (`conn.go`), Sonarr, Radarr and Prowlarr (`servarr.go`) and Bazarr (`bazarr.go`). Its test runs every reconciler twice against small in-memory fakes of their APIs, then checks the result and that the second pass changed nothing (`wiring_test.go`). Field and endpoint names come from the pinned app versions; when a pin moves, check them against the app's `/api/v3/<thing>/schema`.
+App wiring lives in `internal/wiring`: the API client (`conn.go`), a file per app (`servarr.go` for Sonarr, Radarr and Prowlarr, `bazarr.go`, `sabnzbd.go`, `seerr.go`…), how dockarr reaches an app (`endpoint.go`), and what the last pass sent (`fingerprint.go`). Its test runs every reconciler twice against small in-memory fakes of their APIs, then checks the result and that the second pass changed nothing (`wiring_test.go`). Field and endpoint names come from the pinned app versions; when a pin moves, check them against the app's schema: `/api/v3/<thing>/schema` on Sonarr and Radarr, `/api/v1/<thing>/schema` on Prowlarr.
 
 ## API changes
 
@@ -87,5 +87,13 @@ make check   # gofmt, go vet, sqlc diff, go test, web typecheck + build
 ## Docker image
 
 ```sh
-make image   # docker build -t dockarr:local .
+make image   # docker build, tagged dockarr:local, with the version from git describe
 ```
+
+## Releases
+
+- Tag a release on `main`: `git tag -a v0.1.0 -m "v0.1.0" && git push --tags`. Tags are `vX.Y.Z`.
+- `install.sh` installs the newest `v*` tag by default.
+- `make build` and the image embed `git describe` as the version.
+- CI (`.github/workflows/ci.yml`) runs `make check` on every push and pull request.
+- `install.sh` should pass `shellcheck`.

@@ -32,8 +32,8 @@ func macMountCmd(src, mnt string, tries int) string {
 	t, q := host.Quote(mnt), host.Quote(src)
 	return fmt.Sprintf(`if mount | grep -qF %s; then exit 0; fi; `+
 		`if [ -e %[2]s ] && ls -A %[2]s | grep -q .; then echo %[2]s is not empty >&2; exit 1; fi; `+
-		`[ -d %[2]s ] || mkdir %[2]s || exit 1; i=1; `+
-		`until mount -t nfs -o resvport,nfc %[3]s %[2]s; do if [ $i -ge %[4]d ]; then rmdir %[2]s 2>/dev/null; exit 1; fi; i=$((i+1)); sleep 5; done`,
+		`made=0; [ -d %[2]s ] || { mkdir %[2]s || exit 1; made=1; }; i=1; `+
+		`until mount -t nfs -o resvport,nfc %[3]s %[2]s; do if [ $i -ge %[4]d ]; then [ $made = 0 ] || rmdir %[2]s 2>/dev/null; exit 1; fi; i=$((i+1)); sleep 5; done`,
 		host.Quote(" on "+mnt+" ("), t, q, tries)
 }
 
@@ -100,13 +100,14 @@ func (s *Service) mountNASMac(ctx context.Context, w io.Writer, _ *env, in Input
 	return s.stack.UpdateGlobal(ctx, map[string]string{"data_dir": mnt})
 }
 
-// startupNASMac adds the launch daemon for a share that's already mounted
-// at the data share folder.
-func (s *Service) startupNASMac(ctx context.Context, w io.Writer, e *env, _ Input) error {
-	if !s.mac() {
-		return &InputError{"mounting at startup this way is for macOS; on Linux, use Mount and add to fstab"}
-	}
+// startupNAS makes a share that's already mounted come back properly after
+// a restart: on a Mac it adds the launch daemon, on Linux it makes Docker
+// wait for the share.
+func (s *Service) startupNAS(ctx context.Context, w io.Writer, e *env, _ Input) error {
 	dir := e.global("data_dir")
+	if !s.mac() {
+		return s.startupNASLinux(ctx, w, dir)
+	}
 	src, fstype, _, err := s.shareMount(ctx, w, dir)
 	if err != nil {
 		return err

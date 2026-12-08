@@ -23,16 +23,17 @@ func TestPasswordRoundTrip(t *testing.T) {
 
 func TestLimiter(t *testing.T) {
 	l := NewLimiter(2, time.Minute)
-	l.Fail("ip")
-	l.Fail("ip")
-	if l.Allowed("ip") {
-		t.Fatal("expected block after max failures")
+	if !l.Attempt("ip") || !l.Attempt("ip") {
+		t.Fatal("expected the first two attempts to go ahead")
 	}
-	if !l.Allowed("other") {
+	if l.Attempt("ip") {
+		t.Fatal("expected block after max attempts")
+	}
+	if !l.Attempt("other") {
 		t.Fatal("other keys must be unaffected")
 	}
 	l.Reset("ip")
-	if !l.Allowed("ip") {
+	if !l.Attempt("ip") {
 		t.Fatal("expected allow after reset")
 	}
 }

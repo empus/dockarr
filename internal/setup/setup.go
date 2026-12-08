@@ -166,7 +166,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},
 		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}, nil},
-		{"nas", "Media share", s.checkMediaShare, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNASMac, "owner": s.matchOwner}, nil},
+		{"nas", "Media share", s.checkMediaShare, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNAS, "owner": s.matchOwner}, nil},
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
 		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},

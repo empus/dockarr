@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/empus/dockarr/internal/host"
@@ -31,6 +32,13 @@ func validateMount(in *Input) error {
 		return &InputError{"export: enter an absolute export path, e.g. /var/nfs/shared/media"}
 	case !optionsPattern.MatchString(in.Options):
 		return &InputError{"options: comma-separated mount options only"}
+	}
+	// Whatever else is chosen, a NAS that's down must never hold up boot.
+	opts := strings.Split(in.Options, ",")
+	for _, o := range []string{"nofail", "_netdev"} {
+		if !slices.Contains(opts, o) {
+			in.Options += "," + o
+		}
 	}
 	return nil
 }
@@ -70,7 +78,43 @@ func (s *Service) mountNAS(ctx context.Context, w io.Writer, e *env, in Input) e
 	return nil
 }
 
+// dockerDropIn makes Docker wait for the share at boot.
+const dockerDropIn = "/etc/systemd/system/docker.service.d/dockarr-media-share.conf"
+
+// dockerAfterShare (a script with the mount point in $t) starts Docker after
+// the share is mounted at boot, so containers never bind an empty folder.
+// A nofail mount isn't ordered before remote-fs.target, so Docker waits for
+// the mount unit itself; Wants= (not Requires=) still starts Docker, and
+// dockarr with it, when the NAS is down.
+const dockerAfterShare = `if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+  unit=$(systemd-escape --path --suffix=mount "$t")
+  mkdir -p /etc/systemd/system/docker.service.d
+  printf '[Unit]\nAfter=remote-fs.target %s\nWants=%s\n' "$unit" "$unit" > ` + dockerDropIn + `
+  systemctl daemon-reload
+  echo "Docker now starts after $t is mounted at boot" >&2
+fi`
+
+// dockerWaitsForShare reports whether Docker is set to start after dir is
+// mounted (see dockerAfterShare). Hosts without systemd count as yes.
+func (s *Service) dockerWaitsForShare(ctx context.Context, w io.Writer, dir string) bool {
+	out, err := s.machine.Shell(ctx, w, `command -v systemctl >/dev/null 2>&1 || { echo yes; exit 0; }
+grep -qF -- "$(systemd-escape --path --suffix=mount `+host.Quote(dir)+`)" `+dockerDropIn+` 2>/dev/null && echo yes || echo no`)
+	return err == nil && strings.TrimSpace(out) == "yes"
+}
+
+// startupNASLinux sets Docker to start after the share at boot, for a share
+// that's already in /etc/fstab (mounted before dockarr did this).
+func (s *Service) startupNASLinux(ctx context.Context, w io.Writer, dir string) error {
+	_, err := s.machine.Shell(ctx, w, `t=`+host.Quote(dir)+`
+awk -v t="$t" '$1 !~ /^#/ && $2 == t {f=1} END {exit !f}' /etc/fstab || { echo "$t isn't in /etc/fstab. Use Mount first." >&2; exit 1; }
+`+dockerAfterShare)
+	return err
+}
+
 func (s *Service) mountNASLinux(ctx context.Context, w io.Writer, e *env, in Input) error {
+	if strings.ContainsAny(e.global("data_dir"), " \t") {
+		return &InputError{"data share: choose a folder without spaces to mount the NAS on, like /data"}
+	}
 	src := in.Server + ":" + in.Export
 	fmt.Fprintf(w, "Mounting %s at %s (%s)\n", src, e.global("data_dir"), in.Options)
 	_, err := s.machine.Shell(ctx, w, `set -e
@@ -90,12 +134,7 @@ backup="/etc/fstab.dockarr-$(date +%Y%m%d%H%M%S)"
 cp /etc/fstab "$backup"
 echo "Saved a backup of /etc/fstab to $backup" >&2
 printf '# Media share, added by dockarr\n%s %s nfs %s 0 0\n' "$src" "$t" "$opts" >> /etc/fstab
-if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
-  # Start Docker after network shares at boot, so containers never see an empty folder.
-  mkdir -p /etc/systemd/system/docker.service.d
-  printf '[Unit]\nAfter=remote-fs.target\nWants=remote-fs.target\n' > /etc/systemd/system/docker.service.d/dockarr-media-share.conf
-  systemctl daemon-reload
-fi
+`+dockerAfterShare+`
 mount "$t"
 echo "Mounted $src at $t" >&2`)
 	return err

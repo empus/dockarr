@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -65,7 +66,7 @@ func (c *Client) Tags(ctx context.Context, image string) ([]string, error) {
 			continue
 		}
 		var body struct{ Tags []string }
-		err = json.NewDecoder(resp.Body).Decode(&body)
+		err = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&body)
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf("%s: HTTP %d", image, resp.StatusCode)
@@ -122,7 +123,7 @@ func (c *Client) token(ctx context.Context, challenge string) (string, error) {
 		Token       string `json:"token"`
 		AccessToken string `json:"access_token"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&t); err != nil || resp.StatusCode != http.StatusOK {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&t); err != nil || resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("the registry refused a token (HTTP %d)", resp.StatusCode)
 	}
 	if t.Token != "" {

@@ -36,6 +36,10 @@ func (s sabAPI) call(ctx context.Context, q url.Values, out any) error {
 	}
 	res, err := s.http.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err // the URL holds the API key
+		}
 		return err
 	}
 	defer res.Body.Close()

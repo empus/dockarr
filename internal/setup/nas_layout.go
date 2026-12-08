@@ -248,8 +248,10 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		s.macStartupCheck(ctx, &fstab, src, fstype, dir)
 	case inFstab == "":
 		fstab.Status, fstab.Detail = Warn, "not in /etc/fstab, so it won't be mounted after a reboot"
+	case !s.dockerWaitsForShare(ctx, w, dir):
+		fstab.Status, fstab.Detail, fstab.Fix = Warn, "listed in /etc/fstab, but after a reboot Docker may start the apps before it's mounted", "startup"
 	default:
-		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab"
+		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab, and Docker waits for it at boot"
 	}
 
 	if err := s.probeShare(ctx, w, e); errors.Is(err, errShareStuck) {

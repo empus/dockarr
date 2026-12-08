@@ -3,9 +3,11 @@ package downloads
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -27,6 +29,10 @@ func (e *statusError) Error() string {
 func do(hc *http.Client, app string, req *http.Request, out any) error {
 	res, err := hc.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err // SABnzbd's URL holds its API key
+		}
 		return fmt.Errorf("reach %s: %w", app, err)
 	}
 	defer res.Body.Close()

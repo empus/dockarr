@@ -37,14 +37,18 @@ export function useContainer(id: string) {
   })
 }
 
-type Credentials = { username: string; password: string }
+type Credentials = { username: string; password: string; setupCode?: string }
 
-/** Sign in, or create the first admin when `setup` is true. */
+/** Sign in, or create the first admin (with the setup code) when `setup` is true. */
 export function useSignIn(setup: boolean) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: Credentials) =>
-      unwrap(api.POST(setup ? '/api/auth/setup' : '/api/auth/login', { body })),
+    mutationFn: ({ setupCode = '', ...body }: Credentials) =>
+      unwrap(
+        setup
+          ? api.POST('/api/auth/setup', { body: { ...body, setupCode } })
+          : api.POST('/api/auth/login', { body }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.auth }),
   })
 }
