@@ -149,3 +149,61 @@ func TestPreflightNASNotMounted(t *testing.T) {
 		t.Fatalf("preflight with the share mounted: %v", err)
 	}
 }
+
+// TestMacLocalMedia feeds the checks what the macOS script printed on a real
+// Mac: the internal disk (behind its /System/Volumes/Data firmlink) and an
+// external disk whose name has a space.
+func TestMacLocalMedia(t *testing.T) {
+	const dir = "/Volumes/My Disk/media"
+	disk, created := "", ""
+	s := newService(t, &fakeDocker{})
+	s.machine = fakeMac{shell: func(script string) (string, error) {
+		switch {
+		case strings.Contains(script, `df -P "$d"`):
+			if disk == "" {
+				return "mnt \nfs \n", nil
+			}
+			return "dir yes\n" + disk, nil
+		case strings.Contains(script, `mkdir "$d"`):
+			created, disk = script, "mnt /dev/disk3s5 /System/Volumes/Data\nfs apfs\n"
+			return "", nil
+		case strings.Contains(script, "&& echo yes || echo no"):
+			return map[bool]string{true: "yes", false: "no"}[disk != ""], nil
+		case strings.HasPrefix(script, "cd '"+dir+"'"):
+			assertSafe(t, script)
+			return existingShare, nil
+		}
+		return "", nil
+	}}
+	ctx := context.Background()
+	if err := s.stack.UpdateGlobal(ctx, map[string]string{"media_storage": "local", "data_dir": dir}); err != nil {
+		t.Fatal(err)
+	}
+
+	run(t, s, "nas", "check", Input{})
+	if c := checks(t, s, "nas")["mount"]; c.Status != Fail || c.Fix != "prepare" {
+		t.Fatalf("missing folder: %+v", c)
+	}
+	if err := run(t, s, "nas", "prepare", Input{}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(created, "chown") {
+		t.Errorf("chowned on a Mac, where Docker Desktop maps ownership:\n%s", created)
+	}
+
+	run(t, s, "nas", "check", Input{})
+	c := checks(t, s, "nas")
+	if c["mount"].Status != OK || !strings.Contains(c["mount"].Detail, "Mac's own disk") || c["fstab"].Status != OK {
+		t.Fatalf("internal disk: mount = %+v, fstab = %+v", c["mount"], c["fstab"])
+	}
+
+	disk = "mnt /dev/disk5s1 /Volumes/My Disk\nfs exfat\n"
+	run(t, s, "nas", "check", Input{})
+	c = checks(t, s, "nas")
+	if c["mount"].Detail != dir+" on /dev/disk5s1 (exfat)" || !strings.Contains(c["fstab"].Detail, "/Volumes/My Disk") {
+		t.Fatalf("external disk: mount = %+v, fstab = %+v", c["mount"], c["fstab"])
+	}
+	if err := s.Preflight(ctx, []string{"data_dir"}); err != nil {
+		t.Fatalf("preflight: %v", err)
+	}
+}
