@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -49,7 +51,8 @@ func TestBackup(t *testing.T) {
 		}
 		os.MkdirAll(filepath.Join(p.AppData, id), 0o755)
 	}
-	s.stack.UpdateGlobal(ctx, map[string]string{"backup_keep": "2"})
+	gid := os.Getgid()
+	s.stack.UpdateGlobal(ctx, map[string]string{"backup_keep": "2", "pgid": strconv.Itoa(gid)})
 	// Three older sonarr backups, one of them to stay, and a file that isn't dockarr's.
 	os.MkdirAll(filepath.Join(p.Backups, "sonarr"), 0o755)
 	for _, f := range []string{"sonarr-20260101-040000.tar.gz", "sonarr-20260102-040000.tar.gz", "notes.txt"} {
@@ -80,6 +83,18 @@ func TestBackup(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(p.Backups, "sonarr", "notes.txt")); err != nil {
 		t.Error("removed a file that isn't a backup")
+	}
+	// The share copy runs as the stack user, so it must be able to read the new ones.
+	for _, b := range list {
+		if b.File == "sonarr-20260102-040000.tar.gz" {
+			continue // was already there
+		}
+		for f, want := range map[string]os.FileMode{"": 0o750, b.App: 0o750, filepath.Join(b.App, b.File): 0o640} {
+			fi, err := os.Stat(filepath.Join(p.Backups, f))
+			if err != nil || fi.Mode().Perm() != want || int(fi.Sys().(*syscall.Stat_t).Gid) != gid {
+				t.Errorf("%s: %v %v, want %v for group %d", f, fi.Mode(), err, want, gid)
+			}
+		}
 	}
 	if len(shareScripts) != 1 || !strings.Contains(shareScripts[0], "rel='backups/dockarr'") || !strings.Contains(shareScripts[0], "tail -n +3") ||
 		strings.Contains(shareScripts[0], "rm -r") || strings.Contains(shareScripts[0], "mkdir -p") {
