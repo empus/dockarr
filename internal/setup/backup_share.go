@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +29,8 @@ func (s *Service) copyToShare(ctx context.Context, w io.Writer, e *env, files []
 	src := "/b"
 	if s.mac() {
 		src = s.stack.Paths().Backups
+	} else if err := s.stackCanRead(e, files); err != nil {
+		return err
 	}
 	script := `umask 077
 rel=` + host.Quote(rel) + `
@@ -51,6 +55,36 @@ done`
 	}
 	_, err := host.As(ctx, s.docker, w, e.user, []string{e.global("data_dir") + ":/data", s.stack.Paths().HostBackups + ":/b:ro"}, "cd /data || exit 1\n"+script)
 	return err
+}
+
+// stackCanRead lets the stack user, who makes the share copy on Linux, read
+// the new backups: dockarr's backup folders get the stack's group (PGID)
+// with mode 0750 and the files 0640. That's no wider than the app data
+// folders the backups come from, which the stack user owns.
+func (s *Service) stackCanRead(e *env, files []string) error {
+	gid, err := strconv.Atoi(e.global("pgid"))
+	if err != nil {
+		return fmt.Errorf("the stack's group ID %q isn't a number", e.global("pgid"))
+	}
+	set := func(p string, mode os.FileMode) error {
+		if err := os.Chown(p, -1, gid); err != nil {
+			return fmt.Errorf("let the stack user read the backups: %w", err)
+		}
+		return os.Chmod(p, mode)
+	}
+	root := s.stack.Paths().Backups
+	if err := set(root, 0o750); err != nil {
+		return err
+	}
+	for _, f := range files {
+		if err := set(filepath.Join(root, filepath.Dir(f)), 0o750); err != nil {
+			return err
+		}
+		if err := set(filepath.Join(root, f), 0o640); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // backupLastKey records when the scheduled backup last ran, so it runs once
