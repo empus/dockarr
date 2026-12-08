@@ -35,6 +35,7 @@ export function StoragePage() {
   const pct = share ? usedPct(share) : 0
   const nas = data?.nas
   const nasType = stack?.global.find((s) => s.key === 'nas_type')?.value
+  const localMedia = stack?.global.find((s) => s.key === 'media_storage')?.value === 'local'
   // Panels after the NAS's are numbered on from them.
   const next = 2 + (nas ? (nas.reading?.disks.length ? 2 : 1) : 0)
 
@@ -45,7 +46,7 @@ export function StoragePage() {
         title="Storage"
         actions={
           <Link to="/settings" search={{ step: 'nas' }} className={buttonClass()}>
-            <Icon name="settings" size={14} /> Share and NAS settings
+            <Icon name="settings" size={14} /> Media share settings
           </Link>
         }
       />
@@ -59,8 +60,11 @@ export function StoragePage() {
         {data?.stuck && (
           <Notice tone="warn">
             The share hasn't accepted writes since {formatClock(data.stuck)}, so apps writing to it wait until it
-            answers, and dockarr pauses downloads until it does. Check the NAS (its pools, disks and file service), or
-            restart it. Reading still works, so the numbers below may look fine.
+            answers, and dockarr pauses downloads until it does.{' '}
+            {localMedia
+              ? 'Check the disk: is it full, read-only or failing?'
+              : 'Check the NAS (its pools, disks and file service), or restart it.'}{' '}
+            Reading still works, so the numbers below may look fine.
           </Notice>
         )}
         {!data ? (
@@ -78,7 +82,7 @@ export function StoragePage() {
               </Stat>
               <Stat label="Free" value={formatSize(share.free)} />
               <Stat label="Size" value={formatSize(share.total)}>
-                <p className="muted">with a NAS quota, the quota</p>
+                <p className="muted">{localMedia ? 'of the disk' : 'with a NAS quota, the quota'}</p>
               </Stat>
               <Stat label="Full in" value={data.daysToFull ? `${data.daysToFull} days` : '—'}>
                 <p className="muted">
@@ -90,7 +94,7 @@ export function StoragePage() {
             {data.checkedAt && <p className="muted">Read {formatAgo(Date.parse(data.checkedAt) / 1000)}.</p>}
           </>
         )}
-        {data && !nas && nasType !== 'none' && (
+        {data && !nas && nasType !== 'none' && !localMedia && (
           <p className="muted">
             To see the NAS's pools, disks and health here, enter its address and API key in{' '}
             <Link to="/settings" search={{ step: 'nas' }}>

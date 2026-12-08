@@ -15,7 +15,7 @@ flowchart TB
       engine[("Docker Engine")]
       stack["Media stack containers<br/>(project: dockarr-stack)"]
     end
-    nas[("UNAS<br/>NFS /data")]
+    nas[("NAS share (NFS) or local disk<br/>/data")]
     plex["Plex<br/>(other machine)"]
   end
   users["Seerr users"] -->|"HTTPS (*.labrix.io)"| edge["Cloudflare edge"]
@@ -31,33 +31,13 @@ flowchart TB
 
 ## Inside dockarr
 
-```
-Browser (React SPA)
-   │  REST  /api/*            (huma: typed handlers + OpenAPI)
-   │  SSE   /api/stream/*     (stats, logs, task output)
-   ▼
-dockarr (Go)
-   ├── api      routing, auth middleware, SSE, SPA fallback
-   ├── auth     argon2id passwords, passkeys (WebAuthn), session tokens, login throttling
-   ├── store    Store interface; sqlite engine (sqlc + golang-migrate)
-   ├── catalog  embedded service manifests (YAML) and shared settings
-   ├── stack    settings → compose.yaml render, plan/diff, apply via docker compose
-   ├── secrets  AES-256-GCM sealing for secret settings
-   ├── setup    first-run wizard: host, scratch, NAS, VPN, qBittorrent and apps checks and fixes
-   ├── wiring   connects the apps through their APIs: logins, root folders, download clients, indexer sync
-   ├── host     helper containers that run commands on the Docker host
-   ├── tasks    background jobs (apply, update, setup actions) with streamed output
-   ├── docker   Docker Engine client: list, inspect, logs, stats, start/stop/restart
-   └── config   environment variables
-   ▼
-Docker daemon (unix socket)  ◀── docker compose CLI (bundled in the image)
-```
+The browser talks to dockarr over REST (`/api/*`, typed huma handlers with an OpenAPI spec) and SSE (`/api/stream/*`: stats, logs, task output). dockarr drives Docker through its socket and the bundled `docker compose` CLI.
 
 ```mermaid
 flowchart LR
   spa["SPA<br/>TanStack Query + EventSource"] -->|"REST /api/*"| api
   spa -->|"SSE /api/stream/*"| api
-  api["api<br/>huma routes + session middleware"] --> auth["auth<br/>passwords · passkeys · tokens"]
+  api["api<br/>huma routes + session middleware"] --> auth["auth<br/>passwords · passkeys · sessions"]
   api --> store["store.Store<br/>(interface)"]
   store --> sqlite["store/sqlite<br/>sqlc + migrations"]
   api --> docker["docker<br/>client + stats collector"]
@@ -67,8 +47,10 @@ flowchart LR
   stack --> store
   stack --> secrets["secrets<br/>AES-GCM box"]
   api --> tasks["tasks<br/>background jobs"]
-  api --> setup["setup<br/>wizard checks + actions"]
+  api --> setup["setup<br/>Settings steps: checks + actions"]
+  heal["heal<br/>self-heal job"] --> setup
   setup --> stack
+  setup --> wiring["wiring<br/>the apps' own APIs"]
   setup --> hostpkg["host<br/>helper containers"]
   hostpkg -->|"docker run / exec"| engine
   stack -->|"docker compose -p dockarr-stack"| engine
@@ -76,55 +58,49 @@ flowchart LR
 
 ## Repository layout
 
+Described by package; see each package's doc comment for its files.
+
 ```
-cmd/dockarr/           entrypoint (server, `openapi` subcommand)
+cmd/dockarr/         entrypoint (server, `openapi` subcommand)
 internal/
-  api/                 HTTP routes: auth, passkeys, containers, actions, stack, setup, plex, domain (records, tunnel, routes), indexers, livetv (IPTV sources, live streams), heal, system, storage, stats (Plex statistics and posters), tasks, stream, spa
-  auth/                password hashing, passkey ceremonies, tokens, rate limiter
-  cloudflare/          Cloudflare API client: zones, DNS records, tunnels
-  catalog/             service catalog: catalog.go, validate.go, global.yaml, manifests/<id>.yaml, vpn_providers.yaml (+ vpn_providers.go)
-  config/              env-based configuration
-  docker/              client.go (list/inspect/logs), stats.go (collector), control.go (start/stop/restart)
-  plex/                plex.tv (PIN sign-in, servers, claim tokens) and Plex Media Server (identity, libraries, prefs), livetv.go (tuners, DVRs, guides, channel maps)
-  registry/            image tags from a registry (Docker Hub, GHCR), for updates
-  version/             comparing image tags of the same shape
-  heal/                the self-heal job: runs every minute, keeps recent events in memory, notify.go (what to send)
-  nas/                 a NAS's health through its own API (only reads): nas.go (the shared Reading), http.go, unifi.go (UniFi Drive), truenas.go (JSON-RPC over a WebSocket), unraid.go (GraphQL), synology.go (DSM's Web API), problems.go (what to alert on)
-  notify/              alerts to a Discord webhook and Pushover
-  host/                docker CLI wrapper: host shell (privileged helper), user-level tests, exec (each in its own process group, killed with its children)
-  secrets/             AES-256-GCM box for secret settings (key in secret.key)
-  setup/               wizard steps: host_step, scratch_step, nas_step, vpn_step, vpn_pin (pinned VPN server), vpn_route (provider setup, which apps use the VPN, qBittorrent's port), qbit_step, usenet_step, apps_step (apps and indexers), plex_step, livetv_step, domain_step and domain_records (names on the LAN), domain_tunnel (public access), dns_sync (Sync DNS, unused records), requests_step, notify_step, backup, backup_share and backup_step (backups), updates, guard (scratch guard), share_watch (whether the share takes writes, pausing downloads while it doesn't), storage (the share's and scratch disk's usage, history and alerts), nas_monitor (the NAS's API: readings, alerts, the Media share step's checks), connect (Connect apps), heal (VPN, qBittorrent and SABnzbd repairs), heal_apps (apps' health)
-  wiring/              app wiring: conn.go (network, API client), wiring.go (passes, checks), servarr.go, bazarr.go, sabnzbd.go, plex.go (Plex notifications), seerr.go, seerr_notify.go (Seerr's Discord and Pushover), maintenance.go (qbit_manage, Cleanuparr), seeding.go (seeding presets, Cleanuparr's stall rule), quality.go (Recyclarr's sync, the quality profile check and moving the library to it), indexers.go, indexer_form.go, indexer_edit.go, indexer_check.go, indexer_errors.go (Prowlarr indexers), livetv.go (Live TV in Plex), tunarr.go, dispatcharr.go, iptv.go (IPTV sources), mediamtx.go (live streams), heal.go (clearing backoff)
-  stack/               config.go (settings), render.go, compose.go, manager.go (plan/apply), routes.go (domain routes), vpn.go (VPN routing), ini.go (INI patches), hash.go (pbkdf2 template func), sharing.go (services sharing a network), record.go (recording a live change), runner.go (compose CLI)
-  sysstat/             the whole machine's CPU and memory (Linux /proc, macOS ps, sysctl and vm_stat)
-  tasks/               in-memory background tasks with line output
-  tautulli/            Tautulli API client (cached), date ranges, and the charts built from its play history
-  downloads/           the Downloads page: qBittorrent, SABnzbd, Sonarr and Radarr readers, the live hub, and pause, remove and search
-  requests/            the Requests page: Seerr's requests with their titles, approve and decline
-  media/               an item's details from Plex, Tautulli, Sonarr or Radarr, and Seerr, with links to open it in each
-  store/               store.go: the Store interface every engine implements
-    storetest/         shared contract tests run against every engine
-    sqlite/            SQLite engine
-      schema.sql       master schema (fresh installs)
-      migrations/      NNNNNN_name.up.sql / .down.sql (upgrades)
-      queries/         SQL for sqlc
-      sqlitedb/        sqlc-generated Go (do not edit)
-web/                   React app (Vite); embed.go embeds web/dist
+  api/               HTTP routes (huma), SSE streams, the SPA fallback
+  auth/              password hashing, passkeys, session tokens, login throttling
+  catalog/           service manifests (manifests/<id>.yaml), shared settings (global.yaml), VPN providers
+  cloudflare/        Cloudflare API: zones, DNS records, tunnels
+  config/            environment variables
+  docker/            Docker Engine client: list, inspect, logs, stats, start/stop/restart
+  downloads/         the Downloads page: client and Sonarr/Radarr readers, the live hub, actions
+  heal/              the self-heal job and what it notifies
+  host/              commands on the Docker host and in helper containers
+  media/             an item's details from every app, for the details panel
+  nas/               a NAS's health through its own API (UniFi, TrueNAS, Unraid, Synology), read-only
+  notify/            alerts to Discord and Pushover
+  plex/              plex.tv sign-in and servers; Plex Media Server libraries and Live TV
+  registry/          image tags from registries, for updates
+  requests/          the Requests page: Seerr's requests, approve and decline
+  secrets/           AES-256-GCM sealing of secret settings
+  setup/             the Settings steps (setup.go lists them; one *_step.go each), backups, updates, storage, self-heal repairs
+  stack/             settings → compose.yaml, plan and diff, apply via docker compose
+  store/             the Store interface
+    storetest/       shared contract tests run against every engine
+    sqlite/          SQLite engine: schema.sql, migrations/, queries/, sqlitedb/ (sqlc-generated, do not edit)
+  sysstat/           the whole machine's CPU and memory
+  tasks/             background tasks with streamed output
+  tautulli/          Tautulli API client and the Statistics charts
+  version/           comparing image tags of the same shape
+  wiring/            connects the apps through their own APIs: a file per app, indexers, Live TV
+web/                 React app (Vite); embed.go embeds web/dist
   src/
-    app/               router, nav config (pages hidden while their service is off)
-    api/               generated OpenAPI types, client, queries, live stats
-    components/ui/     reusable primitives (Button, Field, Select, Switch, Badge, Panel, Card, Led, Kbd,
-                       Tooltip, Modal, ConfirmDialog, Sparkline, Icon, OpenApp, Segmented, Stages, Meter, Collapsible, LiveStatus,
-                       DateRangePicker, Menu, ListPanel, CopyText, Tabs and Table styles)
-    components/layout/ AppShell, TopBar, Sidebar, BottomNav, PageHeader
-    features/<name>/   pages and feature components (auth, overview, apps, stats, storage, setup (the Settings page), stack, dns, tasks, palette, account, shortcuts).
-                       Settings' panels run anywhere through useStepAction (run a step's action, show its output); StepTools
-                       puts a service's step on its app page and Stack row, and dns/DnsPanel its names in Cloudflare
-    lib/               hotkeys, prefs, themes, list navigation, SSE hook, passkey ceremonies, formatting
-    styles/            tokens.css (design tokens), global.css
-    themes/            one JSON file per colour theme
-deploy/compose.yaml    runs dockarr itself (compose project "dockarr")
-docs/                  this documentation
+    app/             router and nav
+    api/             generated OpenAPI types, client, queries, live stats
+    components/      ui/ (shared primitives), layout/ (shell, top bar, sidebar, bottom nav)
+    features/<name>/ a folder per page or feature (setup/ is the Settings page)
+    lib/             hotkeys, preferences, themes, list navigation, SSE, passkeys, formatting
+    styles/          tokens.css (design tokens), global.css
+    themes/          one JSON file per colour theme
+deploy/compose.yaml  runs dockarr itself (compose project "dockarr")
+install.sh           installs or updates dockarr on a host
+docs/                this documentation
 ```
 
 ## Updating dockarr without disrupting the stack
@@ -178,6 +154,7 @@ sequenceDiagram
 The stack is described by **desired state** in the database and **applied state** on disk. dockarr renders one from the other and lets you apply the difference.
 
 - **Catalog** (`internal/catalog`): one embedded YAML manifest per service (`manifests/<id>.yaml`) plus `global.yaml` for shared settings (PUID, PGID, time zone, data and scratch paths). A manifest gives the image and a **pinned tag**, category, default on/off, dependencies (`requires`), network (`network: gluetun` puts a service in gluetun's network namespace and publishes its ports on gluetun; `vpn: gluetun` does that only while the service's `vpn` bool setting is on, see [VPN routing](#vpn-routing)), ports, volumes, environment templates, config files and the settings it exposes. `host_network` runs a service on the host's network (Plex, for discovery on the LAN; its ports are then not published). On a Mac (`Paths.NoHostNetwork`), Docker's host network is Docker Desktop's VM, which the LAN can't reach, so such a service publishes its ports instead. `arm64_tag` gives another tag for arm64 machines, for images published under a separate tag rather than a multi-arch manifest (Tunarr); `Paths.Arch` (dockarr's own `GOARCH`) picks it, and it's pinned like `tag`. `hostname` and `extra_hosts` pass through to compose. `tmpfs` gives in-memory folders any user can write, for an image that writes inside its own files and so fails under another PUID (Seerr's image cache, `/app/.next/cache`). `public` marks a service reached from the internet through the Cloudflare tunnel (Seerr). Env values and config files are Go templates with `setting`, `secret`, `secretOf` (another service's secret, e.g. Sonarr's API key for Unpackerr), `global`, `enabled`, `routes` (the domain routes below), `pbkdf2` (a stable PBKDF2-SHA256 hash, for Tautulli's password; the salt is derived from the password so the output doesn't change between renders), `routed` (whether a service goes through its VPN), `webPort` (the service's web port where it runs), `provider` (a field of the chosen VPN provider, or the chosen connection type when the provider supports it), `perMinute` (a size setting in GB over a running time, as MB per minute for Sonarr's and Radarr's quality sizes; 1 to 50 GB) and `hasSuffix` functions. A setting can have `when` (shown, required and rendered only while other settings of the service have one of the listed values; otherwise `setting` and `secret` give an empty string), `option_labels` (names for an enum's options), and on a bool `confirm_off` (asked before turning it off, and shown as a warning while it's off) and `off_badge` (marks the service on the Stack page while it's off). Any value that uses a secret goes to the env file, not `compose.yaml`. `needs_global` lists shared settings the service can't be applied without (the app login password); the plan reports them as issues. Every port gets an automatic `port_<container>` setting, so host ports can be changed. Adding a service is adding a manifest.
+- **Preflight:** before an apply or update starts a service that mounts `data_dir` or `scratch_dir`, `Manager.Preflight` (the setup service's) checks the folder exists and, with media on a NAS, that the share is mounted there. Otherwise Docker would create the missing folder, empty and owned by root, on the system disk, and the apps would fill it.
 - **Settings** (`settings` table): a key/value store with keys `global.<key>`, `service.<id>.enabled` and `service.<id>.<key>`. Unset keys fall back to the manifest default. Values are validated by type on the way in (int, port, path, bool, enum, string, secret), and quotes and line breaks are rejected so they can't break the generated files.
 - **Secrets** (`internal/secrets`): secret settings are sealed with AES-256-GCM before they reach the database, using a random key in `$DOCKARR_CONFIG_DIR/secret.key` (mode 0600) and the setting key as associated data. The API never returns a secret, only whether one is set. Secrets marked `generate` (for example Recyclarr's API key) are created automatically.
 - **Rendering** (`internal/stack/render.go`): builds `compose.yaml` for project `dockarr-stack`. Each service gets `restart: unless-stopped`, capped `json-file` logs (10 MB × 3), app data under `/opt/dockarr/appdata/<id>`, and `depends_on` with `service_healthy` for services with a healthcheck. Secret env vars go to `secrets/<id>.env` (mode 0600) referenced with `env_file`, so `compose.yaml` itself holds no secrets and stays readable. `$` in values is escaped for compose.
@@ -217,9 +194,9 @@ sequenceDiagram
 - **Container actions:** start, stop and restart go straight to the Docker API and work on any container, except that dockarr refuses to stop itself. **Shared networks:** a service with `network_mode: service:<owner>` (qBittorrent, and SABnzbd when routed, in gluetun) is tied to one container of its owner; when the owner is replaced or restarted, it is left with no network, and Docker can't start it once the old owner is gone. So applying or updating an owner includes its sharers in the `up`, which makes compose recreate them, and starting or restarting a stack service with sharers runs `up --no-deps --force-recreate` for it and them (`stack.Manager.Recreate`). If starting a stack service fails, dockarr recreates it the same way, which repairs a sharer whose owner was replaced. The setup steps start gluetun and qBittorrent the same way. **Update** (`compose pull` then `up` for one service) is only offered for stack services, because only they have a compose definition dockarr owns.
 - **Compose CLI:** the image bundles the static `docker` CLI and the compose plugin. dockarr runs `docker compose --project-name dockarr-stack --project-directory /config/stack`. Bind mounts use host paths (`DOCKARR_HOST_DIR`), because the Docker daemon resolves them on the host, not inside dockarr's container.
 
-## Setup wizard (the Settings page)
+## Settings steps
 
-The wizard (`internal/setup`) is a fixed list of steps: **services**, **host**, **scratch disk**, **media share**, **VPN**, **qBittorrent**, **Usenet**, **apps**, **indexers**, **Plex**, **Live TV**, **domain**, **requests**, **notifications** and **backups**. Each step names the services it's for; a step whose services are all off is *skipped*: `GET /api/setup` reports it, the page mutes it and next/previous pass over it, and it counts as complete. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
+The Settings page is a fixed list of steps (`internal/setup`, in order in `setup.go`): **services**, **host**, **scratch disk**, **media share**, **VPN**, **qBittorrent**, **Usenet**, **apps**, **indexers**, **Plex**, **Live TV**, **domain**, **requests**, **notifications** and **backups**. Each step names the services it's for; a step whose services are all off is *skipped*: `GET /api/setup` reports it, the page mutes it and next/previous pass over it, and it counts as complete. Each step has *checks* that test the real system and *actions* that fix what the checks find. Every check run and action is a background task, with its output streamed to the browser. Slow checks print a `›` line as each part starts, and the task dialog shows the elapsed time. Only one setup task runs at a time. `GET /api/setup` reports it as `running` (step, action, start time, task ID), and the setup page shows it in a banner with a link to its output, even after you move to another step or reload. While waiting on the VPN, dockarr also prints gluetun's own log lines, leaving out the control server's request lines. An action always ends by re-running its step's checks. A step can only be marked done when its latest checks have no failures. Progress is saved in the settings table (`setup.done.<step>`); check results live in memory.
 
 **Reaching the host.** On Linux dockarr runs in a container, so anything that must happen on the host runs in a short-lived helper container (`internal/host`, image `alpine:3.23.2`):
 
@@ -233,27 +210,28 @@ The wizard (`internal/setup`) is a fixed list of steps: **services**, **host**, 
 | Services | — (the services you choose: a switch and a short description per service, grouped by category; saved as `service.<id>.enabled`) | — |
 | Host | Platform, Docker ≥ 24, Compose ≥ 2, CPU, memory, free space where Docker keeps images, stack host ports not used by other programs (`/proc/net/tcp`, or `lsof` on a Mac), clock skew against Cloudflare's trace endpoint | — |
 | Scratch disk | Folder exists, on its own disk, size, 256 MB write test as PUID:PGID inside `incomplete/`, guard thresholds sane, and how many downloads the guard has paused | **Prepare**: create `incomplete/` if it doesn't exist, recording that dockarr made it (`setup.scratch.created`); if it did, hand it to PUID:PGID after they change |
-| Media share | Mounted (NFS/SMB), mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), whether it takes writes at all (an empty file within 30 seconds), existing folders writable by PUID:PGID, 8 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount** (also fills in the NAS monitoring address if empty), **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way), **Use the NAS's owner** (a NAS that stores new files as its own user: sets PUID/PGID to it, hands the scratch disk's `incomplete/` to it if dockarr made it, and re-runs the scratch disk's checks) |
+| Media share | Where the media lives (`media_storage`: a NAS or this machine). On a NAS: mounted (NFS/SMB); on this machine: the folder exists, and which disk holds it. Then: mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), whether it takes writes at all (an empty file within 30 seconds), existing folders writable by PUID:PGID, 8 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount** (also fills in the NAS monitoring address if empty), **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way), **Use the NAS's owner** (a NAS that stores new files as its own user: sets PUID/PGID to it, hands the scratch disk's `incomplete/` to it if dockarr made it, and re-runs the scratch disk's checks) |
 | VPN | gluetun running and healthy with its current settings applied, tunnel up (with the provider and connection), exit IP and country, leak test (exit IP ≠ your IP), forwarded port (native port forwarding), or the reserved one (manual), or skipped (none), pinned server (not for a custom server), kill switch (when tested) | **Connect** (apply gluetun; it refuses a connection type the provider doesn't support), **Test kill switch**, **Switch server**. `GET /api/setup/vpn` reads gluetun's state (container, tunnel, exit IP, forwarded port) from its control server only, plus the provider and its kind of port forwarding, with no outside lookups; the step polls it every 5 seconds and re-runs its checks when it changes and no task is running |
 | qBittorrent | Running inside gluetun's network (a warning when it's set not to use the VPN), API reachable from localhost, Web UI login = the app login (checked against the PBKDF2 hash in its config), folders and queue, categories saving to their folders, listen port = forwarded port on `tun0` (only `tun0` without a forwarded port; not `tun0` off the VPN) | **Deploy and configure** (it needs the VPN connected only when qBittorrent is routed), **Sync port** |
+| Usenet | SABnzbd running, its API key (read from `sabnzbd.ini`) accepted, folders, categories, the news server and its connection, its names on the domain allowed in its `host_whitelist`; inside gluetun's network when routed through the VPN | **Deploy and connect** |
+| Apps | App login set; how dockarr reaches the apps; per app: running, API key accepted, the app login works on its login form, root folder accessible, download client and Prowlarr apps pass the app's own connection test, recycle bin and file handling, the app's health warnings | **Deploy and connect** ([wiring](#app-wiring)); **Move shows/movies to the profile**, offered only as fixes |
 | Indexers | Prowlarr's indexers, any it has seen failing (from `/indexerstatus`, not a fresh test: testing signs in to every tracker), and whether Sonarr and Radarr have received them | **Sync now** (Prowlarr's `ApplicationIndexerSync` command), offered only as a fix |
-| Usenet | SABnzbd running, its API key (read from `sabnzbd.ini`) accepted, folders, categories, the news server and its connection, its names on the domain allowed in its `host_whitelist`; inside gluetun's network when routed through the VPN | **Deploy and configure** |
-| Apps | App login set; how dockarr reaches the apps; per app: running, API key accepted, the app login works on its login form, root folder accessible, download client and Prowlarr apps pass the app's own connection test, recycle bin and file handling, the app's health warnings | **Deploy and connect** ([wiring](#app-wiring)) |
 | Plex | Signed in to plex.tv, the chosen server answers with the token, its TV and Movies libraries, Tautulli connected | **Sign in** (a plex.tv PIN, polled until you approve it), **Set up Plex** with the chosen server (one of yours, or a new one in the stack) |
 | Live TV | Shown while Tunarr, Dispatcharr or MediaMTX is on. Each app running and wired (below); for Tunarr and Dispatcharr, that Plex has the tuner at this server's LAN address, it's alive, and every channel is mapped; MediaMTX's streams and which are live | **Deploy and connect** (finds the LAN IP, deploys the Live TV apps, wires them, registers them in Plex), **Register in Plex** |
 | Domain | Domain and Cloudflare token set, the zone found, the LAN routes' DNS records, dockarr's records that no name uses (a warning), HTTPS on the LAN IP (a TLS dial to `:443`), a name whose record is right resolving on the LAN (DNS rebinding); with the tunnel on, the tunnel (and whether the token may manage tunnels) and the public routes' records; with it off, that cloudflared isn't still deployed | **Connect** (LAN records, then Traefik) and **Tunnel** (the tunnel named by cloudflared's `tunnel_name` setting, found or created, then public records, then cloudflared; with the tunnel turned off, removes cloudflared and re-points the names at the LAN), each with `replace` for its own records the user chose to replace, and **Sync** (both, deploying nothing) |
 | Requests | Seerr set up: Plex as its admin, libraries on, Sonarr and Radarr added | **Set up Seerr** |
-| Notifications | The Discord webhook (`GET`, its name) and Pushover's keys (`users/validate.json`, its devices), sending nothing; a warning if neither is set up | **Send a test** |
+| Notifications | The Discord webhook (`GET`, its name) and Pushover's keys (`users/validate.json`, its devices), sending nothing; a warning if neither is set up; with Seerr on, whether Seerr sends to the same places | **Send a test**, **Send Seerr's requests here** (offered only as a fix) |
+| Backups | The daily schedule (a warning when it's off), the latest backup (a warning when there's none, or the daily one hasn't run for 2 days), the copy on the share | **Back up now** ([backups](#backups)) |
 
 **Plex** (`internal/plex`, `plex_step.go`). Sign-in uses plex.tv's PIN flow with a client ID dockarr keeps in `plex.client_id`; the token is saved as the secret `plex_token`. dockarr lists your own servers from `clients.plex.tv/api/v2/resources` and picks each one's local, non-relay address. For a new server in the stack it fetches a claim token just before Plex's first start (claim tokens expire in minutes), waits for the server to answer, sets `customConnections` to its LAN address and creates *TV Shows* and *Movies* libraries on the share's folders if they're missing. Plex mounts the share read-only. Sonarr and Radarr then get a Plex notification ([wiring](#app-wiring)).
 
 **Live TV** (`livetv_step.go`, `internal/wiring/livetv.go`, `internal/plex/livetv.go`). Tunarr and Dispatcharr each emulate an HDHomeRun tuner with an XMLTV guide. dockarr adds each to Plex the way Plex's own *Set up* does: `POST /media/grabbers/devices?uri=http://<lan_ip>:<port><path>` for the device, then `POST /livetv/dvrs` with the device and an XMLTV lineup (`lineup://tv.plex.providers.epg.xmltv/<guide URL>`), then `reloadGuide`, then `PUT /media/grabbers/devices/{key}/channelmap` turning on every channel whose number matches the guide. Plex must reach the tuners, so they're addressed at the LAN IP and host ports, never at container names: it may run on another machine. A tuner that Plex already has (same address) is reused, so registering again only reloads and maps. dockarr never deletes a DVR: Plex's Live TV can hang until it restarts when one is removed while in use. Plex needs Plex Pass for this; its refusal is reported as such.
 
-**Domain** (`internal/cloudflare`, `domain_step.go`). One Cloudflare API token (Zone → DNS → Edit and Zone → Zone → Read, Argo Tunnel (Legacy) → Edit (Cloudflare's current name for the tunnel permission, under *Cloudflare One / Zero Trust*)) does everything:
+**Domain** (`internal/cloudflare`, `domain_step.go`). One Cloudflare API token ([permissions](installation.md#first-time-setup)) does everything:
 
 - **Records.** Each LAN route gets an `A` record for the LAN IP, not proxied; the public route gets a proxied `CNAME` to `<tunnel id>.cfargotunnel.com`. dockarr marks its records with the comment `managed by dockarr`. A missing record is created and one of dockarr's own that's wrong is updated; a record dockarr didn't create is left alone and reported. Only `A`, `AAAA` and `CNAME` records count as in the way (any record, for a `CNAME`). `GET /api/setup/domain` lists each name's state (`ok`, `missing`, `stale`, `taken`, `waiting` for the tunnel, `unused`) and whether the tunnel's ingress differs from the public routes (`tunnelOutdated`); the web UI turns this into the pending DNS changes. `unused` records are dockarr's (by comment, `comment.exact` in one list call) for names no route uses, pointing at the LAN IP or the tunnel; records with dockarr's comment that point anywhere else are never listed or removed. The user can replace `taken` records explicitly: the connect action's `replace` input names them (each must be one of the routes' names), dockarr patches the first record in the way, deletes the others, and prints the old values. The LAN names and the tunnel are separate actions, so a token without the tunnel permission (every user token) still gets the LAN names, and public access stays optional.
 - **Sync.** The domain step's `sync` action (`setup.SyncDNS`, also run by `POST /api/stack/apply` with `dns: true`) does both kinds of names without deploying anything: LAN records, then, once the tunnel exists, its ingress (only when it differs) and the public records, then removes `unused` records. `connect` and `tunnel` remove them too. It takes `replace` for any route's name. The Stack page, Review & apply and the app pages call it, so names follow subdomain changes without returning to Settings. A setup step's deploy runs it too, when it applied an app with a name and a domain is set up; a failure there is reported in the step's output without failing the deploy.
-- **Tunnel.** A remotely managed tunnel named `dockarr`, found or created, with an ingress rule per public name (e.g. `seerr.<domain>` and `request.<domain>` → `http://seerr:5055`) and a 404 for everything else. Its token is saved as cloudflared's `tunnel_token`. After starting cloudflared the action waits up to 30 seconds for Cloudflare to report the tunnel healthy. `GET /api/tunnel` reads its status (a zone and a tunnel lookup, cheap enough to poll every 5 seconds); the step and the Overview poll it, and the step re-runs its checks when it changes.
+- **Tunnel.** A remotely managed tunnel named by cloudflared's `tunnel_name` setting (`dockarr` by default), found or created, with an ingress rule per public name (e.g. `seerr.<domain>` and `request.<domain>` → `http://seerr:5055`) and a 404 for everything else. Its token is saved as cloudflared's `tunnel_token`. After starting cloudflared the action waits up to 30 seconds for Cloudflare to report the tunnel healthy. `GET /api/tunnel` reads its status (a zone and a tunnel lookup, cheap enough to poll every 5 seconds); the step and the Overview poll it, and the step re-runs its checks when it changes.
 - **HTTPS.** Traefik (`traefik.yaml`, configured entirely by env) gets one wildcard certificate for `*.<domain>` from Let's Encrypt with a DNS-01 challenge through the same token, so nothing has to be reachable from the internet. Routes come from the templated `dynamic/dockarr.yml`; HTTP redirects to HTTPS.
 - Routers that block private answers to public names (DNS rebinding protection) stop the names resolving on the LAN; the check spots this and says to allow the domain.
 
@@ -276,11 +254,13 @@ The wizard (`internal/setup`) is a fixed list of steps: **services**, **host**, 
 1. Installs the NFS client if it's missing (`apt-get` or `dnf`).
 2. Refuses if the folder already has an fstab entry or a mount, or isn't empty.
 3. Test-mounts the share and unmounts it.
-4. Backs up `/etc/fstab` to `/etc/fstab.dockarr-<timestamp>`, then appends the entry with `_netdev,nofail,noatime`.
-5. Adds a systemd drop-in so Docker starts after network filesystems. Otherwise containers could start against an empty folder at boot.
+4. Backs up `/etc/fstab` to `/etc/fstab.dockarr-<timestamp>`, then appends the entry. The options default to `_netdev,nofail,noatime`, and `_netdev` and `nofail` are always added to custom ones, so a NAS that's down never holds up boot. The mount point can't contain spaces.
+5. Adds a systemd drop-in (`docker.service.d/dockarr-media-share.conf`) with `After=` and `Wants=` on the share's mount unit (`systemd-escape --path --suffix=mount`). A `nofail` mount isn't ordered before `remote-fs.target`, so waiting for that target alone would let containers start against an empty folder. `Wants=` rather than `Requires=` keeps Docker, and dockarr, starting when the NAS is down. The **Mounted again after a reboot** check looks for the drop-in, and the **startup** action adds it for a share mounted earlier.
 6. Mounts the share.
 
 On macOS it instead mounts the share at `/Volumes/<share name>` with `mount -t nfs -o resvport,nfc`, and installs a launch daemon (`/Library/LaunchDaemons/io.dockarr.media-share.plist`) that runs the same command at startup, retrying every 5 seconds for up to 5 minutes. Both happen in one `osascript … with administrator privileges` call, so macOS asks for an administrator password once. The mount refuses a non-empty folder. Root is needed because NAS NFS servers usually accept only privileged source ports (Linux's default `secure` export option). Finder's *Connect to Server* can't use those ports, so it fails with error -5014. If the share is already mounted, dockarr just uses its folder. Either way it saves the folder as `data_dir`.
+
+**Media on this machine.** With `media_storage` set to `local` (`setup/local_share.go`), nothing is mounted and the mount action refuses. The first check finds the disk holding `data_dir` (`findmnt --target` on Linux, `df` on a Mac), warns when it's the system disk, and fails with **Create folders** offered when the folder is missing; that action makes only the folder itself (its parent must exist) and gives it to PUID:PGID. The reboot check looks at that disk's mount point: in `/etc/fstab` without `nofail`, boot waits for it; with `nofail`, the same Docker drop-in as a NAS share is needed (the **startup** fix finds the mount point itself). NAS monitoring stays off until an address is entered, and messages talk about the disk rather than the NAS. The Plex step warns when your own Plex runs on another machine, which needs the folder shared to it.
 
 **VPN checks.** gluetun's control server gets an access file (`auth/config.toml`, written by the manifest's `files`). The file allows only the four routes dockarr uses: public IP, forwarded port, and VPN status (read and set). The kill switch test does three things:
 
@@ -318,7 +298,7 @@ sequenceDiagram
 
 ## App wiring
 
-`internal/wiring` connects the apps to each other through their own APIs, so nothing needs configuring by hand except indexers. It runs from the setup wizard's **Usenet**, **apps**, **Plex** and **Live TV** steps and after every stack apply that touches a wired service. A pass wires, in order, SABnzbd, the Servarr apps and Bazarr, then qbit_manage, Cleanuparr and Recyclarr, then Seerr. Seerr's first setup (the Plex sign-in that makes the account its admin, turning on its libraries, finishing its wizard) is the **requests** step's; a pass leaves Seerr alone until then, and afterwards only updates its Plex server, Sonarr, Radarr and public URL.
+`internal/wiring` connects the apps to each other through their own APIs, so nothing needs configuring by hand except indexers. It runs from the **Usenet**, **Apps**, **Plex** and **Live TV** steps and after every stack apply that touches a wired service. A pass wires, in order, SABnzbd, the Servarr apps and Bazarr, then qbit_manage, Cleanuparr and Recyclarr, then Seerr. Seerr's first setup (the Plex sign-in that makes the account its admin, turning on its libraries, finishing its wizard) is the **requests** step's; a pass leaves Seerr alone until then, and afterwards only updates its Plex server, Sonarr, Radarr and public URL.
 
 **Reaching the apps.** In a container, dockarr connects itself to the stack's network (`docker network connect dockarr-stack_default <its container>`, ignoring "already exists") and calls the apps by name, e.g. `http://sonarr:8989`. That changes nothing in the stack: dockarr joins the stack's network, the stack doesn't depend on dockarr. If it can't join (the network doesn't exist yet), or dockarr runs natively on a Mac, it falls back to each app's published host port (the `port_<web port>` setting), on `host.docker.internal` (mapped to the host gateway in `deploy/compose.yaml`) or `localhost`. The apps always reach each other by name on the stack network, e.g. Sonarr reaches qBittorrent at `gluetun:8080` while it shares gluetun's network namespace, and at `qbittorrent:8080` when it's off the VPN (SABnzbd at `sabnzbd:8080`, or `gluetun:8085` inside the VPN). Wiring follows these: the download clients in Sonarr and Radarr, qbit_manage's config and Cleanuparr's qBittorrent client are updated when an app moves into or out of the VPN.
 
@@ -467,13 +447,11 @@ Sonarr, Radarr and Seerr links are paths: the browser adds the app's address (it
 
 ## Self-heal
 
-`internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs. A round calls `setup.Service.WatchApps` (the apps' health), `setup.Service.WatchStorage` (how full the share is), `setup.Service.WatchNAS` (the NAS's health), `setup.Service.Guard` (the scratch disk), `setup.Service.Heal` (VPN and qBittorrent) and then `wiring.Wirer.Heal` (the apps' backoff), and keeps the last 50 events in memory (`GET /api/heal`), merging repeats within 6 hours. Each repair acts only after confirming its cause is gone, because a failed test lengthens the apps' backoff, and trackers lock accounts after failed logins.
+What each repair does and when, as users see it, is in [management](management.md#self-heal). `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs. A round calls `setup.Service.WatchApps` (the apps' health), `setup.Service.WatchStorage` (how full the share is), `setup.Service.WatchNAS` (the NAS's health), `setup.Service.Guard` (the scratch disk), `setup.Service.Heal` (VPN and qBittorrent) and then `wiring.Wirer.Heal` (the apps' backoff), and keeps the last 50 events in memory (`GET /api/heal`), merging repeats within 6 hours. Each repair acts only after confirming its cause is gone, because a failed test lengthens the apps' backoff, and trackers lock accounts after failed logins.
 
 **Pinned VPN server** (`setup/vpn_pin.go`). gluetun picks a random server whenever it (re)connects, so the exit IP changes, and private trackers refuse a torrent whose IP changes mid-download. gluetun's `SERVER_HOSTNAMES` is rendered from the gluetun setting `server_hostname`; while it is set, `SERVER_COUNTRIES` is left out and the countries only guide dockarr's choice. dockarr reads gluetun's server list from its app data (`servers.json`, the chosen provider's servers for the connection type, only those with port forwarding when the provider forwards ports natively) and finds the connected server from gluetun's last `[wireguard] Connecting to <ip>` (or OpenVPN `link remote: [AF_INET]<ip>`) log line. Providers that group servers by region (PIA, Windscribe) are matched on region instead of country. A custom server has no list, so nothing is pinned and **Switch server** refuses. "Failing" means no tunnel, or no forwarded port only when the provider forwards ports natively.
 
-- No pin and the VPN works: pin the connected server.
-- The pinned server failed (no tunnel or forwarded port) for 5 minutes, left the list, or isn't in the countries setting: move. At most once per 15 minutes, only if dockarr's own internet works, preferring the same city, then the same country (or the countries setting, which is never left), never a server moved away from in the last 24 hours.
-- gluetun's live setting differs from the pin (it restarted with an older environment): put it back.
+When it pins or moves the server is in [management](management.md#self-heal). Moves prefer the same city, then the same country (or the countries setting, which is never left), and a round also puts the pin back when gluetun's live setting differs from it (gluetun restarted with an older environment).
 
 Moving uses the control server's `PUT /v1/vpn/settings` (`{"provider":{"server_selection":{"hostnames":[…],"countries":[],"regions":[]}}}`), allowed in gluetun's `auth/config.toml` along with `GET /v1/vpn/settings`. gluetun reconnects without being recreated, so qBittorrent keeps its network, and its port command passes on the new forwarded port. dockarr then saves the setting and calls `stack.Manager.Record`, which writes those env vars into the applied `compose.yaml` without running compose, so the next recreate keeps the server and the plan doesn't show it as pending. Other pending changes of the service stay pending. **Switch server** on the VPN step does the same on request.
 
@@ -539,12 +517,13 @@ flowchart TD
 
 ### Auth model
 
-- **Accounts:** the first admin is created via `POST /api/auth/setup`. This works only while no users exist, enforced atomically in SQL.
-- **Passwords:** hashed with argon2id (OWASP baseline parameters).
-- **Sessions:** 32-byte random tokens in an `HttpOnly`, `SameSite=Strict` cookie. Only the SHA-256 of each token is stored, so a leaked database can't be used to hijack sessions. Sessions expire after 30 days and are purged hourly.
+- **Accounts:** the first admin is created via `POST /api/auth/setup`. This works only while no users exist, enforced atomically in SQL. It also needs a one-time **setup code**, generated at startup while there's no account, logged, and written to `setup-code` (0600) in the data folder for the installer to print. So whoever reaches a fresh install first on the LAN can't claim it. The file is removed once the account exists.
+- **Passwords:** hashed with argon2id (OWASP baseline parameters), at most four at a time, since each hash takes 19 MiB. An unknown username is checked against a dummy hash, so it takes as long as a known one.
+- **Sessions:** 32-byte random tokens in an `HttpOnly`, `SameSite=Strict` cookie. Only the SHA-256 of each token is stored, so a leaked database can't be used to hijack sessions. Sessions expire after 30 days and are purged hourly. The database file is readable by its owner only.
 - **Protected routes:** operations marked with the `session` security scheme are enforced by one huma middleware. SSE handlers use the same check.
-- **Login throttling:** 5 failed sign-ins (password or passkey) per IP per 15 minutes. `X-Forwarded-For` is ignored, because dockarr is LAN-only and not meant to sit behind a proxy.
-- **CSRF:** `SameSite=Strict` cookies plus JSON-only request bodies.
+- **Login throttling:** 5 attempts (password, passkey or setup code) per IP per 15 minutes, counted before each attempt so parallel guesses can't slip through. `X-Forwarded-For` is ignored because anyone can send it; behind Traefik every browser shares Traefik's address.
+- **CSRF:** `SameSite=Strict` cookies, JSON-only request bodies, and Go's `http.CrossOriginProtection`, which refuses state-changing requests from another origin (`Sec-Fetch-Site`/`Origin`), including sibling apps on the same domain.
+- **Headers:** `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every response.
 
 ### Passkeys
 
@@ -635,7 +614,7 @@ Each file in `web/src/themes/` is a theme, named after the file (`nord.json` →
 }
 ```
 
-`dark` and `light` map colour token names (without `--`) to CSS values. `dockarr.json` defines every token and is the default; a colour another theme leaves out comes from `dockarr.json` in the same mode (the other themes share its chart series, which pass the colour-blind checks on all their surfaces). `lib/theme.ts` loads the files at build time (`import.meta.glob`), sets the chosen theme's colours for the current mode as custom properties on `<html>`, with `color-scheme` and `data-mode`, and follows the system's setting in *System* mode. To add a theme, add a JSON file and rebuild; it appears in Settings and the command palette. Check that text keeps 4.5:1 contrast with `--panel`, and that `--bg` on `--accent` (primary buttons) keeps 3:1.
+`dark` and `light` map colour token names (without `--`) to CSS values. `dockarr.json` defines every token and is the default; a colour another theme leaves out comes from `dockarr.json` in the same mode (the other themes share its chart series, which pass the colour-blind checks on all their surfaces). `lib/theme.ts` loads the files at build time (`import.meta.glob`), sets the chosen theme's colours for the current mode as custom properties on `<html>`, with `color-scheme` and `data-mode`, and follows the system's setting in *System* mode. To add a theme, add a JSON file and rebuild; it appears on the Account page and in the command palette. Check that text keeps 4.5:1 contrast with `--panel`, and that `--bg` on `--accent` (primary buttons) keeps 3:1.
 
 ## Packaging
 

@@ -48,6 +48,10 @@ type Manager struct {
 	paths  Paths
 	runner Runner
 	busy   sync.Mutex
+	// Preflight, when set, checks the host folders that the services about
+	// to start mount (the settings named in uses: data_dir, scratch_dir), so
+	// Docker never creates a missing one, empty, on the system disk.
+	Preflight func(ctx context.Context, uses []string) error
 }
 
 // NewManager wires a Manager.
@@ -202,6 +206,9 @@ func (m *Manager) apply(ctx context.Context, w io.Writer, cfg *Config, r Rendere
 	if !all {
 		up = withSharers(merged, up)
 	}
+	if err := m.preflight(ctx, up); err != nil {
+		return err
+	}
 	for _, id := range up {
 		if err := m.ensureAppData(w, cfg, id, r.Files[id]); err != nil {
 			return err
@@ -311,11 +318,37 @@ func (m *Manager) PrepareUpdate(id string) (func(context.Context, io.Writer) err
 	}
 	return func(ctx context.Context, w io.Writer) error {
 		defer m.busy.Unlock()
+		if err := m.preflight(ctx, []string{id}); err != nil {
+			return err
+		}
 		if err := m.runner.Run(ctx, w, "pull", id); err != nil {
 			return err
 		}
 		return m.runner.Run(ctx, w, append([]string{"up", "--detach"}, withSharers(d.file, []string{id})...)...)
 	}, nil
+}
+
+// preflight runs Preflight for the host folders the services in ids mount.
+func (m *Manager) preflight(ctx context.Context, ids []string) error {
+	if m.Preflight == nil {
+		return nil
+	}
+	uses := map[string]bool{}
+	for _, id := range ids {
+		mf, _ := m.cat.Get(id)
+		for _, v := range mf.Volumes {
+			switch v.Source {
+			case catalog.SourceData:
+				uses["data_dir"] = true
+			case catalog.SourceScratch:
+				uses["scratch_dir"] = true
+			}
+		}
+	}
+	if len(uses) == 0 {
+		return nil
+	}
+	return m.Preflight(ctx, slices.Sorted(maps.Keys(uses)))
 }
 
 // Desired renders the stack as it would be applied now, ignoring issues.

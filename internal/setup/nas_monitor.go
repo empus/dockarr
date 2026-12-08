@@ -212,6 +212,9 @@ func (s *Service) checkNASAPI(ctx context.Context, w io.Writer, e *env) []Check 
 	case nasKinds[kind] == "":
 		api.Status, api.Detail = Skip, "off"
 		return []Check{api}
+	case !ok && e.local():
+		api.Status, api.Detail = Skip, "off (enter a NAS address to monitor one)"
+		return []Check{api}
 	case !ok:
 		api.Status, api.Detail = Skip, "to see the NAS's pools, disks and health, enter its address and API key above"
 		if kind == nas.Synology {

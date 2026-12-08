@@ -8,6 +8,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,6 +76,10 @@ func run() error {
 		return err
 	}
 	defer st.Close()
+	setupCode, setupCodeFile, err := firstRunCode(ctx, st, cfg.ConfigDir)
+	if err != nil {
+		return err
+	}
 
 	dc, err := docker.New()
 	if err != nil {
@@ -117,6 +123,7 @@ func run() error {
 
 	wirer := wiring.New(stk, host.CLI{})
 	wizard := setup.New(st, stk, host.CLI{}, machine(), wirer)
+	stk.Preflight = wizard.Preflight
 	hub := downloads.New(wirer.Access)
 	healer := heal.New(wizard, wirer, hub)
 	go healer.Run(ctx)
@@ -133,8 +140,10 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: requests.New(wirer.Access), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version}).Handler(),
+			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: requests.New(wirer.Access), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version,
+			SetupCode: setupCode, SetupCodeFile: setupCodeFile}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 		// No WriteTimeout: SSE streams are long-lived.
 	}
 	go func() {
@@ -174,6 +183,25 @@ func openStore(ctx context.Context, cfg config.Config) (store.Store, error) {
 	default:
 		return nil, fmt.Errorf("DOCKARR_DATABASE_URL: unsupported scheme in %q", strings.SplitN(u, "://", 2)[0])
 	}
+}
+
+// firstRunCode returns a one-time code needed to create the first admin
+// account, while there's none, so whoever reaches a fresh install first can't
+// claim it. It's logged and written to setup-code (0600) for the installer.
+func firstRunCode(ctx context.Context, st store.Store, dir string) (code, file string, err error) {
+	if n, err := st.CountUsers(ctx); err != nil || n > 0 {
+		return "", "", err
+	}
+	b := make([]byte, 6)
+	if _, err := rand.Read(b); err != nil {
+		return "", "", err
+	}
+	code, file = hex.EncodeToString(b), filepath.Join(dir, "setup-code")
+	if err := os.WriteFile(file, []byte(code+"\n"), 0o600); err != nil {
+		return "", "", fmt.Errorf("write setup code: %w", err)
+	}
+	slog.Warn("no admin account yet: open dockarr and create it with this setup code", "code", code)
+	return code, file, nil
 }
 
 func purgeSessions(ctx context.Context, st store.Store) {

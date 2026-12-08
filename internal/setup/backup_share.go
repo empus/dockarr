@@ -28,7 +28,8 @@ func (s *Service) copyToShare(ctx context.Context, w io.Writer, e *env, files []
 	if s.mac() {
 		src = s.stack.Paths().Backups
 	}
-	script := `rel=` + host.Quote(rel) + `
+	script := `umask 077
+rel=` + host.Quote(rel) + `
 cur=.
 old=$IFS; IFS=/; set -f
 for part in $rel; do

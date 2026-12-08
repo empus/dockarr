@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Limiter throttles failed logins per key (client IP) with a fixed window.
+// Limiter throttles logins per key (client IP) with a fixed window.
 type Limiter struct {
 	mu     sync.Mutex
 	max    int
@@ -18,29 +18,35 @@ type window struct {
 	start time.Time
 }
 
-// NewLimiter allows max failures per window for each key.
+// NewLimiter allows max attempts per window for each key, until one succeeds.
 func NewLimiter(max int, per time.Duration) *Limiter {
 	return &Limiter{max: max, window: per, hits: map[string]window{}}
 }
 
-// Allowed reports whether key may attempt another login.
-func (l *Limiter) Allowed(key string) bool {
+// Attempt counts a login attempt for key and reports whether it may go ahead.
+// Counting before the attempt means parallel guesses can't all slip through.
+// Call Reset after a successful login.
+func (l *Limiter) Attempt(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	w, ok := l.hits[key]
-	return !ok || time.Since(w.start) > l.window || w.count < l.max
-}
-
-// Fail records a failed attempt for key.
-func (l *Limiter) Fail(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	now := time.Now()
+	if len(l.hits) > 1024 { // drop expired windows so the map can't grow forever
+		for k, w := range l.hits {
+			if now.Sub(w.start) > l.window {
+				delete(l.hits, k)
+			}
+		}
+	}
 	w := l.hits[key]
-	if time.Since(w.start) > l.window {
-		w = window{start: time.Now()}
+	if now.Sub(w.start) > l.window {
+		w = window{start: now}
+	}
+	if w.count >= l.max {
+		return false
 	}
 	w.count++
 	l.hits[key] = w
+	return true
 }
 
 // Reset clears key after a successful login.

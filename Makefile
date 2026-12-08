@@ -1,6 +1,7 @@
-.PHONY: dev web build test check gen sqlc image
+.PHONY: dev web build test check gen sqlc image lint-install
 
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 # Backend on :8484 with local data in .dev/ (run `make web` alongside for the UI)
 dev:
@@ -13,7 +14,7 @@ web:
 # Single binary with the UI embedded
 build:
 	cd web && npm ci && npm run build
-	CGO_ENABLED=0 go build -trimpath -o bin/dockarr ./cmd/dockarr
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/dockarr ./cmd/dockarr
 
 test:
 	go test ./...
@@ -35,4 +36,8 @@ sqlc:
 	$(SQLC) generate
 
 image:
-	docker build -t dockarr:local .
+	docker build --build-arg VERSION=$(VERSION) -t dockarr:local .
+
+# The installer must stay portable and safe
+lint-install:
+	shellcheck install.sh

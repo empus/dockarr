@@ -37,6 +37,10 @@ func Validate(s Setting, v string) error {
 		if !path.IsAbs(v) || path.Clean(v) != v {
 			return errors.New("must be a clean absolute path, like /data")
 		}
+		// ":" and "," break bind mounts; "\\" and tabs break /etc/fstab.
+		if strings.ContainsAny(v, ":,\\\t") {
+			return errors.New(`must not contain ":", ",", "\\" or tabs`)
+		}
 	case TypeRelPath:
 		if path.IsAbs(v) || path.Clean(v) != v || v == "." || v == ".." || strings.HasPrefix(v, "../") || strings.ContainsAny(v, "\\\t") {
 			return errors.New("must be a folder inside the share, like tv or media/tv")

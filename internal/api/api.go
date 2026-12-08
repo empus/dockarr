@@ -47,6 +47,10 @@ type Deps struct {
 	Compose  ComposeStatus
 	Web      fs.FS // built SPA (index.html + assets)
 	Version  string
+	// SetupCode, when set, must accompany the first admin account, so whoever
+	// reaches a fresh install first can't take it over. SetupCodeFile holds it
+	// for the installer and is removed once used.
+	SetupCode, SetupCodeFile string
 }
 
 // Server holds the router and dependencies.
@@ -118,8 +122,19 @@ func New(d Deps) *Server {
 	return s
 }
 
-// Handler returns the root HTTP handler.
-func (s *Server) Handler() http.Handler { return s.mux }
+// Handler returns the root HTTP handler. Cross-origin protection refuses
+// state-changing requests from other origins (e.g. a sibling app on the same
+// domain), on top of the SameSite cookie.
+func (s *Server) Handler() http.Handler {
+	protected := http.NewCrossOriginProtection().Handler(s.mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		protected.ServeHTTP(w, r)
+	})
+}
 
 // OpenAPI returns the generated OpenAPI document.
 func (s *Server) OpenAPI() *huma.OpenAPI { return s.api.OpenAPI() }

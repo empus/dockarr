@@ -168,7 +168,7 @@ echo "$d/incomplete (made by dockarr) is now owned by ` + e.user + `" >&2; exit 
 	out, err := s.machine.Shell(ctx, w, `d=`+d+`
 if [ ! -d "$d" ]; then `+missing+`; fi
 if [ -e "$d/incomplete" ]; then `+existing+`; fi
-mkdir "$d/incomplete"
+mkdir "$d/incomplete" || exit 1
 echo created
 `+chown+`
 chmod 775 "$d/incomplete"

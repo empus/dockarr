@@ -1,60 +1,6 @@
 import { accountTokenUrl, userTokenUrl } from './cloudflareLinks'
 
-/** What each wizard step shows besides its checks. Steps come from the API; this adds the words and controls. */
-export type StepAction = {
-  action: string
-  label: string
-  keys: string
-  confirm?: string
-  /** Shown only when a check offers it as a fix (e.g. a macOS-only action). */
-  onlyAsFix?: boolean
-}
-
-/** A group of settings, shown as one numbered stage with its own Save. */
-export type FormStage = {
-  title: string
-  /** Shared settings by key. */
-  global?: string[]
-  /** Settings of the step's service by key. */
-  keys?: string[]
-  /** Another service whose settings the keys are, instead of the step's. */
-  service?: string
-  /** The stage is done only when all of its settings are filled in. Without
-   *  it, only settings marked required need to be. */
-  needed?: boolean
-  /** Numbered instructions above the fields; {domain} is the saved domain. */
-  steps?: string[]
-  /** Outside pages that give the value, e.g. where to create a token. The
-   *  first is the main way; the others are alternatives. */
-  links?: { label: string; url: string }[]
-  /** The Media share's stage: says where the share is mounted from, or
-   *  offers to mount it. */
-  mount?: boolean
-}
-
-export type StepConfig = {
-  intro: string
-  /** Shown as a list under the intro: a bold lead-in, then the rest of the sentence. */
-  points?: [string, string][]
-  /** The service whose settings the forms' keys are. */
-  service?: string
-  /** Settings to fill in, in order, before the step's actions. */
-  forms?: FormStage[]
-  /** Run in the last stage; the first is the step's main action. */
-  actions: StepAction[]
-  /** The last stage's title; by default the main action's label, or Check. */
-  finish?: string
-  /** Services whose web UIs this step links to, once running. */
-  links?: string[]
-  /** A step-specific panel: its own stage before the actions (the Plex
-   *  panel brings all its stages, including the actions). */
-  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain' | 'livetv'
-  panelTitle?: string
-  /** Show the panel after the actions, when it needs what they deploy. */
-  panelLast?: boolean
-  /** The page that shows what this section sets up. */
-  page?: { to: '/storage' | '/backups' | '/stack'; label: string }
-}
+import type { StepConfig } from './stepTypes'
 
 export const stepConfig: Record<string, StepConfig> = {
   services: {
@@ -100,9 +46,13 @@ export const stepConfig: Record<string, StepConfig> = {
     finish: 'Check this machine',
   },
   scratch: {
-    intro: "A fast local disk holds downloads while they're in progress, so the NAS only sees finished files.",
+    intro: "A fast local disk holds downloads while they're in progress, so the media folder only sees finished files.",
     points: [
       ['Mount it on the host first:', '100–150 GB is plenty. Then enter its folder below.'],
+      [
+        'Media on this machine?',
+        'a separate disk is still best, but a folder on the media disk works too, e.g. next to the torrents folder.',
+      ],
       ['Prepare folder', 'creates incomplete/ in it for qBittorrent.'],
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
@@ -112,11 +62,15 @@ export const stepConfig: Record<string, StepConfig> = {
   },
   nas: {
     intro:
-      'One NAS share holds downloads and the media library, so finished downloads are hardlinked into the library instead of copied.',
+      'One folder, on a NAS or on this machine, holds downloads and the media library, so finished downloads are hardlinked into the library instead of copied.',
     points: [
       [
-        'Mounting:',
+        'On a NAS:',
         'on Linux, dockarr mounts the share and adds it to /etc/fstab; on a Mac, it mounts it into /Volumes.',
+      ],
+      [
+        'On this machine:',
+        'dockarr uses the folder as it is and mounts nothing. Put it on a disk of its own if you can, so the library can’t fill the system disk.',
       ],
       [
         'Your folders:',
@@ -129,9 +83,9 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
     ],
     forms: [
-      { title: 'The share', global: ['data_dir'], needed: true, mount: true },
+      { title: 'Where your media lives', global: ['media_storage', 'data_dir'], needed: true, mount: true },
       {
-        title: 'Your folders on the share',
+        title: 'Your folders in it',
         global: [
           'torrents_dir',
           'tv_category',
@@ -145,7 +99,7 @@ export const stepConfig: Record<string, StepConfig> = {
       },
       { title: 'Who owns the files', global: ['puid', 'pgid'] },
       {
-        title: 'NAS monitoring',
+        title: 'NAS monitoring (optional)',
         global: ['nas_type', 'nas_url', 'nas_username', 'nas_api_key', 'nas_password', 'nas_skip_tls_verify'],
       },
       { title: 'Alerts', global: ['share_warn_pct', 'share_full_pct', 'nas_disk_temp_max', 'nas_forward_alerts'] },
@@ -154,7 +108,7 @@ export const stepConfig: Record<string, StepConfig> = {
     actions: [
       { action: 'prepare', label: 'Create folders', keys: 'p' },
       { action: 'startup', label: 'Mount at startup', keys: 'u', onlyAsFix: true },
-      { action: 'owner', label: "Use the NAS's owner", keys: 'o', onlyAsFix: true },
+      { action: 'owner', label: 'Run as that owner', keys: 'o', onlyAsFix: true },
     ],
   },
   vpn: {

@@ -52,9 +52,9 @@ func (tc *testClient) call(method, path string, body any, want int) json.RawMess
 	return out
 }
 
-// signIn creates the first admin.
+// signIn creates the first admin. Test servers have no setup code.
 func (tc *testClient) signIn() {
-	tc.call("POST", "/api/auth/setup", map[string]string{"username": "admin", "password": "long-enough-pw"}, 200)
+	tc.call("POST", "/api/auth/setup", map[string]string{"username": "admin", "password": "long-enough-pw", "setupCode": ""}, 200)
 }
 
 func openStore(t *testing.T) *sqlite.Store {

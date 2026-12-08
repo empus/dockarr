@@ -76,7 +76,7 @@ func (s *Server) registerPasskeys() {
 			return nil, disabled
 		}
 		ip := clientIP(ctx)
-		if !s.limiter.Allowed(ip) {
+		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}
 		var user store.User
@@ -88,7 +88,6 @@ func (s *Server) registerPasskeys() {
 			return s.account(ctx, user)
 		})
 		if err != nil {
-			s.limiter.Fail(ip)
 			return nil, huma.Error401Unauthorized("passkey sign-in failed", err)
 		}
 		if err := s.Store.TouchPasskey(ctx, cred.ID, cred.Record, time.Now()); err != nil {

@@ -4,12 +4,15 @@
 #
 #   docker compose -f deploy/compose.yaml up -d --build
 #
+# install.sh runs this for you and sets DOCKARR_VERSION from git.
 name: dockarr
 
 services:
   dockarr:
     build:
       context: ..
+      args:
+        VERSION: ${DOCKARR_VERSION:-dev}
     image: dockarr:local
     container_name: dockarr
     restart: unless-stopped
