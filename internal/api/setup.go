@@ -28,9 +28,9 @@ type exportsOutput struct {
 func (s *Server) registerSetup() {
 	tags := []string{"setup"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-setup", Method: http.MethodGet, Path: "/api/setup", Tags: tags,
-		Summary: "Setup wizard steps, progress and latest check results", Security: secured,
+		Summary: "Setup wizard steps, progress and latest check results",
 	}, func(ctx context.Context, _ *struct{}) (*setupOutput, error) {
 		out := &setupOutput{}
 		var err error
@@ -40,12 +40,12 @@ func (s *Server) registerSetup() {
 		return out, err
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-setup-step", Method: http.MethodPut, Path: "/api/setup/steps/{id}", Tags: tags,
-		Summary: "Mark a step done (its latest checks must have no failures) or not done", Security: secured,
+		Summary:       "Mark a step done (its latest checks must have no failures) or not done",
 		DefaultStatus: http.StatusNoContent, Errors: []int{422},
 	}, func(ctx context.Context, in *struct {
-		ID   string `path:"id"`
+		ID   string `path:"id" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`
 		Body struct {
 			Done bool `json:"done"`
 		}
@@ -53,39 +53,43 @@ func (s *Server) registerSetup() {
 		return &struct{}{}, setupErr(s.Setup.SetDone(ctx, in.ID, in.Body.Done))
 	})
 
-	huma.Register(s.api, huma.Operation{
-		OperationID: "run-setup-action", Method: http.MethodPost, Path: "/api/setup/steps/{id}/{action}", Tags: tags,
-		Summary:     "Run a step's checks (action \"check\") or one of its actions, then its checks",
-		Description: "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr.",
-		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+	// Checks only read, so operators may run them; the actions change things.
+	register(s, operator, huma.Operation{
+		OperationID: "run-setup-check", Method: http.MethodPost, Path: "/api/setup/steps/{id}/check", Tags: tags,
+		Summary:       "Run a step's checks",
+		DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
-		ID     string `path:"id"`
+		ID string `path:"id" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`
+	}) (*taskOutput, error) {
+		return s.runStep(in.ID, "check", nil)
+	})
+
+	register(s, admin, huma.Operation{
+		OperationID: "run-setup-action", Method: http.MethodPost, Path: "/api/setup/steps/{id}/{action}", Tags: tags,
+		Summary: "Run one of a step's actions, then its checks",
+		Description: "Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, " +
+			"downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, " +
+			"plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, " +
+			"notify/test, notify/seerr. The action \"check\" is served by run-setup-check.",
+		DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+	}, func(ctx context.Context, in *struct {
+		ID     string `path:"id" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`
 		Action string `path:"action"`
 		Body   *setup.Input
 	}) (*taskOutput, error) {
-		var body setup.Input
-		if in.Body != nil {
-			body = *in.Body
-		}
-		run, err := s.Setup.Prepare(in.ID, in.Action, body)
-		if err != nil {
-			return nil, setupErr(err)
-		}
-		out := s.startTask("Setup: "+in.ID+" "+in.Action, run)
-		s.Setup.SetTaskID(out.Body.TaskID)
-		return out, nil
+		return s.runStep(in.ID, in.Action, in.Body)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-vpn-status", Method: http.MethodGet, Path: "/api/setup/vpn", Tags: tags,
-		Summary: "gluetun's state right now: tunnel, exit IP and forwarded port", Security: secured,
+		Summary: "gluetun's state right now: tunnel, exit IP and forwarded port",
 	}, func(ctx context.Context, _ *struct{}) (*vpnOutput, error) {
 		return &vpnOutput{Body: s.Setup.VPN(ctx)}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "list-nfs-exports", Method: http.MethodGet, Path: "/api/setup/nas/exports", Tags: tags,
-		Summary: "List a NAS's NFS exports and the clients each one allows", Security: secured, Errors: []int{422, 502},
+		Summary: "List a NAS's NFS exports and the clients each one allows", Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		Server string `query:"server" required:"true"`
 	}) (*exportsOutput, error) {
@@ -100,6 +104,21 @@ func (s *Server) registerSetup() {
 		}
 		return out, nil
 	})
+}
+
+// runStep starts a setup step's action (or its checks) as a task.
+func (s *Server) runStep(id, action string, in *setup.Input) (*taskOutput, error) {
+	var body setup.Input
+	if in != nil {
+		body = *in
+	}
+	run, err := s.Setup.Prepare(id, action, body)
+	if err != nil {
+		return nil, setupErr(err)
+	}
+	out := s.startTask("Setup: "+id+" "+action, run)
+	s.Setup.SetTaskID(out.Body.TaskID)
+	return out, nil
 }
 
 type vpnOutput struct {

@@ -12,6 +12,8 @@ import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
 import { useHotkeys } from '../../lib/hotkeys'
 import { TaskDialog } from '../tasks/TaskDialog'
+import { useRole } from '../../api/useRole'
+import { RoleNote } from '../../components/ui/RoleNote'
 import styles from './BackupsPage.module.css'
 
 const self = 'dockarr'
@@ -25,6 +27,7 @@ export function BackupsPage() {
   const refresh = useRefreshBackups()
   const run = useRunBackup()
   const restore = useRestoreBackup()
+  const { canOperate, canAdmin } = useRole()
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Backup | null>(null)
@@ -32,7 +35,7 @@ export function BackupsPage() {
   const name = (id: string) => (id === self ? 'dockarr' : (stack?.services.find((s) => s.id === id)?.name ?? id))
   const backUp = (apps?: string[]) =>
     run.mutate(apps, { onSuccess: (id) => setTask({ id, title: apps ? `Backing up ${name(apps[0])}` : 'Backing up' }) })
-  useHotkeys([{ keys: 'b', label: 'Back up now', group: 'Backups', run: () => backUp() }])
+  useHotkeys(canOperate ? [{ keys: 'b', label: 'Back up now', group: 'Backups', run: () => backUp() }] : [])
 
   const byApp = new Map<string, Backup[]>()
   for (const b of backups ?? []) byApp.set(b.app, [...(byApp.get(b.app) ?? []), b])
@@ -54,11 +57,14 @@ export function BackupsPage() {
         eyebrow="Backups"
         title="Backups"
         actions={
-          <Button variant="primary" shortcut="b" onClick={() => backUp()} disabled={run.isPending}>
-            Back up now
-          </Button>
+          canOperate && (
+            <Button variant="primary" shortcut="b" onClick={() => backUp()} disabled={run.isPending}>
+              Back up now
+            </Button>
+          )
         }
       />
+      {!canAdmin && <RoleNote>{canOperate ? 'restore backups' : 'back up or restore'}</RoleNote>}
       {err && (
         <p role="alert" className="error">
           {err.message}
@@ -104,12 +110,16 @@ export function BackupsPage() {
                           <span className="muted">Restored by hand (see the docs)</span>
                         ) : (
                           <>
-                            <Button size="sm" onClick={() => backUp([id])} disabled={run.isPending}>
-                              Back up
-                            </Button>
-                            <Button size="sm" onClick={() => setPicking(id)}>
-                              Restore…
-                            </Button>
+                            {canOperate && (
+                              <Button size="sm" onClick={() => backUp([id])} disabled={run.isPending}>
+                                Back up
+                              </Button>
+                            )}
+                            {canAdmin && (
+                              <Button size="sm" onClick={() => setPicking(id)}>
+                                Restore…
+                              </Button>
+                            )}
                           </>
                         )}
                       </td>

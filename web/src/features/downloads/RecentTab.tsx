@@ -6,6 +6,7 @@ import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
 import { appName } from './labels'
 import { MediaTitle } from './MediaTitle'
+import { useRole } from '../../api/useRole'
 import styles from './DownloadsPage.module.css'
 
 /** The episode or film to search for again after a failed download: one
@@ -17,6 +18,7 @@ const searchID = (e: Finished) => (e.app === 'sonarr' ? e.episodeId : e.itemId)
 export function RecentTab() {
   const { data, error } = useRecent()
   const search = useSearchWanted()
+  const { canOperate } = useRole()
   const [asked, setAsked] = useState<Set<number>>(new Set())
   if (error)
     return (
@@ -55,7 +57,7 @@ export function RecentTab() {
               <td>
                 <Badge tone={e.kind === 'failed' ? 'err' : 'ok'}>{e.kind === 'failed' ? 'Failed' : 'Imported'}</Badge>
                 {e.message && <span className="muted"> {e.message}</span>}
-                {e.kind === 'failed' && !!searchID(e) && (
+                {canOperate && e.kind === 'failed' && !!searchID(e) && (
                   <Button
                     size="sm"
                     variant="ghost"

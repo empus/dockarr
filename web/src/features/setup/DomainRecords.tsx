@@ -5,6 +5,7 @@ import { Collapsible } from '../../components/ui/Collapsible'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Led, type Tone } from '../../components/ui/Led'
 import { useHotkeys } from '../../lib/hotkeys'
+import { useRole } from '../../api/useRole'
 import styles from './DomainRecords.module.css'
 
 const status: Record<DnsRecord['state'], [Tone, string]> = {
@@ -63,9 +64,10 @@ export function DomainRecords({
   const unused = records.filter((r) => r.state === 'unused').length
   const taken = records.filter((r) => r.state === 'taken')
   const set = records.filter((r) => r.state === 'ok').length
+  const { canAdmin } = useRole()
   const toggle = (host: string, on: boolean) => setPicked((p) => (on ? [...p, host] : p.filter((h) => h !== host)))
   useHotkeys(
-    keys && taken.length > 0
+    keys && canAdmin && taken.length > 0
       ? [
           {
             keys,
@@ -161,7 +163,7 @@ export function DomainRecords({
             <Button
               variant="warn"
               shortcut={keys}
-              disabled={busy || picked.length === 0}
+              disabled={busy || picked.length === 0 || !canAdmin}
               onClick={() => setConfirm(true)}
             >
               Replace {picked.length || ''} {picked.length === 1 ? 'record' : 'records'}

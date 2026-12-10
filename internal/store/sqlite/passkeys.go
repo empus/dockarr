@@ -9,11 +9,6 @@ import (
 	"github.com/empus/dockarr/internal/store/sqlite/sqlitedb"
 )
 
-func (s *Store) UserByID(ctx context.Context, id int64) (store.User, error) {
-	r, err := s.q.UserByID(ctx, id)
-	return store.User(r), notFound(err)
-}
-
 func (s *Store) CreatePasskey(ctx context.Context, p store.Passkey) error {
 	return s.q.CreatePasskey(ctx, sqlitedb.CreatePasskeyParams{
 		ID: p.ID, UserID: p.UserID, Name: p.Name, Credential: p.Credential,

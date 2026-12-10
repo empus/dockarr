@@ -32,9 +32,9 @@ type routesOutput struct {
 // registerDomain adds the Domain step's record list, the tunnel's live
 // status and the apps' addresses on the domain.
 func (s *Server) registerDomain() {
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-domain-records", Method: http.MethodGet, Path: "/api/setup/domain", Tags: []string{"Setup"},
-		Summary: "Each app's name on the domain: the record it needs and any records in its way", Security: secured,
+		Summary: "Each app's name on the domain: the record it needs and any records in its way",
 	}, func(ctx context.Context, _ *struct{}) (*domainStateOutput, error) {
 		st, err := s.Setup.DomainRecords(ctx)
 		if err != nil {
@@ -43,9 +43,9 @@ func (s *Server) registerDomain() {
 		return &domainStateOutput{Body: st}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-tunnel", Method: http.MethodGet, Path: "/api/tunnel", Tags: []string{"Setup"},
-		Summary: "The Cloudflare tunnel's live status and the addresses it publishes", Security: secured,
+		Summary: "The Cloudflare tunnel's live status and the addresses it publishes",
 	}, func(ctx context.Context, _ *struct{}) (*tunnelOutput, error) {
 		st, err := s.Setup.TunnelStatus(ctx)
 		if err != nil {
@@ -54,9 +54,9 @@ func (s *Server) registerDomain() {
 		return &tunnelOutput{Body: st}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-routes", Method: http.MethodGet, Path: "/api/routes", Tags: []string{"stack"},
-		Summary: "The apps' addresses on the domain: on the LAN through Traefik, and public ones through the tunnel", Security: secured,
+		Summary: "The apps' addresses on the domain: on the LAN through Traefik, and public ones through the tunnel",
 	}, func(ctx context.Context, _ *struct{}) (*routesOutput, error) {
 		cfg, err := s.Stack.Config(ctx)
 		if err != nil {

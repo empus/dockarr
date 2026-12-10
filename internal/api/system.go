@@ -23,9 +23,9 @@ type systemOutput struct {
 // can be read against it.
 func (s *Server) registerSystem() {
 	var sampler sysstat.Sampler
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-system", Method: http.MethodGet, Path: "/api/system", Tags: []string{"containers"},
-		Summary: "The machine's CPU and memory use, and the Docker host's size", Security: secured, Errors: []int{502},
+		Summary: "The machine's CPU and memory use, and the Docker host's size", Errors: []int{502},
 	}, func(ctx context.Context, _ *struct{}) (*systemOutput, error) {
 		out := &systemOutput{}
 		out.Body.OS = runtime.GOOS

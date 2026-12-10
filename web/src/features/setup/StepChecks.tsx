@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { SetupCheck, SetupInput, SetupStep } from '../../api/setup'
+import { useRole } from '../../api/useRole'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -16,7 +17,7 @@ import styles from './SettingsPage.module.css'
  */
 export function StepChecks({
   step,
-  actions,
+  actions: all,
   main,
   checkFirst,
   busy,
@@ -37,13 +38,15 @@ export function StepChecks({
   only?: string
 }) {
   const [confirm, setConfirm] = useState<StepAction | null>(null)
+  const { canOperate, canAdmin } = useRole()
+  const actions = canAdmin ? all : [] // operators may run the checks; only admins act
   const trigger = (a: StepAction) => (a.confirm ? setConfirm(a) : onRun(a.action))
   const recheck = () => onRun('check')
   const keys = (k: string) => (hotkeys ? k : undefined)
   useHotkeys(
     hotkeys
       ? [
-          { keys: 'c', label: 'Run checks', group: 'Settings', run: () => !busy && recheck() },
+          ...(canOperate ? [{ keys: 'c', label: 'Run checks', group: 'Settings', run: () => !busy && recheck() }] : []),
           ...actions.map((a) => ({ keys: a.keys, label: a.label, group: 'Settings', run: () => !busy && trigger(a) })),
         ]
       : [],
@@ -65,22 +68,26 @@ export function StepChecks({
   const checks = own.length ? own : step.checks
   return (
     <>
-      <div className={styles.row}>
-        {actions.map((a) => (
-          <Button
-            key={a.action}
-            variant={a === main ? 'primary' : 'default'}
-            shortcut={keys(a.keys)}
-            onClick={() => trigger(a)}
-            disabled={busy}
-          >
-            {a.label}
-          </Button>
-        ))}
-        <Button variant={checkFirst ? 'primary' : 'default'} shortcut={keys('c')} onClick={recheck} disabled={busy}>
-          {checking ? 'Checking…' : 'Run checks'}
-        </Button>
-      </div>
+      {(actions.length > 0 || canOperate) && (
+        <div className={styles.row}>
+          {actions.map((a) => (
+            <Button
+              key={a.action}
+              variant={a === main ? 'primary' : 'default'}
+              shortcut={keys(a.keys)}
+              onClick={() => trigger(a)}
+              disabled={busy}
+            >
+              {a.label}
+            </Button>
+          ))}
+          {canOperate && (
+            <Button variant={checkFirst ? 'primary' : 'default'} shortcut={keys('c')} onClick={recheck} disabled={busy}>
+              {checking ? 'Checking…' : 'Run checks'}
+            </Button>
+          )}
+        </div>
+      )}
       {checks.length > 0 ? (
         <CheckList checks={checks} fix={fixFor} />
       ) : (

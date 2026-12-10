@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import type { SettingView } from '../../api/stack'
+import { useRole } from '../../api/useRole'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { Locked } from '../../components/ui/Locked'
 import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { savedValues, visible, warnsOff } from './settings'
@@ -14,7 +16,8 @@ import styles from './SettingsForm.module.css'
  * Settings that don't apply to the values chosen (their `when`) are hidden;
  * all is the service's whole set, when the form shows only some of them.
  * A switch with a confirmOff asks before turning off, and warns while off.
- * note shows under the fields, given the values being edited.
+ * note shows under the fields, given the values being edited. Only admins
+ * may change settings; others see them read-only.
  */
 export function SettingsForm({
   settings,
@@ -40,6 +43,7 @@ export function SettingsForm({
   const [draft, setDraft] = useState(initial)
   useEffect(() => setDraft(initial), [initial])
   const [confirm, setConfirm] = useState<SettingView | null>(null)
+  const { canAdmin } = useRole()
 
   const values = { ...savedValues(all), ...draft }
   const shown = settings.filter((s) => visible(s, values))
@@ -53,35 +57,39 @@ export function SettingsForm({
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <div className={styles.grid}>
-        {shown.map((s) => (
-          <SettingField
-            key={s.key}
-            s={s}
-            value={draft[s.key] ?? ''}
-            onChange={(v) =>
-              s.confirmOff && v === 'false' && draft[s.key] !== 'false' ? setConfirm(s) : set(s.key, v)
-            }
-            onClear={() => onSave({ [s.key]: '' })}
-          />
-        ))}
-      </div>
+      <Locked locked={!canAdmin}>
+        <div className={styles.grid}>
+          {shown.map((s) => (
+            <SettingField
+              key={s.key}
+              s={s}
+              value={draft[s.key] ?? ''}
+              onChange={(v) =>
+                s.confirmOff && v === 'false' && draft[s.key] !== 'false' ? setConfirm(s) : set(s.key, v)
+              }
+              onClear={() => onSave({ [s.key]: '' })}
+            />
+          ))}
+        </div>
+      </Locked>
       {note?.(values)}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
         </p>
       )}
-      <div className={styles.actions}>
-        {dirty && (
-          <Button variant="ghost" onClick={() => setDraft(initial)}>
-            Discard
+      {canAdmin && (
+        <div className={styles.actions}>
+          {dirty && (
+            <Button variant="ghost" onClick={() => setDraft(initial)}>
+              Discard
+            </Button>
+          )}
+          <Button type="submit" variant={dirty ? 'primary' : 'default'} disabled={!dirty || saving}>
+            {saving ? 'Saving…' : 'Save'}
           </Button>
-        )}
-        <Button type="submit" variant={dirty ? 'primary' : 'default'} disabled={!dirty || saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-      </div>
+        </div>
+      )}
       <ConfirmOff setting={confirm} onConfirm={(s) => set(s.key, 'false')} onClose={() => setConfirm(null)} />
     </form>
   )

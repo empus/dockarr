@@ -37,11 +37,10 @@ func (s *Server) registerStats() {
 	tags := []string{"stats"}
 	errs := []int{404, 409, 422, 502}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-stats-summary", Method: http.MethodGet, Path: "/api/stats/summary", Tags: tags,
 		Summary:     "Plays and watch time over a range, for charts",
-		Description: "Built from Tautulli's history, of everyone or one user. Cached for two minutes.",
-		Security:    secured, Errors: errs,
+		Description: "Built from Tautulli's history, of everyone or one user. Cached for two minutes.", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		RangeInput
 		User string `query:"user" pattern:"^\\d*$" doc:"A user's ID; empty for everyone"`
@@ -54,17 +53,17 @@ func (s *Server) registerStats() {
 		return &struct{ Body tautulli.Summary }{sum}, statsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-stats-users", Method: http.MethodGet, Path: "/api/stats/users", Tags: tags,
-		Summary: "Every Plex user Tautulli knows, with all-time totals", Security: secured, Errors: errs,
+		Summary: "Every Plex user Tautulli knows, with all-time totals", Errors: errs,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []tautulli.User }, error) {
 		users, err := s.tautulli.Users(ctx)
 		return &struct{ Body []tautulli.User }{users}, statsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-stats-media", Method: http.MethodGet, Path: "/api/stats/media", Tags: tags,
-		Summary: "The libraries and a range's most watched and most popular titles", Security: secured, Errors: errs,
+		Summary: "The libraries and a range's most watched and most popular titles", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		RangeInput
 		Section string `query:"section" pattern:"^\\d*$" doc:"A library's ID; empty for all"`
@@ -77,9 +76,9 @@ func (s *Server) registerStats() {
 		return &struct{ Body tautulli.Media }{m}, statsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-stats-history", Method: http.MethodGet, Path: "/api/stats/history", Tags: tags,
-		Summary: "A page of plays, newest first", Security: secured, Errors: errs,
+		Summary: "A page of plays, newest first", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		RangeInput
 		User   string `query:"user" pattern:"^\\d*$" doc:"A user's ID; empty for everyone"`
@@ -97,15 +96,15 @@ func (s *Server) registerStats() {
 		return &struct{ Body tautulli.HistoryPage }{page}, statsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-stats-activity", Method: http.MethodGet, Path: "/api/stats/activity", Tags: tags,
-		Summary: "What Plex is streaming now", Security: secured, Errors: errs,
+		Summary: "What Plex is streaming now", Errors: errs,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body tautulli.Activity }, error) {
 		a, err := s.tautulli.Activity(ctx)
 		return &struct{ Body tautulli.Activity }{a}, statsErr(err)
 	})
 
-	s.mux.Handle("GET /api/stats/image", s.requireUser(s.statsImage))
+	s.mux.Handle("GET /api/stats/image", s.requireRole(viewer, s.statsImage))
 }
 
 func statsErr(err error) error {

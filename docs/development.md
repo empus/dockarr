@@ -40,7 +40,7 @@ App wiring lives in `internal/wiring`: the API client (`conn.go`), a file per ap
 
 ## API changes
 
-1. Add or change a huma operation in `internal/api/`.
+1. Add or change a huma operation in `internal/api/`, registered with `register(s, <role>, …)`: the least role that may call it (`public`, `viewer`, `operator` or `admin`). A test fails if an operation has none. In the UI, hide or disable its button and shortcut for roles below it with `useRole()`.
 2. Run `make gen` to regenerate `web/src/api/openapi.json` and `schema.d.ts`.
 3. Use the new types through `api` / `unwrap` in `web/src/api/`.
 

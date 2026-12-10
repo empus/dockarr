@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -39,7 +38,7 @@ const proxyHeader = "X-Dockarr-Proxy"
 // UserInfo is the public view of an account.
 type UserInfo struct {
 	Username string `json:"username"`
-	Role     string `json:"role" enum:"admin"`
+	Role     string `json:"role" enum:"admin,operator,viewer" doc:"admin: everything. operator: day-to-day actions. viewer: read-only."`
 }
 
 type credentials struct {
@@ -91,7 +90,7 @@ type statusOutput struct {
 func (s *Server) registerAuth() {
 	tags := []string{"auth"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, public, huma.Operation{
 		OperationID: "auth-status", Method: http.MethodGet, Path: "/api/auth/status", Tags: tags,
 		Summary: "Whether setup is needed and who is signed in",
 	}, func(ctx context.Context, _ *struct{}) (*statusOutput, error) {
@@ -108,7 +107,7 @@ func (s *Server) registerAuth() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, public, huma.Operation{
 		OperationID: "auth-setup", Method: http.MethodPost, Path: "/api/auth/setup", Tags: tags,
 		Summary: "Create the first admin account (first run only)", Errors: []int{403, 409, 429},
 	}, func(ctx context.Context, in *setupInput) (*sessionOutput, error) {
@@ -140,10 +139,10 @@ func (s *Server) registerAuth() {
 		if s.SetupCodeFile != "" {
 			_ = os.Remove(s.SetupCodeFile) // used up
 		}
-		return s.startSession(ctx, store.User{ID: id, Username: in.Body.Username, Role: "admin"})
+		return s.startSession(ctx, store.User{ID: id, Username: in.Body.Username, Role: store.RoleAdmin})
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, public, huma.Operation{
 		OperationID: "auth-login", Method: http.MethodPost, Path: "/api/auth/login", Tags: tags,
 		Summary: "Sign in", Errors: []int{401, 429},
 	}, func(ctx context.Context, in *credentials) (*sessionOutput, error) {
@@ -167,9 +166,9 @@ func (s *Server) registerAuth() {
 		return s.startSession(ctx, u)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "auth-logout", Method: http.MethodPost, Path: "/api/auth/logout", Tags: tags,
-		Summary: "Sign out", Security: secured, DefaultStatus: http.StatusNoContent,
+		Summary: "Sign out", DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *struct {
 		Session http.Cookie `cookie:"dockarr_session"`
 	}) (*cookieOutput, error) {
@@ -185,9 +184,9 @@ func (s *Server) registerAuth() {
 func (s *Server) registerAccount() {
 	tags := []string{"auth"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "auth-password", Method: http.MethodPut, Path: "/api/auth/password", Tags: tags,
-		Summary: "Change your password and sign out your other sessions", Security: secured,
+		Summary:       "Change your password and sign out your other sessions",
 		DefaultStatus: http.StatusNoContent, Errors: []int{403, 429},
 	}, func(ctx context.Context, in *passwordInput) (*struct{}, error) {
 		u, _ := userFrom(ctx)
@@ -212,9 +211,9 @@ func (s *Server) registerAccount() {
 		return nil, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "auth-signout-others", Method: http.MethodPost, Path: "/api/auth/signout-others", Tags: tags,
-		Summary: "Sign out every other session of yours", Security: secured,
+		Summary: "Sign out every other session of yours",
 	}, func(ctx context.Context, in *struct {
 		Session http.Cookie `cookie:"dockarr_session"`
 	}) (*signOutOthersOutput, error) {
@@ -259,35 +258,23 @@ func (s *Server) lookupUser(ctx context.Context, c *http.Cookie) (store.User, bo
 	return u, err == nil
 }
 
-// sessionMiddleware attaches the signed-in user and enforces secured operations.
+// sessionMiddleware attaches the signed-in user and enforces each
+// operation's access (see register).
 func (s *Server) sessionMiddleware(ctx huma.Context, next func(huma.Context)) {
 	ctx = huma.WithValue(ctx, remoteAddrKey{}, ctx.RemoteAddr())
 	if k := ctx.Header(proxyHeader); k != "" {
 		ctx = huma.WithValue(ctx, forwardedKey{}, forwarded{k, ctx.Header("X-Real-Ip")})
 	}
 	c, _ := huma.ReadCookie(ctx, sessionCookie)
-	if u, ok := s.lookupUser(ctx.Context(), c); ok {
+	u, ok := s.lookupUser(ctx.Context(), c)
+	if ok {
 		ctx = huma.WithValue(ctx, ctxKey{}, u)
-	} else if slices.ContainsFunc(ctx.Operation().Security, func(m map[string][]string) bool {
-		_, ok := m[securityScheme]
-		return ok
-	}) {
-		huma.WriteErr(s.api, ctx, http.StatusUnauthorized, "sign in required")
+	}
+	if code, msg := allowed(u, ok, needs(ctx.Operation())); code != 0 {
+		huma.WriteErr(s.api, ctx, code, msg)
 		return
 	}
 	next(ctx)
-}
-
-// requireUser guards plain net/http handlers (SSE streams).
-func (s *Server) requireUser(h http.HandlerFunc) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, _ := r.Cookie(sessionCookie)
-		if _, ok := s.lookupUser(r.Context(), c); !ok {
-			http.Error(w, "sign in required", http.StatusUnauthorized)
-			return
-		}
-		h(w, r)
-	})
 }
 
 func userFrom(ctx context.Context) (store.User, bool) {

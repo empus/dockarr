@@ -9,6 +9,7 @@ import { ServiceSettings } from '../stack/ServiceSettings'
 import { ServiceTools } from '../stack/ServiceTools'
 import { UnsentNotice } from '../stack/UnsentNotice'
 import { TaskDialog } from '../tasks/TaskDialog'
+import { useRole } from '../../api/useRole'
 import styles from './AppDetailPage.module.css'
 
 /**
@@ -21,11 +22,12 @@ export function AppSettings({ name, project, service }: { name: string; project?
   const { data: plan } = usePlan()
   const apply = useApply()
   const refresh = useRefreshStack()
+  const { canAdmin } = useRole()
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
   const svc = stack && project === stack.project ? stack.services.find((s) => s.id === service) : undefined
   const change = svc && plan?.changes.find((c) => c.service === svc.id)
   const issues = (svc && plan?.issues.filter((i) => i.service === svc.id)) || []
-  const canApply = !!change && !!stack?.compose.available && issues.length === 0 && !apply.isPending
+  const canApply = canAdmin && !!change && !!stack?.compose.available && issues.length === 0 && !apply.isPending
   const applyOne = (id: string, title: string) =>
     apply.mutate({ services: [id] }, { onSuccess: (taskId) => setTask({ id: taskId, title }) })
   const run = () => svc && applyOne(svc.id, `Applying ${svc.name}`)
@@ -51,21 +53,25 @@ export function AppSettings({ name, project, service }: { name: string; project?
         <div className={styles.pending}>
           <Badge tone="accent">pending: {change.action}</Badge>
           <span className="muted">Saved settings change how {svc.name} runs. Applying recreates its container.</span>
-          <Button variant="primary" shortcut="a" onClick={run} disabled={!canApply}>
-            Apply {svc.name}
-          </Button>
+          {canAdmin && (
+            <Button variant="primary" shortcut="a" onClick={run} disabled={!canApply}>
+              Apply {svc.name}
+            </Button>
+          )}
         </div>
       )}
       {traefik && (
         <div className={styles.pending}>
           <Badge tone="info">Traefik: pending {traefik.action}</Badge>
           <span className="muted">Traefik serves the apps' names. Applying it serves changed names.</span>
-          <Button
-            onClick={() => applyOne('traefik', 'Applying Traefik')}
-            disabled={!stack.compose.available || apply.isPending}
-          >
-            Apply Traefik
-          </Button>
+          {canAdmin && (
+            <Button
+              onClick={() => applyOne('traefik', 'Applying Traefik')}
+              disabled={!stack.compose.available || apply.isPending}
+            >
+              Apply Traefik
+            </Button>
+          )}
         </div>
       )}
       {issues.map((i) => (

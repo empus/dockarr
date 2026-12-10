@@ -14,6 +14,7 @@ import { serviceStep } from '../setup/serviceStep'
 import { ServiceSettings } from './ServiceSettings'
 import { ServiceTools } from './ServiceTools'
 import { warnsOff } from './settings'
+import { useRole } from '../../api/useRole'
 import styles from './ServiceRow.module.css'
 
 type Change = Plan['changes'][number]
@@ -43,6 +44,7 @@ export function ServiceRow({
 }) {
   const [open, setOpen] = useState(false)
   const save = useSaveService()
+  const { canAdmin } = useRole()
   const status = container ? containerStatus(container) : { tone: 'off' as const, label: 'not deployed' }
   const webPort = svc.webPort && svc.settings.find((s) => s.key === `port_${svc.webPort}`)?.value
   // A protective switch that's off, e.g. qBittorrent without the VPN.
@@ -73,7 +75,7 @@ export function ServiceRow({
           </div>
         </div>
         <div className={styles.controls}>
-          {change && (
+          {change && canAdmin && (
             <Button size="sm" variant="primary" disabled={!canApply || issues.length > 0} onClick={onApply}>
               Apply
             </Button>
@@ -87,7 +89,7 @@ export function ServiceRow({
           <Switch
             label={<span className="sr-only">{svc.name} enabled</span>}
             checked={svc.enabled}
-            disabled={save.isPending}
+            disabled={save.isPending || !canAdmin}
             onChange={(e) => save.mutate({ id: svc.id, enabled: e.target.checked })}
           />
         </div>

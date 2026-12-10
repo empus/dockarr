@@ -16,35 +16,34 @@ import (
 func (s *Server) registerLiveTV() {
 	tags := []string{"livetv"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-live-streams", Method: http.MethodGet, Path: "/api/livetv/streams", Tags: tags,
-		Summary: "MediaMTX's streams, which are live, and where OBS sends them", Security: secured, Errors: []int{422},
+		Summary: "MediaMTX's streams, which are live, and where OBS sends them", Errors: []int{422},
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body wiring.StreamSetup }, error) {
 		st, err := s.Wirer.Streams(ctx)
 		return &struct{ Body wiring.StreamSetup }{st}, liveErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-iptv-sources", Method: http.MethodGet, Path: "/api/livetv/sources", Tags: tags,
-		Summary: "Dispatcharr's IPTV playlists and guides, without their addresses or logins", Security: secured, Errors: []int{422, 502},
+		Summary: "Dispatcharr's IPTV playlists and guides, without their addresses or logins", Errors: []int{422, 502},
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []wiring.IPTVSource }, error) {
 		list, err := s.Wirer.IPTVSources(ctx)
 		return &struct{ Body []wiring.IPTVSource }{list}, liveErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "add-iptv-source", Method: http.MethodPost, Path: "/api/livetv/sources", Tags: tags,
 		Summary:     "Add an M3U playlist, Xtream Codes login or XMLTV guide to Dispatcharr",
-		Description: "Dispatcharr fetches it straight away. The login goes to Dispatcharr and isn't stored by dockarr.",
-		Security:    secured, DefaultStatus: http.StatusCreated, Errors: []int{422, 502},
+		Description: "Dispatcharr fetches it straight away. The login goes to Dispatcharr and isn't stored by dockarr.", DefaultStatus: http.StatusCreated, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct{ Body wiring.NewIPTVSource }) (*struct{ Body wiring.IPTVSource }, error) {
 		src, err := s.Wirer.AddIPTVSource(ctx, in.Body)
 		return &struct{ Body wiring.IPTVSource }{src}, liveErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "remove-iptv-source", Method: http.MethodDelete, Path: "/api/livetv/sources/{kind}/{id}", Tags: tags,
-		Summary: "Remove a playlist (and the channels Dispatcharr made from it) or a guide from Dispatcharr", Security: secured,
+		Summary:       "Remove a playlist (and the channels Dispatcharr made from it) or a guide from Dispatcharr",
 		DefaultStatus: http.StatusNoContent, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		Kind string `path:"kind" enum:"m3u,xtream,epg"`

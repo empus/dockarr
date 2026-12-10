@@ -14,6 +14,17 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrSetupDone is returned when creating the first admin after one exists.
 	ErrSetupDone = errors.New("setup already completed")
+	// ErrExists is returned when creating an account whose name is taken.
+	ErrExists = errors.New("already exists")
+	// ErrLastAdmin is returned when a change would leave no admin.
+	ErrLastAdmin = errors.New("the last admin can't be removed or demoted")
+)
+
+// Roles, from least to most access. The api package decides what each may do.
+const (
+	RoleViewer   = "viewer"
+	RoleOperator = "operator"
+	RoleAdmin    = "admin"
 )
 
 // User is a dockarr account.
@@ -62,11 +73,22 @@ type Store interface {
 	UserByUsername(ctx context.Context, username string) (User, error)
 	// UserByID looks up an account by ID.
 	UserByID(ctx context.Context, id int64) (User, error)
+	// Users lists every account, by username.
+	Users(ctx context.Context) ([]User, error)
+	// CreateUser adds an account, or returns ErrExists if the name is taken
+	// (case-insensitively).
+	CreateUser(ctx context.Context, username, passwordHash, role string) (int64, error)
+	// SetRole changes an account's role. It returns ErrNotFound, or
+	// ErrLastAdmin if that would leave no admin.
+	SetRole(ctx context.Context, userID int64, role string) error
+	// DeleteUser removes an account with its sessions and passkeys. It returns
+	// ErrNotFound, or ErrLastAdmin if that would leave no admin.
+	DeleteUser(ctx context.Context, userID int64) error
 
 	// SetPassword replaces an account's password hash.
 	SetPassword(ctx context.Context, userID int64, hash string) error
 	// DeleteOtherSessions signs a user out everywhere except the session
-	// keep (a token hash), and returns how many sessions it removed.
+	// keep (a token hash; "" keeps none), and returns how many it removed.
 	DeleteOtherSessions(ctx context.Context, userID int64, keep string) (int64, error)
 
 	// CreateSession stores a hashed session token.

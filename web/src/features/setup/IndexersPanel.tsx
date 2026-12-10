@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { ListPanel, listStyles as styles } from '../../components/ui/ListPanel'
 import { useHotkeys } from '../../lib/hotkeys'
 import { IndexerDialog, type Protocol } from './IndexerDialog'
+import { useRole } from '../../api/useRole'
 
 /**
  * Prowlarr's indexers, with adding (torrent or Usenet), editing, testing and
@@ -27,13 +28,16 @@ export function IndexersPanel({
   const { data: indexers = [], error, isLoading } = useIndexers()
   const test = useTestIndexer()
   const remove = useRemoveIndexer()
+  const { canOperate, canAdmin } = useRole()
   const [dialog, setDialog] = useState<{ editing: number | null } | null>(null)
   const [removing, setRemoving] = useState<Indexer | null>(null)
   const [results, setResults] = useState<Record<number, string>>({})
   const first: Protocol = !torrent && usenet ? 'usenet' : 'torrent'
 
   useHotkeys(
-    hotkeys ? [{ keys: 'a', label: 'Add indexer', group: 'Settings', run: () => setDialog({ editing: null }) }] : [],
+    hotkeys && canAdmin
+      ? [{ keys: 'a', label: 'Add indexer', group: 'Settings', run: () => setDialog({ editing: null }) }]
+      : [],
   )
 
   const runTest = (id: number) => {
@@ -52,9 +56,11 @@ export function IndexersPanel({
     <ListPanel
       title="Indexers in Prowlarr"
       action={
-        <Button variant="primary" shortcut={hotkeys ? 'a' : undefined} onClick={() => setDialog({ editing: null })}>
-          Add indexer
-        </Button>
+        canAdmin && (
+          <Button variant="primary" shortcut={hotkeys ? 'a' : undefined} onClick={() => setDialog({ editing: null })}>
+            Add indexer
+          </Button>
+        )
       }
     >
       {error ? (
@@ -85,15 +91,25 @@ export function IndexersPanel({
                 </span>
               )}
               <span className={styles.actions}>
-                <Button size="sm" onClick={() => runTest(ix.id)} disabled={test.isPending && test.variables === ix.id}>
-                  Test
-                </Button>
-                <Button size="sm" onClick={() => setDialog({ editing: ix.id })}>
-                  Edit
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setRemoving(ix)}>
-                  Remove
-                </Button>
+                {canOperate && (
+                  <Button
+                    size="sm"
+                    onClick={() => runTest(ix.id)}
+                    disabled={test.isPending && test.variables === ix.id}
+                  >
+                    Test
+                  </Button>
+                )}
+                {canAdmin && (
+                  <>
+                    <Button size="sm" onClick={() => setDialog({ editing: ix.id })}>
+                      Edit
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setRemoving(ix)}>
+                      Remove
+                    </Button>
+                  </>
+                )}
               </span>
             </li>
           ))}

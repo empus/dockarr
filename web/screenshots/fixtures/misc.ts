@@ -197,6 +197,14 @@ export function requests(q: URLSearchParams): Schemas['Page'] {
   return { requests: list, total: list.length, pages: 1, pending: allRequests.filter(match.pending).length }
 }
 
+export const users: Schemas['UsersOutputBody'] = {
+  users: [
+    { id: 1, username: 'alex', role: 'admin', self: true },
+    { id: 2, username: 'sam', role: 'operator', self: false },
+    { id: 3, username: 'robin', role: 'viewer', self: false },
+  ],
+}
+
 export const passkeys: Schemas['PasskeyListOutputBody'] = {
   items: [
     { id: 'demo-passkey-1', name: 'MacBook Touch ID', createdAt: ago(40 * day), lastUsedAt: ago(2 * hour) },

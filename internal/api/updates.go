@@ -15,25 +15,24 @@ type updatesOutput struct {
 
 func (s *Server) registerUpdates() {
 	tags := []string{"updates"}
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-updates", Method: http.MethodGet, Path: "/api/updates", Tags: tags,
-		Summary: "Newer versions of the apps, from the last check, and updates that can be rolled back", Security: secured,
+		Summary: "Newer versions of the apps, from the last check, and updates that can be rolled back",
 	}, func(ctx context.Context, _ *struct{}) (*updatesOutput, error) {
 		return &updatesOutput{Body: s.Setup.Updates(ctx)}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "check-updates", Method: http.MethodPost, Path: "/api/updates/check", Tags: tags,
-		Summary: "Look for newer versions of the apps now (dockarr also does every 12 hours)", Security: secured,
+		Summary: "Look for newer versions of the apps now (dockarr also does every 12 hours)",
 	}, func(ctx context.Context, _ *struct{}) (*updatesOutput, error) {
 		return &updatesOutput{Body: s.Setup.CheckUpdates(ctx)}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-app", Method: http.MethodPost, Path: "/api/updates/{id}/update", Tags: tags,
 		Summary:     "Update an app to the newer version the last check found",
-		Description: "Its data is backed up first, so the update can be rolled back. Any other pending change to the app is applied with it.",
-		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+		Description: "Its data is backed up first, so the update can be rolled back. Any other pending change to the app is applied with it.", DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		ID   string `path:"id" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`
 		Body struct {
@@ -49,12 +48,11 @@ func (s *Server) registerUpdates() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-dockarr", Method: http.MethodPost, Path: "/api/updates/self", Tags: tags,
 		Summary: "Update dockarr itself to the newer release the last check found",
 		Description: "A helper container on the host pulls the release image, points deploy/.env at it and recreates " +
-			"dockarr's container; the stack keeps running. Only for installs from the release images on Linux.",
-		Security: secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+			"dockarr's container; the stack keeps running. Only for installs from the release images on Linux.", DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			Tag string `json:"tag" pattern:"^v[0-9]+\\.[0-9]+\\.[0-9]+$" maxLength:"32" doc:"The release the check found"`
@@ -69,11 +67,10 @@ func (s *Server) registerUpdates() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "rollback-app", Method: http.MethodPost, Path: "/api/updates/{id}/rollback", Tags: tags,
 		Summary:     "Undo an app's last update",
-		Description: "Its data goes back to the backup taken just before the update (the current data is backed up first), and it returns to the version it had.",
-		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+		Description: "Its data goes back to the backup taken just before the update (the current data is backed up first), and it returns to the version it had.", DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`
 	}) (*taskOutput, error) {

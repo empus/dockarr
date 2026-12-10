@@ -17,9 +17,9 @@ type backupsOutput struct {
 
 func (s *Server) registerBackups() {
 	tags := []string{"backups"}
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-backups", Method: http.MethodGet, Path: "/api/backups", Tags: tags,
-		Summary: "List the backups of the apps' data and dockarr's database on this server", Security: secured,
+		Summary: "List the backups of the apps' data and dockarr's database on this server",
 	}, func(ctx context.Context, _ *struct{}) (*backupsOutput, error) {
 		out := &backupsOutput{}
 		var err error
@@ -27,11 +27,10 @@ func (s *Server) registerBackups() {
 		return out, err
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "run-backup", Method: http.MethodPost, Path: "/api/backups/run", Tags: tags,
 		Summary:     "Back up now: dockarr's database and every app's data, or only some apps",
-		Description: "Each app is stopped while its folder is read, then started again. Backups are copied to the share when that's on.",
-		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+		Description: "Each app is stopped while its folder is read, then started again. Backups are copied to the share when that's on.", DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		Body *struct {
 			Apps []string `json:"apps,omitempty" maxItems:"64" doc:"Only these apps (service IDs); none backs up everything"`
@@ -50,11 +49,10 @@ func (s *Server) registerBackups() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "restore-backup", Method: http.MethodPost, Path: "/api/backups/restore", Tags: tags,
 		Summary:     "Put an app's data back from one of its backups",
-		Description: "The app's current data is backed up first. It's stopped while its folder is replaced, and what backups leave out (caches, logs, Plex's artwork) is kept.",
-		Security:    secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+		Description: "The app's current data is backed up first. It's stopped while its folder is replaced, and what backups leave out (caches, logs, Plex's artwork) is kept.", DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			App  string `json:"app" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64"`

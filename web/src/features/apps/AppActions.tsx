@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useHotkeys } from '../../lib/hotkeys'
 import { TaskDialog } from '../tasks/TaskDialog'
+import { useRole } from '../../api/useRole'
+import { RoleNote } from '../../components/ui/RoleNote'
 
 const stackProject = 'dockarr-stack'
 
@@ -13,7 +15,9 @@ type Pending = 'stop' | 'restart' | 'update' | 'rollback' | null
 
 const titles = { stop: 'Stop', restart: 'Restart', update: 'Update', rollback: 'Roll back' }
 
-/** Start/stop, restart, update and roll back buttons for one container, with their shortcuts. */
+/** Start/stop, restart, update and roll back buttons for one container, with
+ *  their shortcuts: start, stop and restart for operators, update and roll
+ *  back for admins. */
 export function AppActions({ c }: { c: Container }) {
   const action = useContainerAction()
   const pull = useUpdateContainer()
@@ -24,21 +28,26 @@ export function AppActions({ c }: { c: Container }) {
   const { data: updates } = useUpdates()
   const [confirm, setConfirm] = useState<Pending>(null)
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
+  const { canOperate, canAdmin } = useRole()
   const running = c.state === 'running' || c.state === 'restarting'
   const inStack = c.project === stackProject
-  const newer = inStack ? updates?.updates.find((u) => u.app === c.name) : undefined
-  const rollback = inStack ? updates?.rollbacks.find((r) => r.app === c.name) : undefined
+  const newer = inStack && canAdmin ? updates?.updates.find((u) => u.app === c.name) : undefined
+  const rollback = inStack && canAdmin ? updates?.rollbacks.find((r) => r.app === c.name) : undefined
   const busy = action.isPending || pull.isPending || updateApp.isPending || rollbackApp.isPending
 
   const toggle = () => (running ? setConfirm('stop') : action.mutate({ id: c.id, action: 'start' }))
-  useHotkeys([
-    { keys: 's', label: running ? 'Stop' : 'Start', group: 'App', run: toggle },
-    { keys: 'r', label: 'Restart', group: 'App', run: () => setConfirm('restart') },
-    ...(inStack
-      ? [{ keys: 'u', label: newer ? 'Update' : 'Pull image', group: 'App', run: () => setConfirm('update') }]
-      : []),
-    ...(rollback ? [{ keys: 'b', label: 'Roll back', group: 'App', run: () => setConfirm('rollback') }] : []),
-  ])
+  useHotkeys(
+    canOperate
+      ? [
+          { keys: 's', label: running ? 'Stop' : 'Start', group: 'App', run: toggle },
+          { keys: 'r', label: 'Restart', group: 'App', run: () => setConfirm('restart') },
+          ...(inStack && canAdmin
+            ? [{ keys: 'u', label: newer ? 'Update' : 'Pull image', group: 'App', run: () => setConfirm('update') }]
+            : []),
+          ...(rollback ? [{ keys: 'b', label: 'Roll back', group: 'App', run: () => setConfirm('rollback') }] : []),
+        ]
+      : [],
+  )
 
   const show = (title: string) => (id: string) => setTask({ id, title })
   const run = (p: Pending) => {
@@ -59,6 +68,7 @@ export function AppActions({ c }: { c: Container }) {
   if (confirm === 'rollback' && rollback)
     body = `Back to ${rollback.from}, with its data as it was just before the update${rollback.backup ? '' : ' (it has no data to restore)'}. Anything it did since is undone; dockarr backs up the current data first.`
 
+  if (!canOperate) return <RoleNote>start or stop apps</RoleNote>
   return (
     <>
       <Button shortcut="s" onClick={toggle} disabled={busy}>
@@ -67,7 +77,7 @@ export function AppActions({ c }: { c: Container }) {
       <Button shortcut="r" onClick={() => setConfirm('restart')} disabled={busy || !running}>
         Restart
       </Button>
-      {inStack && (
+      {inStack && canAdmin && (
         <Button
           shortcut="u"
           variant={newer ? 'primary' : 'default'}

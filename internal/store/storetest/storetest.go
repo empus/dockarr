@@ -103,6 +103,7 @@ func Run(t *testing.T, s store.Store) {
 	passkeys(t, s, id)
 	settings(t, s)
 	shareUsage(t, s)
+	users(t, s, id)
 }
 
 func shareUsage(t *testing.T, s store.Store) {

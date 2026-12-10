@@ -27,6 +27,7 @@ export const fixtures: Fixtures = {
   '/api/backups': misc.backups,
   '/api/requests': (q) => misc.requests(q),
   '/api/passkeys': misc.passkeys,
+  '/api/users': misc.users,
   '/api/downloads/wanted': (q) => wantedPage(q),
   '/api/downloads/recent': recent,
   '/api/stats/summary': (q) => summary(q),

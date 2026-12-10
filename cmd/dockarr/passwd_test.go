@@ -21,6 +21,9 @@ func TestResetPassword(t *testing.T) {
 	if err == nil {
 		err = st.CreateSession(ctx, "tok", id, time.Now().Add(time.Hour))
 	}
+	if err == nil {
+		_, err = st.CreateUser(ctx, "viewer", "old", "viewer")
+	}
 	st.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +31,9 @@ func TestResetPassword(t *testing.T) {
 
 	if _, err := resetPassword(ctx, cfg, []string{"nobody"}); err == nil {
 		t.Error("reset an account that doesn't exist")
+	}
+	if _, err := resetPassword(ctx, cfg, []string{"viewer"}); err != nil {
+		t.Errorf("reset a viewer: %v", err)
 	}
 	pw, err := resetPassword(ctx, cfg, []string{"Admin"})
 	if err != nil || len(pw) < 16 {

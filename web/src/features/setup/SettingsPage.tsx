@@ -11,6 +11,8 @@ import { formatElapsed, useElapsed } from '../../lib/useElapsed'
 import { describeTask as describe, useStepAction } from './useStepAction'
 import { sectionsOf } from './sections'
 import { StepView } from './StepView'
+import { useRole } from '../../api/useRole'
+import { RoleNote } from '../../components/ui/RoleNote'
 import styles from './SettingsPage.module.css'
 
 /** Shows the settings task in progress, wherever it was started, with a way to watch it. */
@@ -57,6 +59,7 @@ export function SettingsPage() {
   const navigate = useNavigate({ from: '/settings' })
   const action = useStepAction()
   const setDone = useSetStepDone()
+  const { canOperate, canAdmin } = useRole()
 
   const steps = data?.steps ?? []
   const guided = !data?.complete || !!guidedAgain
@@ -133,6 +136,7 @@ export function SettingsPage() {
           Once every step is done, this page lists the same settings by section.
         </p>
       )}
+      {!canAdmin && <RoleNote>{canOperate ? 'change settings, only run their checks' : 'change settings'}</RoleNote>}
       {running && running.taskId !== action.taskId && (
         <RunningBanner
           running={running}
@@ -211,7 +215,8 @@ export function SettingsPage() {
           onContinue={
             guided
               ? () =>
-                  current.skipped
+                  // Only admins mark steps done; others just move on.
+                  current.skipped || !canAdmin
                     ? next
                       ? go(next.id)
                       : finish()

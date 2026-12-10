@@ -3,6 +3,7 @@ import { useRefreshUpdates, useUpdateDockarr, type Updates } from '../../api/upd
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { TaskDialog } from '../tasks/TaskDialog'
+import { useRole } from '../../api/useRole'
 import styles from './AppsPage.module.css'
 
 /** A newer release of dockarr itself, with Update dockarr where it can
@@ -11,6 +12,7 @@ export function SelfUpdate({ updates }: { updates?: Updates }) {
   const update = useUpdateDockarr()
   const refresh = useRefreshUpdates()
   const [confirm, setConfirm] = useState(false)
+  const { canAdmin } = useRole()
   const [task, setTask] = useState<string | null>(null)
   const self = updates?.dockarr
   const log = updates?.selfLog ?? []
@@ -23,7 +25,7 @@ export function SelfUpdate({ updates }: { updates?: Updates }) {
           <span>
             <strong>dockarr {self.latest}</strong> is out (you have {self.current}).
           </span>
-          {self.auto ? (
+          {!canAdmin ? null : self.auto ? (
             <Button size="sm" variant="primary" onClick={() => setConfirm(true)} disabled={update.isPending}>
               Update dockarr…
             </Button>

@@ -97,6 +97,7 @@ func New(d Deps) *Server {
 
 	s.registerAuth()
 	s.registerAccount()
+	s.registerUsers()
 	s.registerPasskeys()
 	s.registerContainers()
 	s.registerActions()
@@ -116,10 +117,10 @@ func New(d Deps) *Server {
 	s.registerLiveTV()
 	s.registerStorage()
 	s.registerMedia()
-	s.mux.Handle("GET /api/stream/stats", s.requireUser(s.streamStats))
-	s.mux.Handle("GET /api/stream/downloads", s.requireUser(s.streamDownloads))
-	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireUser(s.streamTask))
-	s.mux.Handle("GET /api/stream/logs/{id}", s.requireUser(s.streamLogs))
+	s.mux.Handle("GET /api/stream/stats", s.requireRole(viewer, s.streamStats))
+	s.mux.Handle("GET /api/stream/downloads", s.requireRole(viewer, s.streamDownloads))
+	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireRole(viewer, s.streamTask))
+	s.mux.Handle("GET /api/stream/logs/{id}", s.requireRole(viewer, s.streamLogs))
 	if d.Web != nil {
 		s.mux.Handle("/", spaHandler(d.Web))
 	}

@@ -8,6 +8,7 @@ import {
   type SetupStep,
 } from '../../api/setup'
 import { useRefreshStack } from '../../api/stack'
+import { useRole } from '../../api/useRole'
 import { useEventSource } from '../../lib/useEventSource'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { stepConfig } from './steps'
@@ -27,7 +28,8 @@ export function describeTask(r: Pick<SetupRunning, 'step' | 'action'>, steps: Se
  * Runs Settings sections' checks and actions from any page. Actions open a dialog
  * with their output (render `dialog`); checks run quietly and their results
  * appear when they end. busy is true while any setup task runs, wherever it
- * was started, since only one runs at a time.
+ * was started, since only one runs at a time. What the role can't run is
+ * skipped.
  */
 export function useStepAction() {
   const { data } = useSetup()
@@ -37,6 +39,7 @@ export function useStepAction() {
   const [task, setTask] = useState<{ id: string; title: string; since?: number } | null>(null)
   const [checking, setChecking] = useState<string | null>(null)
   const steps = data?.steps ?? []
+  const { canOperate, canAdmin } = useRole()
 
   useEventSource(checking ? `/api/stream/tasks/${checking}` : null, {
     end: () => {
@@ -45,7 +48,9 @@ export function useStepAction() {
     },
   })
 
+  // Checks need an operator, actions an admin; others' automatic checks are skipped.
   const run = (step: string, act: string, input?: SetupInput) =>
+    (act === 'check' ? canOperate : canAdmin) &&
     action.mutate(
       { step, action: act, input },
       {

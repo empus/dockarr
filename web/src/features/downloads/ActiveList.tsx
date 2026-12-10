@@ -16,6 +16,7 @@ import { Switch } from '../../components/ui/Switch'
 import { formatBytes, formatDuration, formatPercent, formatRate } from '../../lib/format'
 import { appName, clientName, needsImport, pausable, removable, stateOf } from './labels'
 import { MediaTitle } from './MediaTitle'
+import { useRole } from '../../api/useRole'
 import styles from './DownloadsPage.module.css'
 
 const barTone: Record<Tone, 'accent' | 'warn' | 'err' | 'muted'> = {
@@ -182,6 +183,7 @@ function Row({
   const st = stateOf(d)
   const m = d.media
   const title = titleOf(d)
+  const { canOperate } = useRole()
   const facts = [
     formatPercent(d.progress * 100),
     d.size > 0 && `${formatBytes(d.done)} of ${formatBytes(d.size)}`,
@@ -216,7 +218,7 @@ function Row({
           <Badge>{clientName[d.client]}</Badge>
         </div>
         <div className={styles.rowActions}>
-          {pausable(d) && (
+          {canOperate && pausable(d) && (
             <Button
               size="sm"
               variant="ghost"
@@ -227,7 +229,7 @@ function Row({
               <Icon name={d.state === 'paused' ? 'play' : 'pause'} size={14} />
             </Button>
           )}
-          {needsImport(d) && (
+          {canOperate && needsImport(d) && (
             <>
               <Button
                 size="sm"
@@ -242,12 +244,12 @@ function Row({
               </Button>
             </>
           )}
-          {removable(d) && retry(d) && (
+          {canOperate && removable(d) && retry(d) && (
             <Button size="sm" variant="primary" tip="Blocklist it and search for another" onClick={onRemove}>
               Retry…
             </Button>
           )}
-          {removable(d) && !retry(d) && (
+          {canOperate && removable(d) && !retry(d) && (
             <Button size="sm" variant="ghost" aria-label={`Remove ${title}`} tip="Remove…" onClick={onRemove}>
               <Icon name="close" size={14} />
             </Button>
