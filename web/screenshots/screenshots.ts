@@ -49,6 +49,7 @@ const shots: Shot[] = [
   { name: 'backups', path: '/backups', view: desktop },
   { name: 'apps', path: '/apps', view: desktop },
   { name: 'app', path: '/apps/sonarr', view: desktop },
+  { name: 'logs', path: '/logs', view: desktop },
   { name: 'account', path: '/account', view: desktop, full: true },
   { name: 'overview-phone', path: '/', view: phone },
   { name: 'downloads-phone', path: '/downloads', view: phone },

@@ -130,6 +130,7 @@ func New(d Deps) *Server {
 	s.mux.Handle("GET /api/stream/chat", s.requireRole(viewer, s.streamChat))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireRole(viewer, s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireRole(operator, s.streamLogs)) // app logs can hold keys and addresses
+	s.mux.Handle("GET /api/stream/logs", s.requireRole(operator, s.streamAllLogs))
 	if d.Web != nil {
 		s.mux.Handle("/", spaHandler(d.Web))
 	}

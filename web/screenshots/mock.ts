@@ -40,10 +40,22 @@ const sse = (route: Route, events: [string, unknown][]) =>
   })
 
 function stream(route: Route, path: string) {
-  if (path === '/api/stream/stats') return sse(route, statsSamples().map((s) => ['stats', s]))
+  if (path === '/api/stream/stats')
+    return sse(
+      route,
+      statsSamples().map((s) => ['stats', s]),
+    )
   if (path === '/api/stream/downloads') return sse(route, [['downloads', snapshot]])
+  if (path === '/api/stream/logs')
+    return sse(route, [
+      ['logs', ['sonarr', 'radarr', 'qbittorrent', 'gluetun'].flatMap((a) => logLines(a).map((l) => ({ a, ...l })))],
+    ])
   const log = path.match(/^\/api\/stream\/logs\/([^/]+)$/)
-  if (log) return sse(route, logLines(decodeURIComponent(log[1])).map((l) => ['log', l]))
+  if (log)
+    return sse(
+      route,
+      logLines(decodeURIComponent(log[1])).map((l) => ['log', l]),
+    )
   return sse(route, [])
 }
 
@@ -64,7 +76,8 @@ function api(route: Route, url: URL, auth: Schemas['StatusOutputBody']) {
     const f = fixtures[t.path] as unknown
     return json(route, typeof f === 'function' ? f(url.searchParams, m.groups ?? {}) : f)
   }
-  if (path === '/api/media/poster') return route.fulfill({ contentType: 'image/svg+xml', body: poster(url.searchParams) })
+  if (path === '/api/media/poster')
+    return route.fulfill({ contentType: 'image/svg+xml', body: poster(url.searchParams) })
   missing.add(path)
   return json(route, { title: 'Not Found', status: 404, detail: `no demo fixture for ${path}` }, 404)
 }
@@ -74,7 +87,10 @@ async function file(route: Route, path: string) {
   const ext = extname(name)
   try {
     if (!ext) throw new Error('page')
-    return route.fulfill({ body: await readFile(new URL(name, dist)), contentType: types[ext] ?? 'application/octet-stream' })
+    return route.fulfill({
+      body: await readFile(new URL(name, dist)),
+      contentType: types[ext] ?? 'application/octet-stream',
+    })
   } catch {
     // The SPA's own routes, like /downloads, are all index.html.
     return route.fulfill({ body: await readFile(new URL('index.html', dist)), contentType: types['.html'] })
@@ -88,5 +104,8 @@ export async function mock(context: BrowserContext, auth: Schemas['StatusOutputB
     return url.pathname.startsWith('/api/') ? api(route, url, auth) : file(route, url.pathname)
   })
   // Anything else (there should be nothing) never leaves the machine.
-  await context.route((url) => !url.href.startsWith(origin), (route) => route.abort())
+  await context.route(
+    (url) => !url.href.startsWith(origin),
+    (route) => route.abort(),
+  )
 }

@@ -8,16 +8,31 @@ import { useEventSource } from '../../lib/useEventSource'
 import { type Level, levelOf, levels } from './logLevel'
 import styles from './LogViewer.module.css'
 
-type Line = { t: string; l: string; level: Level }
+type Line = { t: string; l: string; level: Level; a?: string; ms: number }
 
 const MAX_LINES = 5000
 
-/** Live, filterable log tail for one container over SSE. */
-export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean; onWide: (on: boolean) => void }) {
+/** Live, filterable log tail over SSE: one container's ("log" events), or
+ *  several apps' merged by time ("logs" events, with each line's app), which
+ *  adds an app column and a filter by app. */
+export function LogViewer({
+  url,
+  file,
+  wide,
+  onWide,
+}: {
+  url: string
+  /** The download's file name. */
+  file: string
+  /** The page can widen the logs: shows a button for it. */
+  wide?: boolean
+  onWide?: (on: boolean) => void
+}) {
   const [lines, setLines] = useState<Line[]>([])
   const [ended, setEnded] = useState(false)
   const [filter, setFilter] = useState('')
   const [level, setLevel] = useState<Level | 'all'>('all')
+  const [app, setApp] = useState('all')
   const [follow, setFollow] = useState(true)
   const [wrap, setWrap] = useState(false)
   const pending = useRef<Line[]>([])
@@ -28,7 +43,7 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
     setLines([])
     setEnded(false)
     pending.current = []
-  }, [name])
+  }, [url])
 
   // Batch incoming lines so a burst of history renders once.
   useEffect(() => {
@@ -36,15 +51,25 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
       if (!pending.current.length) return
       const batch = pending.current
       pending.current = []
-      setLines((prev) => [...prev, ...batch].slice(-MAX_LINES))
+      setLines((prev) => {
+        const next = [...prev, ...batch]
+        // Apps' lines arrive in no set order: keep them in time order.
+        if (batch.some((x) => x.a) && next.some((x, i) => i > 0 && x.ms < next[i - 1].ms))
+          next.sort((x, y) => x.ms - y.ms)
+        return next.slice(-MAX_LINES)
+      })
     }, 100)
     return () => window.clearInterval(id)
   }, [])
 
-  useEventSource(`/api/stream/logs/${encodeURIComponent(name)}?tail=500`, {
+  useEventSource(url, {
     log: (d) => {
       const { t, l } = d as { t: string; l: string }
-      pending.current.push({ t, l, level: levelOf(l) })
+      pending.current.push({ t, l, level: levelOf(l), ms: Date.parse(t) })
+    },
+    logs: (d) => {
+      for (const { a, t, l } of d as { a: string; t: string; l: string }[])
+        pending.current.push({ a, t, l, level: levelOf(l), ms: Date.parse(t) })
     },
     end: () => setEnded(true),
   })
@@ -57,14 +82,21 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
     { keys: '/', label: 'Filter logs', group: 'Logs', run: () => filterRef.current?.focus() },
     { keys: 'f', label: 'Toggle follow', group: 'Logs', run: () => setFollow((f) => !f) },
     { keys: 'w', label: 'Toggle line wrap', group: 'Logs', run: () => setWrap((w) => !w) },
-    { keys: 'x', label: 'Toggle wide logs', group: 'Logs', run: () => onWide(!wide) },
+    ...(onWide ? [{ keys: 'x', label: 'Toggle wide logs', group: 'Logs', run: () => onWide(!wide) }] : []),
   ])
 
   const q = filter.trim().toLowerCase()
   const shown = useMemo(
-    () => lines.filter((x) => (level === 'all' || x.level === level) && (!q || x.l.toLowerCase().includes(q))),
-    [lines, level, q],
+    () =>
+      lines.filter(
+        (x) =>
+          (level === 'all' || x.level === level) &&
+          (app === 'all' || x.a === app) &&
+          (!q || x.l.toLowerCase().includes(q)),
+      ),
+    [lines, level, app, q],
   )
+  const apps = useMemo(() => [...new Set(lines.map((x) => x.a).filter((a): a is string => !!a))].sort(), [lines])
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warn: 0, error: 0, debug: 0 }
     lines.forEach((x) => c[x.level]++)
@@ -72,8 +104,10 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
   }, [lines])
 
   const download = () => {
-    const blob = new Blob([lines.map((x) => `${x.t} ${x.l}`).join('\n')], { type: 'text/plain' })
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${name}.log` })
+    const blob = new Blob([lines.map((x) => [x.t, x.a, x.l].filter(Boolean).join(' ')).join('\n')], {
+      type: 'text/plain',
+    })
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file })
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -123,23 +157,38 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
             </button>
           ))}
         </div>
+        {apps.length > 0 && (
+          <label className={styles.app}>
+            <span className="sr-only">App</span>
+            <select value={app} onChange={(e) => setApp(e.target.value)}>
+              <option value="all">All apps ({apps.length})</option>
+              {apps.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Button size="sm" aria-pressed={follow} onClick={() => setFollow(!follow)} tip="Follow new lines" shortcut="f">
           {follow ? '● Following' : 'Paused'}
         </Button>
         <Button size="sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)} tip="Wrap long lines" shortcut="w">
           Wrap
         </Button>
-        <Button
-          size="sm"
-          className={styles.wideButton}
-          aria-pressed={wide}
-          aria-label={wide ? 'Back to normal width' : 'Use the full window width'}
-          onClick={() => onWide(!wide)}
-          tip={wide ? 'Back to normal width' : 'Use the full window width'}
-          shortcut="x"
-        >
-          <Icon name={wide ? 'shrink' : 'expand'} size={14} />
-        </Button>
+        {onWide && (
+          <Button
+            size="sm"
+            className={styles.wideButton}
+            aria-pressed={wide}
+            aria-label={wide ? 'Back to normal width' : 'Use the full window width'}
+            onClick={() => onWide(!wide)}
+            tip={wide ? 'Back to normal width' : 'Use the full window width'}
+            shortcut="x"
+          >
+            <Icon name={wide ? 'shrink' : 'expand'} size={14} />
+          </Button>
+        )}
         <Button size="sm" onClick={download} tip="Download logs" aria-label="Download logs">
           <Icon name="download" size={14} />
         </Button>
@@ -154,13 +203,20 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
         onWheel={(e) => e.deltaY < 0 && setFollow(false)}
       >
         {shown.map((x, i) => (
-          <div key={i} className={styles.line}>
+          <div key={i} className={x.a ? `${styles.line} ${styles.multi}` : styles.line}>
             <span className="muted">{formatClock(x.t)}</span>
+            {x.a && (
+              <button type="button" className={styles.appName} onClick={() => setApp(app === x.a ? 'all' : x.a!)}>
+                {x.a}
+              </button>
+            )}
             <span className={styles[x.level]}>{x.level.slice(0, 3).toUpperCase()}</span>
             <span>{highlight(x.l, q)}</span>
           </div>
         ))}
-        {ended && <div className={`${styles.line} muted`}>— container stopped —</div>}
+        {ended && (
+          <div className={`${styles.line} muted`}>{apps.length ? '— the apps stopped —' : '— container stopped —'}</div>
+        )}
         {!lines.length && !ended && <div className={`${styles.line} muted`}>Waiting for output…</div>}
       </div>
 
@@ -174,9 +230,11 @@ export function LogViewer({ name, wide, onWide }: { name: string; wide: boolean;
         <span>
           <Kbd keys="w" /> wrap
         </span>
-        <span>
-          <Kbd keys="x" /> wide
-        </span>
+        {onWide && (
+          <span>
+            <Kbd keys="x" /> wide
+          </span>
+        )}
       </div>
     </section>
   )

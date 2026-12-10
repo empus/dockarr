@@ -97,13 +97,19 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 **Apps** (`g a`) lists every container with its status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`.
 
-**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you. Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it.
+**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you. Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: the new versions download first while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
 
 **Updating dockarr:** when a new release is out, **Update dockarr…** installs it (on Linux, installed from the release image). Only dockarr restarts; your apps keep running. Otherwise, run the installer again.
 
 ![Sonarr's page: live logs, resources and an update waiting](images/app.png)
 
 An app's page has its live **Logs** (filter, levels, follow, download), its container **Info**, and its **Settings**, with the setup actions and checks for that app. **Start**, **Stop**, **Restart** and **Open** are in the header. See [App pages](reference.md#app-pages).
+
+## Logs
+
+![Every app's log in one place](images/logs.png)
+
+**Logs** (`g l`, operators and admins) shows every app's log in one place, live and in time order: the stack's containers and dockarr's own, the last 200 lines of each to start. Filter by text (`/`), level, or app (pick one, or click an app's name on a line), pause with **Following** (`f`), wrap long lines (`w`), or download what's shown.
 
 ## Stack
 
@@ -182,7 +188,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, IRC Bots, Settings, Account |
+| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `l` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Logs, IRC Bots, Settings, Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

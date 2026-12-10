@@ -131,6 +131,37 @@
   white-space: pre;
 }
 
+/* Several apps: their names between the time and the level. */
+.multi {
+  grid-template-columns: 70px 110px 34px minmax(0, 1fr);
+}
+
+.appName {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.appName:hover {
+  text-decoration: underline;
+}
+
+.app select {
+  min-height: var(--control-h);
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+  color: var(--text);
+  font: 13px var(--font-mono);
+}
+
 .wrap .line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

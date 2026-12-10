@@ -31,7 +31,7 @@ flowchart TB
 
 ## Inside dockarr
 
-The browser talks to dockarr over REST (`/api/*`, typed huma handlers with an OpenAPI spec) and SSE (`/api/stream/*`: stats, logs, downloads, task output, IRC bots). dockarr drives Docker through its socket and the bundled `docker compose` CLI.
+The browser talks to dockarr over REST (`/api/*`, typed huma handlers with an OpenAPI spec) and SSE (`/api/stream/*`: stats, one app's or every app's logs, downloads, task output, IRC bots). dockarr drives Docker through its socket and the bundled `docker compose` CLI.
 
 ```mermaid
 flowchart LR

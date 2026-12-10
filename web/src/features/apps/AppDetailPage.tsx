@@ -128,7 +128,12 @@ export function AppDetailPage() {
         <div className={styles.primary}>
           {tab === 'logs' ? (
             canOperate ? (
-              <LogViewer name={c.name} wide={wide} onWide={setWide} />
+              <LogViewer
+                url={`/api/stream/logs/${encodeURIComponent(c.name)}?tail=500`}
+                file={`${c.name}.log`}
+                wide={wide}
+                onWide={setWide}
+              />
             ) : (
               <RoleNote>read app logs, which can contain keys and addresses</RoleNote>
             )
