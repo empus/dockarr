@@ -1,4 +1,6 @@
-import { useRecent } from '../../api/downloads'
+import { useState } from 'react'
+import { useRecent, useSearchWanted, type Finished } from '../../api/downloads'
+import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
@@ -6,9 +8,16 @@ import { appName } from './labels'
 import { MediaTitle } from './MediaTitle'
 import styles from './DownloadsPage.module.css'
 
-/** The latest imports and failed downloads, from Sonarr and Radarr. */
+/** The episode or film to search for again after a failed download: one
+ *  episode in Sonarr (not a season pack), or the film in Radarr. */
+const searchID = (e: Finished) => (e.app === 'sonarr' ? e.episodeId : e.itemId)
+
+/** The latest imports and failed downloads, from Sonarr and Radarr. A failed
+ *  one can be searched for again. */
 export function RecentTab() {
   const { data, error } = useRecent()
+  const search = useSearchWanted()
+  const [asked, setAsked] = useState<Set<number>>(new Set())
   if (error)
     return (
       <p role="alert" className="error">
@@ -19,6 +28,11 @@ export function RecentTab() {
   if (data.length === 0) return <p className="muted">Nothing has been imported yet.</p>
   return (
     <div className={styles.scroll}>
+      {search.error && (
+        <p role="alert" className="error">
+          {search.error.message}
+        </p>
+      )}
       <table className={table.table}>
         <thead>
           <tr>
@@ -41,6 +55,22 @@ export function RecentTab() {
               <td>
                 <Badge tone={e.kind === 'failed' ? 'err' : 'ok'}>{e.kind === 'failed' ? 'Failed' : 'Imported'}</Badge>
                 {e.message && <span className="muted"> {e.message}</span>}
+                {e.kind === 'failed' && !!searchID(e) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    tip={`Ask ${appName[e.app]} to search the indexers for it again`}
+                    disabled={asked.has(i)}
+                    onClick={() =>
+                      search.mutate(
+                        { app: e.app, kind: 'missing', ids: [searchID(e)!] },
+                        { onSuccess: () => setAsked((s) => new Set(s).add(i)) },
+                      )
+                    }
+                  >
+                    {asked.has(i) ? 'Searching' : 'Search again'}
+                  </Button>
+                )}
               </td>
               <td>{e.quality}</td>
               <td className={table.num}>{e.size ? formatBytes(e.size) : '—'}</td>

@@ -138,7 +138,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 
 - **Dashboard:** health, VPN/tunnel/NAS status, throughput, queue, pending requests, alerts, data-path diagram.
 - **Apps:** start/stop/restart/update/recreate, logs (live, search, download), stats, shell, env/config view, open the app's own UI.
-- **Queue:** ✅ the Downloads page (`g q`): live from qBittorrent and SABnzbd, labelled by Sonarr's and Radarr's queues; pause, resume and remove (in-progress only, through the app with blocklist); seeding; wanted lists with search; recent imports. Retry of failed downloads is still to do.
+- **Queue:** ✅ the Downloads page (`g q`): live from qBittorrent and SABnzbd, labelled by Sonarr's and Radarr's queues; pause, resume and remove (in-progress only, through the app with blocklist); seeding; wanted lists with search; recent imports. Failed downloads can be retried (blocklist and search again).
 - **Requests:** ✅ approve/decline from Seerr, works well on a phone.
 - **Seeding rules:** ✅ presets in qbit_manage (*Seed until you remove them*, *Balanced*, *Light*; private torrents seed at least 14 days; torrents are stopped, never deleted) and Cleanuparr's *Replace stalled downloads*. Still to do: per-tracker rules, and showing qbit_manage's new config as a diff before it's written.
 - **Quality profiles:** ✅ Recyclarr's *Quality profile* setting: dockarr's *Compact 1080p* (sizes from two settings, x265 preferred, no CAMs/Remux/4K) or the TRaSH Guides 1080p profiles. Seerr requests with it; Settings → Apps and the apps' pages offer to move the existing library to it.
@@ -201,7 +201,7 @@ In order. Each lands on its own branch with tests and docs.
 4. **Prebuilt images:** a release workflow publishes `ghcr.io/empus/dockarr:vX.Y.Z` (amd64 and arm64, with build provenance) on every tag; `install.sh` pulls it on Linux (`--build`, a branch, or a failed pull builds from source) and gets step-by-step progress, one plan screen and a summary box.
 5. **Self-update** from dockarr's UI for image installs, through a helper container; source builds are told to re-run the installer.
 6. **4K and anime profiles** through Recyclarr, each off by default; Compact 1080p stays the default. 4K is per title in the same Sonarr and Radarr (Seerr's 4K requests use it); anime series stay in the TV folder (Seerr's anime profile).
-7. **Retry a failed download** from the Downloads page.
+7. ✅ **Retry a failed download** from the Downloads page.
 8. **Encrypted backups on the share**, optional, with their own passphrase.
 9. **Phone install** (web app manifest and icons) and a mobile pass.
 10. **Screenshots** from demo data (`make screenshots`), in the README and docs.

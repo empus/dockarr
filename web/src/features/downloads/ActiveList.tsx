@@ -28,6 +28,10 @@ const barTone: Record<Tone, 'accent' | 'warn' | 'err' | 'muted'> = {
 
 const titleOf = (d: Download) => d.media?.title ?? d.name
 
+/** A failed download an app sent is retried: removed through the app, which
+ *  blocklists the release and searches for another. */
+const retry = (d: Download) => d.state === 'failed' && !!d.media
+
 /** Downloads in progress or waiting to be imported, each with its progress,
  *  what it is and where it comes from, and pause, resume and remove. One
  *  Sonarr or Radarr holds for a manual import can be imported or rejected. */
@@ -88,8 +92,8 @@ export function ActiveList({ items, vpn, empty }: { items: Download[]; vpn: Reco
       )}
       <ConfirmDialog
         open={!!removing}
-        title={removing ? `Remove ${titleOf(removing)}?` : ''}
-        confirmLabel="Remove"
+        title={removing ? `${retry(removing) ? 'Retry' : 'Remove'} ${titleOf(removing)}?` : ''}
+        confirmLabel={removing && retry(removing) ? 'Retry' : 'Remove'}
         tone="warn"
         onConfirm={() =>
           removing &&
@@ -97,14 +101,20 @@ export function ActiveList({ items, vpn, empty }: { items: Download[]; vpn: Reco
         }
         onClose={() => setRemoving(undefined)}
       >
-        {removing && (
+        {removing && retry(removing) && (
+          <p>
+            {appName[removing.media!.app]} removes the failed download from {clientName[removing.client]} with its
+            files, blocklists the release and searches for another. Nothing in your library is touched.
+          </p>
+        )}
+        {removing && !retry(removing) && (
           <>
             <p>
               {removing.media
                 ? `${appName[removing.media.app]} removes it from ${clientName[removing.client]}`
                 : `${clientName[removing.client]} removes it`}{' '}
-              and deletes what it has downloaded so far ({formatBytes(removing.done)} of {formatBytes(removing.size)}).
-              Nothing in your library is touched.
+              and deletes what it has downloaded{removing.state === 'failed' ? '' : ' so far'} (
+              {formatBytes(removing.done)} of {formatBytes(removing.size)}). Nothing in your library is touched.
             </p>
             {removing.media && (
               <Switch
@@ -232,7 +242,12 @@ function Row({
               </Button>
             </>
           )}
-          {removable(d) && (
+          {removable(d) && retry(d) && (
+            <Button size="sm" variant="primary" tip="Blocklist it and search for another" onClick={onRemove}>
+              Retry…
+            </Button>
+          )}
+          {removable(d) && !retry(d) && (
             <Button size="sm" variant="ghost" aria-label={`Remove ${title}`} tip="Remove…" onClick={onRemove}>
               <Icon name="close" size={14} />
             </Button>

@@ -175,7 +175,12 @@ func (s sab) pause(ctx context.Context, a wiring.Access, id string, pause bool) 
 	return s.call(ctx, a, url.Values{"mode": {"queue"}, "name": {name}, "value": {id}}, nil)
 }
 
-// remove deletes a job in the queue and the files it downloaded so far.
-func (s sab) remove(ctx context.Context, a wiring.Access, id string) error {
-	return s.call(ctx, a, url.Values{"mode": {"queue"}, "name": {"delete"}, "value": {id}, "del_files": {"1"}}, nil)
+// remove deletes a job and the files it downloaded so far: from the queue,
+// or for a failed job, from the history.
+func (s sab) remove(ctx context.Context, a wiring.Access, id string, failed bool) error {
+	mode := "queue"
+	if failed {
+		mode = "history"
+	}
+	return s.call(ctx, a, url.Values{"mode": {mode}, "name": {"delete"}, "value": {id}, "del_files": {"1"}}, nil)
 }
