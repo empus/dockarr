@@ -2345,7 +2345,7 @@ export interface components {
             readonly $schema?: string;
             /** @enum {string} */
             client: "qbittorrent" | "sabnzbd";
-            /** @description The torrent's hash, or SABnzbd's job ID */
+            /** @description The torrent's hash, or SABnzbd's job ID: a UUID from SABnzbd 5, SABnzbd_nzo_… before */
             id: string;
         };
         EpisodeInfo: {
@@ -3172,7 +3172,7 @@ export interface components {
             blocklist?: boolean;
             /** @enum {string} */
             client: "qbittorrent" | "sabnzbd";
-            /** @description The torrent's hash, or SABnzbd's job ID */
+            /** @description The torrent's hash, or SABnzbd's job ID: a UUID from SABnzbd 5, SABnzbd_nzo_… before */
             id: string;
         };
         Request: {

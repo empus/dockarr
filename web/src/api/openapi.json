@@ -2062,8 +2062,8 @@
             "type": "string"
           },
           "id": {
-            "description": "The torrent's hash, or SABnzbd's job ID",
-            "pattern": "^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$",
+            "description": "The torrent's hash, or SABnzbd's job ID: a UUID from SABnzbd 5, SABnzbd_nzo_… before",
+            "pattern": "^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$",
             "type": "string"
           }
         },
@@ -4079,8 +4079,8 @@
             "type": "string"
           },
           "id": {
-            "description": "The torrent's hash, or SABnzbd's job ID",
-            "pattern": "^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$",
+            "description": "The torrent's hash, or SABnzbd's job ID: a UUID from SABnzbd 5, SABnzbd_nzo_… before",
+            "pattern": "^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$",
             "type": "string"
           }
         },

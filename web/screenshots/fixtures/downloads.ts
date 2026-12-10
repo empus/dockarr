@@ -65,7 +65,7 @@ export const items: Download[] = [
   {
     ...base,
     client: 'sabnzbd',
-    id: 'SABnzbd_nzo_3p8x1v',
+    id: '3f9c2a71-5b8e-4d0f-9a63-1c7e2b4d8f05',
     name: 'Night.of.the.Living.Dead.1968.1080p.BluRay.x264-DEMO',
     category: 'movies',
     added: unixAgo(3 * hour),
@@ -123,7 +123,7 @@ export const items: Download[] = [
   {
     ...base,
     client: 'sabnzbd',
-    id: 'SABnzbd_nzo_7k2m9q',
+    id: 'b2e47d19-0c3a-4f6e-8d15-7a9b3c2e6f41',
     name: 'Midnight.Bakery.S03E01.1080p.WEB.h264-DEMO',
     category: 'tv',
     added: unixAgo(25 * minute),

@@ -14,7 +14,7 @@ import (
 // DownloadRef names one download in its client.
 type DownloadRef struct {
 	Client string `json:"client" enum:"qbittorrent,sabnzbd"`
-	ID     string `json:"id" pattern:"^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$" doc:"The torrent's hash, or SABnzbd's job ID"`
+	ID     string `json:"id" pattern:"^([0-9A-Fa-f]{40}|[0-9A-Fa-f]{64}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}|SABnzbd_nzo_[A-Za-z0-9_-]{1,64})$" doc:"The torrent's hash, or SABnzbd's job ID: a UUID from SABnzbd 5, SABnzbd_nzo_… before"`
 }
 
 // registerDownloads adds the Downloads page: what the clients are doing,
