@@ -20,8 +20,8 @@ const roleOptions = roles.map((r) => ({ value: r, label: r }))
 
 const roleHelp: Record<Role, string> = {
   admin: 'do everything, including settings, the stack, updates and users',
-  operator: 'handle day-to-day work: requests, downloads, starting and stopping apps, checks and backups',
-  viewer: 'see every page but change nothing',
+  operator: 'handle day-to-day work: requests, downloads, starting and stopping apps, app logs, checks and backups',
+  viewer: 'see every page except app logs, and change nothing',
 }
 
 type Pending =

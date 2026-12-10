@@ -35,9 +35,9 @@ Each step explains what it does, asks for its settings in small stages, then run
 
 | Section | Steps |
 |---|---|
-| **This machine** | Services (pick the apps), Host (time zone, the app login), Scratch disk, Media share (a NAS or a local disk, its folders, NAS monitoring) |
-| **Downloads** | VPN, qBittorrent, Usenet (SABnzbd), Indexers (your trackers and Usenet indexers, through Prowlarr) |
-| **Library** | Apps (Sonarr, Radarr, Bazarr and the helpers, the quality profile, seeding limits), Plex, Live TV, Requests (Seerr) |
+| **This machine** | Services (pick the apps), Host (time zone, the app login), Scratch disk, Media share (an NFS or SMB share on a NAS, or a local disk; its folders; NAS monitoring) |
+| **Downloads** | VPN, qBittorrent, Usenet (SABnzbd), Indexers (private and public trackers and Usenet indexers, through Prowlarr) |
+| **Library** | Apps (Sonarr, Radarr, Bazarr and the helpers; the quality profile, with optional 4K and anime profiles; seeding limits, with optional per-tracker overrides; subtitle languages), Plex, Live TV, Requests (Seerr) |
 | **Access & alerts** | Domain (HTTPS names and the Cloudflare tunnel), Notifications (Discord, Pushover), Backups |
 
 Steps for apps you turned off are skipped. dockarr connects the apps to each other itself; the one thing left to you is adding indexers. [Reference](reference.md#settings-steps) explains every step.
@@ -107,7 +107,7 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 
 ![Review changes: an update to Bazarr and its compose.yaml diff](images/stack.png)
 
-**Stack** (`g t`) is where you turn apps on or off and change their settings. Nothing changes on the running containers until you **Review & apply** (`a`), which shows each change and the exact `compose.yaml` diff (secrets are never shown) before applying it. Applying one app doesn't restart the others.
+**Stack** (`g t`) is where you turn apps on or off and change their settings. Nothing changes on the running containers until you **Review & apply** (`a`), which shows each change and the exact `compose.yaml` diff (secrets are never shown) before applying it. Applying one app doesn't restart the others. Settings that reach the apps without a compose change (folders, seeding limits…) show **Connect apps** (`w`) instead, with the change to qbit_manage's `config.yml` as a diff.
 
 The result is a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/`, so `sudo docker compose ps` and `logs` work there. dockarr overwrites it on the next apply, so make lasting changes in dockarr. See [Stack](reference.md#stack).
 

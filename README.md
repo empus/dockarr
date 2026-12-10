@@ -12,10 +12,11 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ## What it does
 
-- **Guided setup:** checks the host, mounts your NAS share or uses a local disk, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.
-- **Wires the apps together:** download clients, indexers, library folders, quality profiles, subtitles, Plex and Seerr, with no copying of API keys.
-- **Keeps it running:** self-heal for the VPN and stalled downloads, alerts to Discord or Pushover, daily backups, and app updates with rollback.
-- **Day to day:** a live dashboard, downloads, requests, Plex statistics and logs, on desktop or phone.
+- **Guided setup:** checks the host, mounts your NAS share (NFS or SMB) or uses a local disk, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.
+- **Wires the apps together:** download clients, private and public indexers, library folders, quality profiles (1080p, with optional 4K and anime), seeding limits with per-tracker overrides, subtitles in your languages, Plex and Seerr, with no copying of API keys.
+- **Keeps it running:** self-heal for the VPN and stalled downloads, alerts to Discord or Pushover, daily backups (optionally encrypted on the share), app updates with rollback, and one-click updates of dockarr itself.
+- **Day to day:** a live dashboard, downloads (including ones that need a manual import), requests, Plex statistics and logs, on desktop or phone, or added to your phone's home screen.
+- **Your household:** admin, operator and viewer accounts, with passkeys.
 - **Your domain (optional):** HTTPS names for every app, and Seerr published through a Cloudflare tunnel.
 - **Safe with your data:** it never moves, changes or deletes existing media. The stack runs separately, so updating dockarr never restarts your apps.
 
@@ -36,9 +37,9 @@ Pick the ones you want in **Settings**; dockarr deploys them and connects them t
 | [Prowlarr](https://prowlarr.com) | Manages indexers and syncs them to Sonarr and Radarr |
 | [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) | Gets Prowlarr past Cloudflare challenges |
 | [Recyclarr](https://recyclarr.dev) | Keeps the 1080p quality profile and file sizes in line, plus optional 4K and anime profiles |
-| [Bazarr](https://www.bazarr.media) | Downloads subtitles |
+| [Bazarr](https://www.bazarr.media) | Downloads subtitles in the languages you pick |
 | **Upkeep** | |
-| [qbit_manage](https://github.com/StuffAnThings/qbit_manage) | Tags torrents and applies seeding limits |
+| [qbit_manage](https://github.com/StuffAnThings/qbit_manage) | Tags torrents and applies seeding limits, with optional per-tracker overrides |
 | [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr) | Replaces stalled, slow and malicious downloads |
 | **Plex and requests** | |
 | [Plex](https://www.plex.tv) | Streams your library (or use a Plex server you already have) |
