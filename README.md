@@ -8,21 +8,7 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ![The Overview: headline numbers, VPN, storage and downloads, what Plex is playing and a tile per app](docs/images/overview.png)
 
-<details>
-<summary><b>More screenshots</b></summary>
-
-**Downloads:** every download and what Sonarr or Radarr makes of it, with a fix for the ones that need you.
-![Downloads](docs/images/downloads.png)
-
-**Settings:** one step per part of the stack, with live checks and one-click fixes.
-![Settings](docs/images/settings.png)
-
-**On a phone,** added to the home screen like an app.
-<p><img src="docs/images/overview-phone.png" width="260" alt="Overview on a phone"> <img src="docs/images/downloads-phone.png" width="260" alt="Downloads on a phone"></p>
-
-More in [Management](docs/management.md). The screenshots use made-up demo data; film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films.
-
-</details>
+**[More screenshots →](docs/management.md)** Every page, with Settings, Downloads, Requests, Statistics, Backups, Apps and the phone view. The screenshots use made-up demo data; film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films.
 
 ## What it does
 

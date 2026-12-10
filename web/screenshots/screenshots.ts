@@ -4,14 +4,21 @@ import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { desktop, launch, open, phone, reportMissing, type View } from './harness.ts'
 
-type Shot = { name: string; path: string; view: View; then?: (page: Page) => Promise<void> }
+type Shot = {
+  name: string
+  path: string
+  view: View
+  /** The whole page, not just the window. */
+  full?: boolean
+  then?: (page: Page) => Promise<void>
+}
 
 const out = new URL('../../docs/images/', import.meta.url)
 
-/** Scrolls a step's checks (its Run checks button) to the top of the window. */
-async function showChecks(page: Page) {
+/** Scrolls a step's stage (by its heading) to the top of the window. */
+const showStage = (heading: string) => async (page: Page) => {
   await page
-    .getByRole('button', { name: /Run checks/ })
+    .getByRole('heading', { name: new RegExp(`^${heading}`) })
     .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24))
   await page.waitForTimeout(400)
 }
@@ -29,7 +36,7 @@ const shots: Shot[] = [
       await page.waitForTimeout(300)
     },
   },
-  { name: 'settings', path: '/settings?step=nas', view: desktop, then: showChecks },
+  { name: 'settings', path: '/settings?step=vpn', view: desktop, full: true },
   { name: 'downloads', path: '/downloads', view: desktop },
   { name: 'statistics', path: '/stats?days=7', view: desktop },
   { name: 'requests', path: '/requests', view: desktop },
@@ -42,9 +49,10 @@ const shots: Shot[] = [
   { name: 'backups', path: '/backups', view: desktop },
   { name: 'apps', path: '/apps', view: desktop },
   { name: 'app', path: '/apps/sonarr', view: desktop },
+  { name: 'account', path: '/account', view: desktop, full: true },
   { name: 'overview-phone', path: '/', view: phone },
   { name: 'downloads-phone', path: '/downloads', view: phone },
-  { name: 'settings-phone', path: '/settings?step=vpn', view: phone, then: showChecks },
+  { name: 'settings-phone', path: '/settings?step=vpn', view: phone, then: showStage('Which apps use it') },
 ]
 
 const only = process.argv.slice(2)
@@ -54,6 +62,11 @@ try {
   for (const s of shots.filter((s) => !only.length || only.includes(s.name))) {
     const page = await open(browser, s.view, s.path)
     await s.then?.(page)
+    if (s.full) {
+      // A window as tall as the page, so fixed parts like the sidebar reach the bottom.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      await page.setViewportSize({ width: s.view.width, height })
+    }
     await page.waitForTimeout(300)
     const file = new URL(`${s.name}.png`, out)
     await page.screenshot({ path: file.pathname, animations: 'disabled', caret: 'hide' })

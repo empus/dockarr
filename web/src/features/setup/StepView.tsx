@@ -170,6 +170,7 @@ export function StepView({
       </h2>
       <p className={styles.intro}>
         {cfg.intro}
+        {cfg.page && ' '}
         {cfg.page && (
           <Link to={cfg.page.to} className={styles.pageLink}>
             See it on {cfg.page.label}

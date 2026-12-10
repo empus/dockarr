@@ -69,7 +69,7 @@ On a Mac, dockarr runs natively rather than in a container, so its checks and mo
 Things that differ on a Mac:
 
 - **The defaults** are `/Volumes/media` for the share, `~/dockarr-data/scratch` for downloads in progress, and your own user for PUID and PGID.
-- **Mount** puts a NAS share in `/Volumes/<share>` and mounts it again at startup. You can also mount a share in Finder yourself, including over SMB. See [Media share](management.md#media-share).
+- **Mount** puts a NAS share in `/Volumes/<share>` and mounts it again at startup. You can also mount a share in Finder yourself, including over SMB. See [Media share](reference.md#media-share).
 - **The scratch folder** can be anywhere under `/Users` or `/Volumes`.
 - **dockarr reaches the apps** through their published ports on `localhost`. Plex in the stack publishes port 32400 too, and shows up in your Plex account as `docker-desktop`.
 - **Docker Desktop** handles file ownership itself, so dockarr doesn't `chown` anything.
@@ -89,8 +89,8 @@ Settings' guided setup asks for these. Have them ready:
 | **Your VPN login** | Your provider's WireGuard private key (or OpenVPN username and password). On ProtonVPN, create the WireGuard config with **NAT-PMP (Port Forwarding)** on, for a P2P server. The VPN step says where to find each provider's |
 | **Your Plex account** | To sign in on the Plex step. If you already have a Plex server, have it on |
 | *Optional:* Usenet provider | Server, username and password, for SABnzbd |
-| *Optional:* a domain on Cloudflare | And an API token, for HTTPS names for every app and to publish Seerr. The Domain step opens Cloudflare with the token's permissions filled in ([details](management.md#domain)) |
-| *Optional:* a NAS API key | To monitor the NAS's pools and disks ([how to get one](management.md#nas-monitoring)) |
+| *Optional:* a domain on Cloudflare | And an API token, for HTTPS names for every app and to publish Seerr. The Domain step opens Cloudflare with the token's permissions filled in ([details](reference.md#domain)) |
+| *Optional:* a NAS API key | To monitor the NAS's pools and disks ([how to get one](reference.md#nas-monitoring)) |
 
 [Settings](management.md#settings) explains each step.
 
