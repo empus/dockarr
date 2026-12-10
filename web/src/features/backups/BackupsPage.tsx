@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useBackups, useRefreshBackups, useRestoreBackup, useRunBackup, type Backup } from '../../api/backups'
 import { useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
-import { Button } from '../../components/ui/Button'
+import { Button, buttonClass } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import dialog from '../../components/ui/Dialog.module.css'
 import { Modal } from '../../components/ui/Modal'
@@ -57,11 +58,16 @@ export function BackupsPage() {
         eyebrow="Backups"
         title="Backups"
         actions={
-          canOperate && (
-            <Button variant="primary" shortcut="b" onClick={() => backUp()} disabled={run.isPending}>
-              Back up now
-            </Button>
-          )
+          <>
+            <Link to="/settings" search={{ step: 'backups' }} className={buttonClass()}>
+              <Icon name="settings" size={14} /> Backup settings
+            </Link>
+            {canOperate && (
+              <Button variant="primary" shortcut="b" onClick={() => backUp()} disabled={run.isPending}>
+                Back up now
+              </Button>
+            )}
+          </>
         }
       />
       {!canAdmin && <RoleNote>{canOperate ? 'restore backups' : 'back up or restore'}</RoleNote>}

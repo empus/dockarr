@@ -84,7 +84,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 **Backups** (`g b`) backs up every app's data and dockarr's own database, every day at 4am by default.
 
 - **Where:** `/opt/dockarr/backups/<app>/`, with a copy on the media share (optionally encrypted). The newest 7 of each are kept.
-- **Back up now** (`b`) backs up everything, and **Back up** on a row backs up one app.
+- **Back up now** (`b`) backs up everything, and **Back up** on a row backs up one app. **Backup settings** opens the schedule, how many to keep and the copy on the share.
 - **Restore…** puts an app's data back from a backup, after backing up what it has now.
 - **dockarr's own database** is restored by hand: stop dockarr, copy `dockarr-<time>.db` over `/opt/dockarr/dockarr.db`, and start it. Keep your own copy of `/opt/dockarr/secret.key`, which isn't backed up.
 - **Encrypted copies:** to use one on a new install, decrypt it with `age -d -o <file> <file>.age` (it asks for the passphrase), put it in `/opt/dockarr/backups/<app>/` and restore it from the page.
