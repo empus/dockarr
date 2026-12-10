@@ -117,7 +117,7 @@ dockarr is a **control plane**, not part of the data path. You can update, resta
 3. **No apply on start.** At startup dockarr only reads state. If a new dockarr version would render the stack differently (new defaults, newer pinned images), it shows a pending diff. Nothing changes until you apply it.
 4. **Minimal apply.** Applying runs `docker compose -p dockarr-stack up -d`. Compose compares each service's config hash and recreates only services whose definition changed. You can also apply a single service.
 5. **Stable rendering.** Labels and env that dockarr writes into the stack never include dockarr's own version or build info. The only label is `io.dockarr.service`. Otherwise every dockarr release would change every service's hash and recreate the whole stack.
-6. **Self-update from the UI (planned).** A process can't replace its own container, so dockarr will pull the new image and start a short-lived helper container that recreates only the `dockarr` service, then exits. Compose passes `DOCKARR_IMAGE` into the container, so dockarr can tell a released image (`ghcr.io/empus/dockarr:vX.Y.Z`) from a source build (`dockarr:local`).
+6. **Self-update from the UI.** A process can't replace its own container, so dockarr pulls the new image and starts a short-lived helper container that recreates only the `dockarr` service, then exits (see [Updates](#updates)). Compose passes `DOCKARR_IMAGE` into the container, so dockarr can tell a released image (`ghcr.io/empus/dockarr:vX.Y.Z`) from a source build (`dockarr:local`).
 
 ```mermaid
 flowchart LR

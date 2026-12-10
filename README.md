@@ -8,7 +8,7 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ![The Overview: headline numbers, VPN, storage and downloads, what Plex is playing and a tile per app](docs/images/overview.png)
 
-**[More screenshots →](docs/management.md)** Every page, with Settings, Downloads, Requests, Statistics, Backups, Apps and the phone view. The screenshots use made-up demo data; film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films.
+**[More screenshots →](docs/management.md)** Every page, with Settings, Downloads, Requests, Statistics, Backups, Apps and the phone view.
 
 ## What it does
 
@@ -104,3 +104,5 @@ Read [AGENTS.md](AGENTS.md) for the rules that apply to every contributor. Run `
 ## Licence
 
 [MIT](LICENSE)
+
+dockarr manages software that downloads media; it doesn't host, index or provide any content. It's meant for media you have the right to download, and it doesn't condone piracy. How you use it is your responsibility, including following the laws where you live.

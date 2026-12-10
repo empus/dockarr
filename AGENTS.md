@@ -58,9 +58,8 @@ The app talks to storage only through the `store.Store` interface (`internal/sto
 
 ## Docs
 
-- `README.md` and `docs/*.md` (installation, management, architecture, development) must stay accurate.
+- `README.md` and `docs/*.md` (installation, management, reference, architecture, development) must stay accurate.
 - **Any change that affects behaviour, configuration, setup, the API, or the architecture updates the relevant doc in the same change.**
-- `docs/PLAN.md` holds the roadmap. Tick off or adjust phases as they land.
 
 ## Checks before handing work back
 
