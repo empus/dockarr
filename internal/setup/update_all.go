@@ -18,6 +18,30 @@ import (
 // next one is updated.
 var upWithin = 3 * time.Minute
 
+// tellEvery is how often a long step says it's still going.
+var tellEvery = 10 * time.Second
+
+// still writes status() to w every tellEvery until stop is called, so a long
+// step doesn't look stuck. status returns "" to skip a line.
+func still(w io.Writer, status func(elapsed time.Duration) string) (stop func()) {
+	start, done := time.Now(), make(chan struct{})
+	go func() {
+		t := time.NewTicker(tellEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				if line := status(time.Since(start).Round(time.Second)); line != "" {
+					fmt.Fprintln(w, line)
+				}
+			}
+		}
+	}()
+	return sync.OnceFunc(func() { close(done) })
+}
+
 // PrepareUpdateAll reserves updating every app the last check found newer.
 // The new images are downloaded first, a few at a time, while the apps keep
 // running. Then each app is backed up and moved to its new version, one at
@@ -77,27 +101,46 @@ func (s *Service) updateOrder(list []Update) {
 	})
 }
 
-// pullAll downloads every new image, three at a time.
+// pullAll downloads every new image, three at a time, saying which start,
+// which finish, and every few seconds which are still downloading.
 func (s *Service) pullAll(ctx context.Context, w io.Writer, list []Update) error {
 	var mu sync.Mutex
 	var errs []error
+	var active []string // names downloading now, in the order they started
+	finished := 0
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 3)
+	stop := still(w, func(d time.Duration) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(active) == 0 {
+			return ""
+		}
+		return fmt.Sprintf("  … still downloading %s (%d of %d done, %s)", strings.Join(active, ", "), finished, len(list), d)
+	})
+	defer stop()
 	for _, u := range list {
 		mf, _ := s.stack.Catalog().Get(u.App)
-		ref := mf.Image + ":" + u.Latest
+		ref, name := mf.Image+":"+u.Latest, s.AppName(u.App)
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			mu.Lock()
+			active = append(active, name)
+			fmt.Fprintf(w, "  ↓ %s %s\n", name, u.Latest)
+			mu.Unlock()
+			start := time.Now()
 			_, err := s.docker.Run(ctx, nil, "pull", ref)
 			mu.Lock()
 			defer mu.Unlock()
+			active = slices.DeleteFunc(active, func(a string) bool { return a == name })
+			finished++
 			if err != nil {
 				fmt.Fprintf(w, "  ✗ %s: %v\n", ref, err)
 				errs = append(errs, fmt.Errorf("download %s: %w", ref, err))
 				return
 			}
-			fmt.Fprintf(w, "  ✓ %s\n", ref)
+			fmt.Fprintf(w, "  ✓ %s %s (%d of %d, %s)\n", name, u.Latest, finished, len(list), time.Since(start).Round(time.Second))
 		})
 	}
 	wg.Wait()
@@ -107,11 +150,25 @@ func (s *Service) pullAll(ctx context.Context, w io.Writer, list []Update) error
 // waitUp waits for an updated app to run again, and to be healthy when it
 // has a health check. One still starting when the time's up isn't a failure.
 func (s *Service) waitUp(ctx context.Context, w io.Writer, id string) error {
+	var mu sync.Mutex
 	var st, health string
+	fmt.Fprintf(w, "Waiting for %s to start\n", s.AppName(id))
+	stop := still(w, func(d time.Duration) string {
+		mu.Lock()
+		defer mu.Unlock()
+		state := strings.TrimSpace(st + " " + health)
+		if state == "" {
+			state = "not started yet"
+		}
+		return fmt.Sprintf("  … %s: %s (%s, up to %s)", s.AppName(id), state, d, upWithin)
+	})
 	s.waitFor(ctx, upWithin, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
 		st, health, _ = s.containerState(ctx, id)
 		return st == "running" && (health == "" || health == "healthy") || health == "unhealthy" || st == "exited" || st == "dead"
 	})
+	stop()
 	switch {
 	case st == "running" && (health == "" || health == "healthy"):
 		fmt.Fprintf(w, "  ✓ %s is running\n", s.AppName(id))

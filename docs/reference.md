@@ -268,7 +268,7 @@ Bold and colour turn off in channels that block them (+c), or always; emoji can 
 ## Updates
 
 - Every app is pinned to an exact version. Every 12 hours (or **Check for updates**) dockarr finds the newest of the same kind (`4.0.20.3014-ls8` → `4.0.21.3020-ls9`, never `latest`, `develop` or a beta) and tells you once (notifications, the Overview's banner and the event log). LinuxServer's weekly `-ls` rebuilds count.
-- **Nothing updates by itself.** **Update to …** backs up the app and recreates it on the new version, flagging a new major version; **Roll back** undoes it. **Update all** (`U`, on Apps and Stack, admins) downloads every new version first while the apps keep running, then updates them one at a time, the VPN first and the apps on its network next, waiting for each to run again; it stops at the first that fails and lists what it left. A later dockarr that pins a newer version wins.
+- **Nothing updates by itself.** **Update to …** backs up the app and recreates it on the new version, flagging a new major version; **Roll back** undoes it. **Update all** (`U`, on Apps and Stack, admins) downloads every new version first while the apps keep running, then updates them one at a time, the VPN first and the apps on its network next, waiting for each to run again; its progress says which images are still downloading and how each app is starting, every 10 seconds. It stops at the first that fails and lists what it left. A later dockarr that pins a newer version wins.
 - **dockarr itself:** on a Linux install from release images, **Update dockarr…** restarts only dockarr; your apps keep running, and stack changes wait for you to apply them. Elsewhere, run the installer again.
 
 ## App pages

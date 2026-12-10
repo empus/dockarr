@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/registry"
@@ -144,5 +146,46 @@ func TestUpdateAll(t *testing.T) {
 	}
 	if !slices.Equal(order, []string{"gluetun", "qbittorrent", "bazarr", "sonarr"}) {
 		t.Errorf("order = %q", order)
+	}
+}
+
+// lockedWriter is safe to write from several goroutines, like a task's output.
+type lockedWriter struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (w *lockedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *lockedWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// A slow download says what's still downloading, so the task doesn't look stuck.
+func TestPullProgress(t *testing.T) {
+	defer func(d time.Duration) { tellEvery = d }(tellEvery)
+	tellEvery = 20 * time.Millisecond
+	s := newService(t, &fakeDocker{other: func(args []string) (string, error) {
+		if args[0] == "pull" {
+			time.Sleep(100 * time.Millisecond)
+		}
+		return "", nil
+	}})
+	var out lockedWriter
+	list := []Update{{App: "sonarr", Latest: "4.0.21.3020-ls9"}, {App: "radarr", Latest: "5.2.0.1-ls2"}}
+	if err := s.pullAll(context.Background(), &out, list); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	for _, want := range []string{"↓ Sonarr 4.0.21.3020-ls9", "… still downloading", "✓ Radarr 5.2.0.1-ls2", "of 2"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
 	}
 }
