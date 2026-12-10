@@ -133,6 +133,8 @@ func run() error {
 
 	wirer := wiring.New(stk, host.CLI{})
 	wizard := setup.New(st, stk, host.CLI{}, machine(), wirer)
+	wizard.Self = setup.Self{Version: version, Image: os.Getenv("DOCKARR_IMAGE"), DeployDir: os.Getenv("DOCKARR_DEPLOY_DIR"),
+		Log: filepath.Join(cfg.ConfigDir, "update.log"), HostLog: filepath.Join(cfg.HostDir, "update.log")}
 	stk.Preflight = wizard.Preflight
 	hub := downloads.New(wirer.Access)
 	healer := heal.New(wizard, wirer, hub)

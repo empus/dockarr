@@ -50,6 +50,26 @@ func (s *Server) registerUpdates() {
 	})
 
 	huma.Register(s.api, huma.Operation{
+		OperationID: "update-dockarr", Method: http.MethodPost, Path: "/api/updates/self", Tags: tags,
+		Summary: "Update dockarr itself to the newer release the last check found",
+		Description: "A helper container on the host pulls the release image, points deploy/.env at it and recreates " +
+			"dockarr's container; the stack keeps running. Only for installs from the release images on Linux.",
+		Security: secured, DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+	}, func(ctx context.Context, in *struct {
+		Body struct {
+			Tag string `json:"tag" pattern:"^v[0-9]+\\.[0-9]+\\.[0-9]+$" maxLength:"32" doc:"The release the check found"`
+		}
+	}) (*taskOutput, error) {
+		run, err := s.Setup.PrepareSelfUpdate(in.Body.Tag)
+		if err != nil {
+			return nil, setupErr(err)
+		}
+		out := s.startTask("Update dockarr", run)
+		s.Setup.SetTaskID(out.Body.TaskID)
+		return out, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
 		OperationID: "rollback-app", Method: http.MethodPost, Path: "/api/updates/{id}/rollback", Tags: tags,
 		Summary:     "Undo an app's last update",
 		Description: "Its data goes back to the backup taken just before the update (the current data is backed up first), and it returns to the version it had.",

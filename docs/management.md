@@ -325,6 +325,8 @@ Each problem is sent once while it lasts, not every minute. Turn on **Also tell 
 
 dockarr pins every app to an exact version. Every 12 hours (and with **Check for updates**) it reads each app's versions from its image registry and finds the newest of the same kind: `4.0.20.3014-ls8` can become `4.0.21.3020-ls9`, never `latest`, `develop` or a beta. A [notification](#notifications) lists new ones, once each. LinuxServer's images also get weekly rebuilds of the same app version (the `-ls` number), which count as updates.
 
+**dockarr itself:** the same check looks for a newer dockarr release, and the notification includes it. On a Linux install from the release images (the installer's default), the Apps page shows **Update dockarr…**: dockarr downloads the new release and restarts in a minute or two, while your apps keep running. Nothing in the stack changes until you apply it on the Stack page, if the new release changes it. *The last dockarr update* under it shows how the last one went. On a Mac, or an install built from source, it says to run the installer again instead.
+
 Nothing updates by itself. On the app's page, **Update to …** (`u`) backs up its data, moves it to the new version and recreates it; a version whose first number changes is flagged, since that usually means bigger changes. **Roll back** (`b`) undoes the last update. When a later dockarr pins a newer version than the one you updated to, dockarr's wins.
 
 Selecting an app opens its detail page:

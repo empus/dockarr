@@ -50,7 +50,12 @@ export function AppDetailPage() {
       group: 'App',
       run: () => navigate({ search: tabSearch(t.id) }),
     })),
-    { keys: 'o', label: 'Open app UI', group: 'App', run: () => webPort && window.open(appUrl(webPort), '_blank', 'noopener,noreferrer') },
+    {
+      keys: 'o',
+      label: 'Open app UI',
+      group: 'App',
+      run: () => webPort && window.open(appUrl(webPort), '_blank', 'noopener,noreferrer'),
+    },
     ...(lan ? [{ keys: 'h', label: 'Open at its HTTPS name', group: 'App', run: () => open(lan.url) }] : []),
     ...(pub ? [{ keys: 'p', label: 'Open its public address', group: 'App', run: () => open(pub.url) }] : []),
   ])

@@ -48,6 +48,10 @@ type Updates struct {
 	Rollbacks []Rollback `json:"rollbacks"`
 	CheckedAt *time.Time `json:"checkedAt,omitempty"`
 	Errors    []string   `json:"errors" doc:"Images whose versions couldn't be read"`
+	// Dockarr is a newer release of dockarr itself.
+	Dockarr *SelfUpdate `json:"dockarr,omitempty"`
+	// SelfLog is the end of the last self-update's log, from the past week.
+	SelfLog []string `json:"selfLog,omitempty"`
 }
 
 // updateState is the latest check, in memory.
@@ -56,6 +60,7 @@ type updateState struct {
 	updates   []Update
 	errors    []string
 	checkedAt time.Time
+	self      *SelfUpdate
 }
 
 func rollbackKey(id string) string { return "rollback." + id }
@@ -65,7 +70,7 @@ const notifiedKey = "updates.notified" // {app: tag} already sent
 // Updates returns the latest check and the updates that can be undone.
 func (s *Service) Updates(ctx context.Context) Updates {
 	s.upd.mu.Lock()
-	out := Updates{Updates: slices.Clone(s.upd.updates), Errors: slices.Clone(s.upd.errors), Rollbacks: []Rollback{}}
+	out := Updates{Updates: slices.Clone(s.upd.updates), Errors: slices.Clone(s.upd.errors), Rollbacks: []Rollback{}, Dockarr: s.upd.self}
 	if !s.upd.checkedAt.IsZero() {
 		t := s.upd.checkedAt
 		out.CheckedAt = &t
@@ -77,6 +82,7 @@ func (s *Service) Updates(ctx context.Context) Updates {
 	if out.Errors == nil {
 		out.Errors = []string{}
 	}
+	out.SelfLog = s.selfLog()
 	rows, _ := s.store.Settings(ctx)
 	for _, r := range rows {
 		var rb Rollback
@@ -121,13 +127,18 @@ func (s *Service) CheckUpdates(ctx context.Context) Updates {
 			}
 		})
 	}
+	self := s.checkSelf(ctx)
 	wg.Wait()
 	slices.SortFunc(found, func(a, b Update) int { return strings.Compare(a.App, b.App) })
 	slices.Sort(errs)
 	s.upd.mu.Lock()
-	s.upd.updates, s.upd.errors, s.upd.checkedAt = found, errs, time.Now()
+	s.upd.updates, s.upd.errors, s.upd.checkedAt, s.upd.self = found, errs, time.Now(), self
 	s.upd.mu.Unlock()
-	s.notifyUpdates(ctx, found)
+	notify := found
+	if self != nil {
+		notify = append(slices.Clone(found), Update{App: "dockarr", Current: self.Current, Latest: self.Latest})
+	}
+	s.notifyUpdates(ctx, notify)
 	return s.Updates(ctx)
 }
 

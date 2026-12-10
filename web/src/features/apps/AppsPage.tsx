@@ -17,6 +17,7 @@ import { useHotkeys } from '../../lib/hotkeys'
 import { appsViewPref } from '../../lib/prefs'
 import { useListNav } from '../../lib/useListNav'
 import { ServiceTile } from '../overview/ServiceTile'
+import { SelfUpdate } from './SelfUpdate'
 import { containerStatus } from './status'
 import styles from './AppsPage.module.css'
 
@@ -96,6 +97,7 @@ export function AppsPage() {
           </span>
         )}
       </p>
+      <SelfUpdate updates={updates} />
       <Panel index={1} title="Containers">
         {error ? (
           <p className="muted">{error.message}</p>

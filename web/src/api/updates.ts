@@ -44,3 +44,10 @@ export function useRollbackApp() {
       unwrap(api.POST('/api/updates/{id}/rollback', { params: { path: { id: app } } })).then((r) => r.taskId),
   })
 }
+
+/** Starts updating dockarr itself to the release the check found; resolves to the task ID. */
+export function useUpdateDockarr() {
+  return useMutation({
+    mutationFn: (tag: string) => unwrap(api.POST('/api/updates/self', { body: { tag } })).then((r) => r.taskId),
+  })
+}

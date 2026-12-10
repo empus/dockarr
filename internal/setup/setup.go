@@ -118,6 +118,8 @@ type Service struct {
 	// registry lists images' tags, for updates.
 	registry registry.Client
 	upd      updateState
+	// Self is this dockarr, for updating itself (self_update.go).
+	Self Self
 	// TraceURL reports the caller's public IP and the time (Cloudflare's
 	// /cdn-cgi/trace format). These URLs are replaceable in tests.
 	TraceURL      string
