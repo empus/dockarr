@@ -3412,6 +3412,30 @@
         ],
         "type": "object"
       },
+      "SelfUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "auto": {
+            "description": "dockarr can update itself; otherwise how says what to do",
+            "type": "boolean"
+          },
+          "current": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "latest",
+          "auto"
+        ],
+        "type": "object"
+      },
       "Series": {
         "additionalProperties": false,
         "properties": {
@@ -4598,6 +4622,30 @@
         ],
         "type": "object"
       },
+      "Update-dockarrRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Update-dockarrRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "tag": {
+            "description": "The release the check found",
+            "maxLength": 32,
+            "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "type": "object"
+      },
       "Update-indexerRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4708,6 +4756,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "dockarr": {
+            "$ref": "#/components/schemas/SelfUpdate"
+          },
           "errors": {
             "description": "Images whose versions couldn't be read",
             "items": {
@@ -4718,6 +4769,12 @@
           "rollbacks": {
             "items": {
               "$ref": "#/components/schemas/Rollback"
+            },
+            "type": "array"
+          },
+          "selfLog": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -9907,6 +9964,73 @@
           }
         ],
         "summary": "Look for newer versions of the apps now (dockarr also does every 12 hours)",
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/updates/self": {
+      "post": {
+        "description": "A helper container on the host pulls the release image, points deploy/.env at it and recreates dockarr's container; the stack keeps running. Only for installs from the release images on Linux.",
+        "operationId": "update-dockarr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Update-dockarrRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Update dockarr itself to the newer release the last check found",
         "tags": [
           "updates"
         ]

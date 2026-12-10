@@ -1187,6 +1187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/updates/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update dockarr itself to the newer release the last check found
+         * @description A helper container on the host pulls the release image, points deploy/.env at it and recreates dockarr's container; the stack keeps running. Only for installs from the release images on Linux.
+         */
+        post: operations["update-dockarr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/updates/{id}/rollback": {
         parameters: {
             query?: never;
@@ -2598,6 +2618,13 @@ export interface components {
              */
             total: number;
         };
+        SelfUpdate: {
+            /** @description dockarr can update itself; otherwise how says what to do */
+            auto: boolean;
+            current: string;
+            how?: string;
+            latest: string;
+        };
         Series: {
             /** @description Stable identity, e.g. movie or transcode */
             key: string;
@@ -3081,6 +3108,16 @@ export interface components {
             /** @description The tag the check found */
             tag: string;
         };
+        "Update-dockarrRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Update-dockarrRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The release the check found */
+            tag: string;
+        };
         "Update-indexerRequest": {
             /**
              * Format: uri
@@ -3136,9 +3173,11 @@ export interface components {
             readonly $schema?: string;
             /** Format: date-time */
             checkedAt?: string;
+            dockarr?: components["schemas"]["SelfUpdate"];
             /** @description Images whose versions couldn't be read */
             errors: string[];
             rollbacks: components["schemas"]["Rollback"][];
+            selfLog?: string[];
             updates: components["schemas"]["Update"][];
         };
         UsagePoint: {
@@ -6817,6 +6856,57 @@ export interface operations {
             };
             /** @description Error */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-dockarr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Update-dockarrRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOutputBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
