@@ -22,6 +22,14 @@ var (
 )
 
 func validateMount(in *Input) error {
+	switch in.Protocol {
+	case "smb":
+		return validateSMB(in)
+	case "", "nfs":
+		in.Protocol = "nfs"
+	default:
+		return &InputError{"protocol: choose nfs or smb"}
+	}
 	if in.Options == "" {
 		in.Options = DefaultMountOptions
 	}
@@ -65,9 +73,16 @@ func (s *Service) mountNAS(ctx context.Context, w io.Writer, e *env, in Input) e
 	if e.local() {
 		return &InputError{"your media is set to this machine, so there's nothing to mount. Set Where your media lives to a NAS to mount a share."}
 	}
-	mount := s.mountNASLinux
-	if s.mac() {
+	var mount action
+	switch {
+	case in.Protocol == "smb" && s.mac():
+		mount = s.mountSMBMac
+	case in.Protocol == "smb":
+		mount = s.mountSMBLinux
+	case s.mac():
 		mount = s.mountNASMac
+	default:
+		mount = s.mountNASLinux
 	}
 	if err := mount(ctx, w, e, in); err != nil {
 		return err
@@ -117,6 +132,20 @@ awk -v t="$t" '$1 !~ /^#/ && $2 == t {f=1} END {exit !f}' /etc/fstab || { echo "
 	return err
 }
 
+// mountGuard (a script with the mount point in $t) refuses a folder that
+// already has an /etc/fstab entry or a mount, or holds files, and creates it
+// if it's missing.
+const mountGuard = `existing=$(awk -v t="$t" '$1 !~ /^#/ && $2 == t' /etc/fstab)
+if [ -n "$existing" ]; then echo "/etc/fstab already has an entry for $t: $existing. Remove or fix it by hand." >&2; exit 1; fi
+if awk -v t="$t" '$2 == t {f=1} END {exit !f}' /proc/self/mounts; then echo "$t is already mounted." >&2; exit 1; fi
+mkdir -p "$t"
+if [ -n "$(ls -A "$t")" ]; then echo "$t is not empty. Move its contents away first; mounting would hide them." >&2; exit 1; fi`
+
+// fstabBackup (a script) copies /etc/fstab to a dated backup.
+const fstabBackup = `backup="/etc/fstab.dockarr-$(date +%Y%m%d%H%M%S)"
+cp /etc/fstab "$backup"
+echo "Saved a backup of /etc/fstab to $backup" >&2`
+
 func (s *Service) mountNASLinux(ctx context.Context, w io.Writer, e *env, in Input) error {
 	if strings.ContainsAny(e.global("data_dir"), " \t") {
 		return &InputError{"data share: choose a folder without spaces to mount the NAS on, like /data"}
@@ -128,17 +157,11 @@ t=`+host.Quote(e.global("data_dir"))+`
 src=`+host.Quote(src)+`
 opts=`+host.Quote(in.Options)+`
 `+nfsClient+`
-existing=$(awk -v t="$t" '$1 !~ /^#/ && $2 == t' /etc/fstab)
-if [ -n "$existing" ]; then echo "/etc/fstab already has an entry for $t: $existing. Remove or fix it by hand." >&2; exit 1; fi
-if awk -v t="$t" '$2 == t {f=1} END {exit !f}' /proc/self/mounts; then echo "$t is already mounted." >&2; exit 1; fi
-mkdir -p "$t"
-if [ -n "$(ls -A "$t")" ]; then echo "$t is not empty. Move its contents away first; mounting would hide them." >&2; exit 1; fi
+`+mountGuard+`
 echo "Test mount…" >&2
 mount -t nfs -o "$opts" "$src" "$t"
 umount "$t"
-backup="/etc/fstab.dockarr-$(date +%Y%m%d%H%M%S)"
-cp /etc/fstab "$backup"
-echo "Saved a backup of /etc/fstab to $backup" >&2
+`+fstabBackup+`
 printf '# Media share, added by dockarr\n%s %s nfs %s 0 0\n' "$src" "$t" "$opts" >> /etc/fstab
 `+dockerAfterShare+`
 mount "$t"

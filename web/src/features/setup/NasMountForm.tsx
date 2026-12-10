@@ -8,18 +8,72 @@ import styles from './SettingsPage.module.css'
 
 const defaultOptions = '_netdev,nofail,noatime'
 
-/** NAS details for mounting the share on the host. */
+/** NAS details for mounting the share on the host, over the chosen protocol. */
 export function NasMountForm({
   target,
   mac,
+  smb,
   busy,
   onMount,
 }: {
   target: string
   mac: boolean
+  /** Mount over SMB, with the saved username and password, instead of NFS. */
+  smb: boolean
   busy: boolean
   onMount: (input: SetupInput) => void
 }) {
+  if (smb) return <SmbMountForm target={target} mac={mac} busy={busy} onMount={onMount} />
+  return <NfsMountForm target={target} mac={mac} busy={busy} onMount={onMount} />
+}
+
+type FormProps = { target: string; mac: boolean; busy: boolean; onMount: (input: SetupInput) => void }
+
+function SmbMountForm({ target, mac, busy, onMount }: FormProps) {
+  const [server, setServer] = useState('')
+  const [share, setShare] = useState('')
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onMount({ protocol: 'smb', server: server.trim(), share: share.trim() })
+  }
+
+  return (
+    <form className={styles.mount} onSubmit={submit}>
+      <h3 className={styles.subhead}>{mac ? 'Mount the share from your NAS' : `Mount the share at ${target}`}</h3>
+      <p className="muted">
+        dockarr signs in with the SMB username and password above. Enter the NAS's address and the share's name as the
+        NAS shows it, like <span className="mono">media</span>.
+      </p>
+      <div className={styles.fields}>
+        <Field label="NAS address">
+          <Input value={server} onChange={(e) => setServer(e.target.value)} placeholder="192.168.1.20" required />
+        </Field>
+        <Field label="Share name">
+          <Input
+            className="mono"
+            value={share}
+            onChange={(e) => setShare(e.target.value)}
+            placeholder="media"
+            required
+          />
+        </Field>
+      </div>
+      <div className={styles.row}>
+        <Button type="submit" variant="primary" disabled={busy}>
+          {mac ? 'Mount' : 'Mount and add to fstab'}
+        </Button>
+      </div>
+      <p className="muted">
+        {mac
+          ? 'dockarr keeps the password in the System keychain, mounts the share at /Volumes/<share name> as you, and adds a launch daemon so macOS mounts it again at startup. macOS asks for your password once.'
+          : 'dockarr installs the SMB client if needed, saves the login in a file only root can read, test-mounts the share, backs up /etc/fstab, adds the entry with the files owned by PUID/PGID, makes Docker start after the share at boot, and mounts it.'}
+      </p>
+    </form>
+  )
+}
+
+function NfsMountForm({ target, mac, busy, onMount }: FormProps) {
   const [server, setServer] = useState('')
   const [exportPath, setExportPath] = useState('')
   const [options, setOptions] = useState(defaultOptions)
@@ -28,7 +82,7 @@ export function NasMountForm({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    onMount({ server: server.trim(), export: exportPath.trim(), options: options.trim() })
+    onMount({ protocol: 'nfs', server: server.trim(), export: exportPath.trim(), options: options.trim() })
   }
 
   return (

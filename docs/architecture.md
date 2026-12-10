@@ -15,7 +15,7 @@ flowchart TB
       engine[("Docker Engine")]
       stack["Media stack containers<br/>(project: dockarr-stack)"]
     end
-    nas[("NAS share (NFS) or local disk<br/>/data")]
+    nas[("NAS share (NFS or SMB) or local disk<br/>/data")]
     plex["Plex<br/>(other machine)"]
   end
   users["Seerr users"] -->|"HTTPS (*.labrix.io)"| edge["Cloudflare edge"]
@@ -23,7 +23,7 @@ flowchart TB
   admin -->|"HTTPS + passkey or password"| dockarr
   dockarr -->|"/var/run/docker.sock"| engine
   engine -->|"runs"| stack
-  stack -->|"NFS"| nas
+  stack -->|"NFS / SMB"| nas
   plex -->|"NFS / SMB"| nas
   stack -->|"WireGuard or OpenVPN via gluetun"| vpnp["VPN provider (ProtonVPN, PIA, …)"]
   stack <-->|"API"| plex
@@ -200,9 +200,9 @@ The Settings page is a fixed list of steps (`internal/setup`, in order in `setup
 
 **Reaching the host.** On Linux dockarr runs in a container, so anything that must happen on the host runs in a short-lived helper container (`internal/host`, image `alpine:3.23.2`):
 
-- **Host shell:** `docker run --privileged --pid=host --net=host … nsenter -t 1 -m -u -i -n -- sh -c '<script>'`. It runs as root in the host's namespaces, so it sees and changes the host's files, mounts and listening ports. Values are shell-quoted and validated before they reach a script. This is no more power than the Docker socket already gives dockarr.
+- **Host shell:** `docker run --privileged --pid=host --net=host … nsenter -t 1 -m -u -i -n -- sh -c '<script>'`. It runs as root in the host's namespaces, so it sees and changes the host's files, mounts and listening ports. Values are shell-quoted and validated before they reach a script. Secrets never do: `Machine.ShellInput` gives them to the script on standard input (`docker run -i`), so they're in no command line. This is no more power than the Docker socket already gives dockarr.
 - **User test:** `docker run --user PUID:PGID --volume <host path>:<path> …`. The share and scratch tests run exactly as the stack's containers will, so ownership and permission problems show up here first.
-- **Machine:** `host.Machine` is where the stack's folders, mounts and ports live. On Linux it's `host.DockerHost`, the host shell above. On macOS dockarr runs natively next to Docker Desktop, and it's `host.Local`, a plain `/bin/sh`. Steps branch on `Machine.OS()` only where the platforms really differ: listening ports (`/proc/net/tcp` or `lsof`), the share's mount (`/proc/self/mounts` or `mount`), and mounting it (`/etc/fstab`, or `mount -o resvport` into `/Volumes` behind an administrator prompt). User tests and execs run in containers on both, except the share tests on a Mac, which run directly as the Mac user: Docker Desktop's file sharing keeps deleted files open, so NFS would keep them as `.nfs.*` files.
+- **Machine:** `host.Machine` is where the stack's folders, mounts and ports live. On Linux it's `host.DockerHost`, the host shell above. On macOS dockarr runs natively next to Docker Desktop, and it's `host.Local`, a plain `/bin/sh`. Steps branch on `Machine.OS()` only where the platforms really differ: listening ports (`/proc/net/tcp` or `lsof`), the share's mount (`/proc/self/mounts` or `mount`), and mounting it (`/etc/fstab`, or `mount -o resvport` or `mount_smbfs` into `/Volumes` behind an administrator prompt). User tests and execs run in containers on both, except the share tests on a Mac, which run directly as the Mac user: Docker Desktop's file sharing keeps deleted files open, so NFS would keep them as `.nfs.*` files.
 - **Exec:** `docker exec gluetun wget …` for gluetun's control server (`:8000`), which listens only inside gluetun's network namespace and is never published. qBittorrent's API is called with `docker exec qbittorrent wget …` on its own localhost, which qBittorrent trusts; that works inside the VPN or not, and even while it has lost gluetun's network.
 
 | Step | Checks | Actions |
@@ -210,7 +210,7 @@ The Settings page is a fixed list of steps (`internal/setup`, in order in `setup
 | Services | — (the services you choose: a switch and a short description per service, grouped by category; saved as `service.<id>.enabled`) | — |
 | Host | Platform, Docker ≥ 24, Compose ≥ 2, CPU, memory, free space where Docker keeps images, stack host ports not used by other programs (`/proc/net/tcp`, or `lsof` on a Mac), clock skew against Cloudflare's trace endpoint | — |
 | Scratch disk | Folder exists, on its own disk, size, 256 MB write test as PUID:PGID inside `incomplete/`, guard thresholds sane, and how many downloads the guard has paused | **Prepare**: create `incomplete/` if it doesn't exist, recording that dockarr made it (`setup.scratch.created`); if it did, hand it to PUID:PGID after they change |
-| Media share | Where the media lives (`media_storage`: a NAS or this machine). On a NAS: mounted (NFS/SMB); on this machine: the folder exists, and which disk holds it. Then: mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), whether it takes writes at all (an empty file within 30 seconds), existing folders writable by PUID:PGID, 8 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount** (also fills in the NAS monitoring address if empty), **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way), **Use the NAS's owner** (a NAS that stores new files as its own user: sets PUID/PGID to it, hands the scratch disk's `incomplete/` to it if dockarr made it, and re-runs the scratch disk's checks) |
+| Media share | Where the media lives (`media_storage`: a NAS or this machine). On a NAS: mounted (NFS/SMB); on this machine: the folder exists, and which disk holds it. Then: mounted again at startup (`/etc/fstab`, or a launch daemon on macOS), which of the configured folders exist (matched case-insensitively), whether it takes writes at all (an empty file within 30 seconds), existing folders writable by PUID:PGID, 8 MB write speed, read, **hardlink**, download and library folders on one filesystem, file ownership, free space | **Mount** (over NFS or SMB, by `media_protocol`; also fills in the NAS monitoring address if empty), **Create folders** (missing ones only), **Mount at startup** (macOS, for a share mounted another way), **Use the NAS's owner** (a NAS that stores new files as its own user: sets PUID/PGID to it, hands the scratch disk's `incomplete/` to it if dockarr made it, and re-runs the scratch disk's checks) |
 | VPN | gluetun running and healthy with its current settings applied, tunnel up (with the provider and connection), exit IP and country, leak test (exit IP ≠ your IP), forwarded port (native port forwarding), or the reserved one (manual), or skipped (none), pinned server (not for a custom server), kill switch (when tested) | **Connect** (apply gluetun; it refuses a connection type the provider doesn't support), **Test kill switch**, **Switch server**. `GET /api/setup/vpn` reads gluetun's state (container, tunnel, exit IP, forwarded port) from its control server only, plus the provider and its kind of port forwarding, with no outside lookups; the step polls it every 5 seconds and re-runs its checks when it changes and no task is running |
 | qBittorrent | Running inside gluetun's network (a warning when it's set not to use the VPN), API reachable from localhost, Web UI login = the app login (checked against the PBKDF2 hash in its config), folders and queue, categories saving to their folders, listen port = forwarded port on `tun0` (only `tun0` without a forwarded port; not `tun0` off the VPN) | **Deploy and configure** (it needs the VPN connected only when qBittorrent is routed), **Sync port** |
 | Usenet | SABnzbd running, its API key (read from `sabnzbd.ini`) accepted, folders, categories, the news server and its connection, its names on the domain allowed in its `host_whitelist`; inside gluetun's network when routed through the VPN | **Deploy and connect** |
@@ -249,16 +249,19 @@ The Settings page is a fixed list of steps (`internal/setup`, in order in `setup
 
 **Finding exports.** dockarr asks the NAS's portmapper and mountd directly over ONC RPC (`nfs_exports.go`), as `showmount -e` does, so it works on any platform without an NFS client. Each export comes with the clients the NAS allows.
 
-**Mounting the NAS.** The mount action:
+**Mounting the NAS.** The mount action mounts over NFS, or over SMB (CIFS) when `media_protocol` is `smb` (`setup/smb_mount.go`). It:
 
-1. Installs the NFS client if it's missing (`apt-get` or `dnf`).
+1. Installs the NFS client, or `cifs-utils` for SMB, if it's missing (`apt-get` or `dnf`).
 2. Refuses if the folder already has an fstab entry or a mount, or isn't empty.
-3. Test-mounts the share and unmounts it.
-4. Backs up `/etc/fstab` to `/etc/fstab.dockarr-<timestamp>`, then appends the entry. The options default to `_netdev,nofail,noatime`, and `_netdev` and `nofail` are always added to custom ones, so a NAS that's down never holds up boot. The mount point can't contain spaces.
-5. Adds a systemd drop-in (`docker.service.d/dockarr-media-share.conf`) with `After=` and `Wants=` on the share's mount unit (`systemd-escape --path --suffix=mount`). A `nofail` mount isn't ordered before `remote-fs.target`, so waiting for that target alone would let containers start against an empty folder. `Wants=` rather than `Requires=` keeps Docker, and dockarr, starting when the NAS is down. The **Mounted again after a reboot** check looks for the drop-in, and the **startup** action adds it for a share mounted earlier.
-6. Mounts the share.
+3. For SMB, writes the saved login (`smb_username`, and `smb_password`, a sealed secret) to `/etc/dockarr/smb-<mount point>.cred`: the folder 0700 and the file 0600, both root's, written from standard input. It refuses a file another fstab entry already names, and removes it again if the test mount fails.
+4. Test-mounts the share and unmounts it.
+5. Backs up `/etc/fstab` to `/etc/fstab.dockarr-<timestamp>`, then appends the entry. NFS options default to `_netdev,nofail,noatime`, and `_netdev` and `nofail` are always added to custom ones, so a NAS that's down never holds up boot. SMB's are fixed: `credentials=<file>,uid=PUID,gid=PGID,file_mode=0664,dir_mode=0775,vers=3,_netdev,nofail,noatime`. CIFS can't store Linux owners, so the share shows every file as PUID:PGID; the ownership check explains that when PUID/PGID change later, and the hardlink check suggests NFS when the NAS's SMB server doesn't support hardlinks. The mount point can't contain spaces.
+6. Adds a systemd drop-in (`docker.service.d/dockarr-media-share.conf`) with `After=` and `Wants=` on the share's mount unit (`systemd-escape --path --suffix=mount`). A `nofail` mount isn't ordered before `remote-fs.target`, so waiting for that target alone would let containers start against an empty folder. `Wants=` rather than `Requires=` keeps Docker, and dockarr, starting when the NAS is down. The **Mounted again after a reboot** check looks for the drop-in, and the **startup** action adds it for a share mounted earlier.
+7. Mounts the share.
 
 On macOS it instead mounts the share at `/Volumes/<share name>` with `mount -t nfs -o resvport,nfc`, and installs a launch daemon (`/Library/LaunchDaemons/io.dockarr.media-share.plist`) that runs the same command at startup, retrying every 5 seconds for up to 5 minutes. Both happen in one `osascript … with administrator privileges` call, so macOS asks for an administrator password once. The mount refuses a non-empty folder. Root is needed because NAS NFS servers usually accept only privileged source ports (Linux's default `secure` export option). Finder's *Connect to Server* can't use those ports, so it fails with error -5014. If the share is already mounted, dockarr just uses its folder. Either way it saves the folder as `data_dir`.
+
+Over SMB on macOS, root isn't needed to mount, but macOS lets only the user who mounted an SMB share use it, so the mount runs as the Mac user who runs dockarr. The same administrator call stores the password, percent-encoded, as a generic password (service `io.dockarr.media-share`, account `<user>@<nas>/<share>`) in the System keychain, which only root can read; dockarr hands it over in a temporary file only its user can read, not a command line. The command, run then and by the launch daemon at startup, creates the folder in `/Volumes` for that user if it's missing, reads the password with `security find-generic-password`, and runs `su -m <user> -c 'mount_smbfs -N //<user>:$PW@<nas>/<share> <folder>'` with the password in the environment. It uses `su`, not `sudo`, which logs the command line. The launch daemon holds no password.
 
 **Media on this machine.** With `media_storage` set to `local` (`setup/local_share.go`), nothing is mounted and the mount action refuses. The first check finds the disk holding `data_dir` (`findmnt --target` on Linux, `df` on a Mac), warns when it's the system disk, and fails with **Create folders** offered when the folder is missing; that action makes only the folder itself (its parent must exist) and gives it to PUID:PGID. The reboot check looks at that disk's mount point: in `/etc/fstab` without `nofail`, boot waits for it; with `nofail`, the same Docker drop-in as a NAS share is needed (the **startup** fix finds the mount point itself). NAS monitoring stays off until an address is entered, and messages talk about the disk rather than the NAS. The Plex step warns when your own Plex runs on another machine, which needs the folder shared to it.
 
@@ -285,8 +288,8 @@ sequenceDiagram
   participant S as setup.Service
   participant H as helper container (host ns)
   participant G as gluetun (exec)
-  UI->>S: POST /api/setup/steps/nas/mount {server, export}
-  S->>H: install NFS client · test mount · back up + edit /etc/fstab · mount
+  UI->>S: POST /api/setup/steps/nas/mount {protocol, server, export or share}
+  S->>H: install NFS or SMB client · (SMB) login file from stdin · test mount · back up + edit /etc/fstab · mount
   S->>H: (as PUID:PGID) write · read · hardlink · df
   S-->>UI: task output, then checks
   UI->>S: POST /api/setup/steps/vpn/deploy

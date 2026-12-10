@@ -45,6 +45,24 @@
   options: [nas, local]
   option_labels: {nas: On a NAS (a network share), local: On this machine (a local disk or folder)}
   help: On a NAS, dockarr mounts the share for you (or uses one already mounted). On this machine, it uses the folder as it is and never mounts anything.
+- key: media_protocol
+  label: Share protocol
+  type: enum
+  default: nfs
+  options: [nfs, smb]
+  option_labels: {nfs: NFS (recommended), smb: SMB (with a username and password)}
+  help: NFS is the safe choice; hardlinks always work over it. Use SMB when the NAS only shares over SMB. Over SMB, hardlinks depend on the NAS, and the checks test them.
+  when: {media_storage: [nas]}
+- key: smb_username
+  label: SMB username
+  type: string
+  help: The NAS user that can read and write the share.
+  when: {media_storage: [nas], media_protocol: [smb]}
+- key: smb_password
+  label: SMB password
+  type: secret
+  help: Kept sealed, and never shown again. To mount the share at startup, dockarr also keeps it in a root-only file in /etc/dockarr on Linux, or in the System keychain on a Mac.
+  when: {media_storage: [nas], media_protocol: [smb]}
 - key: data_dir
   label: Data folder (host path)
   type: path
