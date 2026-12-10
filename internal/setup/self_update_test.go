@@ -32,7 +32,8 @@ func TestSelfUpdate(t *testing.T) {
 		runs = append(runs, args)
 		return "", nil
 	}})
-	s.registry = registry.Client{HTTP: srv.Client(), Base: map[string]string{"ghcr.io": srv.URL}}
+	// The apps' registries too, so the test never reaches the internet.
+	s.registry = registry.Client{HTTP: srv.Client(), Base: map[string]string{"ghcr.io": srv.URL, "lscr.io": srv.URL, "registry-1.docker.io": srv.URL}}
 	dir := t.TempDir()
 	ctx := context.Background()
 
