@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/secrets"
@@ -281,5 +282,39 @@ func TestPreflightStopsDeploy(t *testing.T) {
 	}
 	if err := apply(t, m, "media"); err != nil || len(uses) != 2 {
 		t.Fatalf("another app: err = %v, preflight calls = %d", err, len(uses))
+	}
+}
+
+// A renamed container is rendered and applied under its new name, and the
+// name docker commands use follows what's applied, not what's saved.
+func TestContainerName(t *testing.T) {
+	ctx := context.Background()
+	m, _, _ := setup(t)
+	if err := apply(t, m, "media"); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Container("media"); got != "media" {
+		t.Fatalf("container = %s, want its ID", got)
+	}
+	if err := m.UpdateService(ctx, "media", nil, map[string]string{catalog.ContainerNameKey: "bad name"}); err == nil {
+		t.Error("accepted a name Docker refuses")
+	}
+	if err := m.UpdateService(ctx, "media", nil, map[string]string{catalog.ContainerNameKey: "dockarr-media"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Container("media"); got != "media" {
+		t.Errorf("before applying, container = %s; it's still the old one", got)
+	}
+	time.Sleep(10 * time.Millisecond) // a new modification time
+	if err := apply(t, m, "media"); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Container("media"); got != "dockarr-media" {
+		t.Errorf("after applying, container = %s", got)
+	}
+	m.UpdateService(ctx, "vpn", nil, map[string]string{"key": "s3cret"})
+	m.UpdateService(ctx, "torrent", nil, map[string]string{catalog.ContainerNameKey: "dockarr-media"})
+	if _, err := m.PrepareApply(ctx, []string{"torrent"}); err == nil || !strings.Contains(err.Error(), "container name dockarr-media is also") {
+		t.Errorf("two services with one name: %v", err)
 	}
 }

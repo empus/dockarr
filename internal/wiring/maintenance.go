@@ -110,7 +110,7 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 	uid, _ := strconv.Atoi(r.cfg.Global["puid"])
 	gid, _ := strconv.Atoi(r.cfg.Global["pgid"])
 	os.Chown(file, uid, gid)
-	_, err = r.Docker.Run(ctx, out, "restart", "qbit_manage")
+	_, err = r.Docker.Run(ctx, out, "restart", r.Stack.Container("qbit_manage"))
 	return err
 }
 

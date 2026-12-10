@@ -26,7 +26,7 @@ const (
 func (s *Service) inGluetun(ctx context.Context, url string, wgetArgs ...string) ([]byte, error) {
 	// One try: gluetun's GNU wget otherwise retries up to 20 times.
 	args := append([]string{"wget", "-qO-", "-T", "10", "-t", "1"}, wgetArgs...)
-	out, err := host.Exec(ctx, s.docker, nil, gluetun, append(args, url)...)
+	out, err := host.Exec(ctx, s.docker, nil, s.stack.Container(gluetun), append(args, url)...)
 	return []byte(out), err
 }
 
@@ -55,7 +55,7 @@ type exitIP struct {
 // containerState returns "<status> <health>" for a container, or an error if
 // it doesn't exist.
 func (s *Service) containerState(ctx context.Context, name string) (status, health string, err error) {
-	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", name)
+	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", s.stack.Container(name))
 	if err != nil {
 		return "", "", fmt.Errorf("%s is not deployed", name)
 	}
@@ -307,7 +307,7 @@ func (s *Service) waitVPN(ctx context.Context, w io.Writer, what string, timeout
 // its start-up banner, or the control server's request lines (dockarr's own
 // polling).
 func (s *Service) gluetunLogs(ctx context.Context, w io.Writer, since time.Time) {
-	out, err := s.docker.Run(ctx, nil, "logs", "--since", since.Format(time.RFC3339Nano), gluetun)
+	out, err := s.docker.Run(ctx, nil, "logs", "--since", since.Format(time.RFC3339Nano), s.stack.Container(gluetun))
 	if err != nil {
 		return
 	}

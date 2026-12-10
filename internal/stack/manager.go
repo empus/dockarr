@@ -48,6 +48,7 @@ type Manager struct {
 	paths  Paths
 	runner Runner
 	busy   sync.Mutex
+	names  nameCache
 	// Preflight, when set, checks what the services about to start (ids)
 	// need on the host: the folders they mount, so Docker never creates a
 	// missing one, empty, on the system disk, and their host ports.

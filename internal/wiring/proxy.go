@@ -49,10 +49,10 @@ func (w *Wirer) GluetunProxy(ctx context.Context) (open func(context.Context) (n
 	}
 	return func(ctx context.Context) (net.Conn, error) {
 		// nc says nothing when the port is closed, so ask first.
-		if _, err := host.Exec(ctx, w.Docker, nil, "gluetun", "nc", "-z", "127.0.0.1", ProxyPort); err != nil {
+		if _, err := host.Exec(ctx, w.Docker, nil, w.Stack.Container("gluetun"), "nc", "-z", "127.0.0.1", ProxyPort); err != nil {
 			return nil, errors.New("Gluetun's proxy isn't running: apply Gluetun after turning it on")
 		}
-		c, err := ex.ExecConn(ctx, "gluetun", "nc", "127.0.0.1", ProxyPort)
+		c, err := ex.ExecConn(ctx, w.Stack.Container("gluetun"), "nc", "127.0.0.1", ProxyPort)
 		if err != nil {
 			return nil, errors.New("can't reach Gluetun's proxy through docker exec: " + err.Error())
 		}

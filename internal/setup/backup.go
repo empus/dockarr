@@ -178,12 +178,12 @@ func (s *Service) pause(ctx context.Context, w io.Writer, id string) func() {
 		return func() {}
 	}
 	fmt.Fprintf(w, "Stopping %s while it's read\n", s.AppName(id))
-	if _, err := s.docker.Run(ctx, w, "stop", id); err != nil {
+	if _, err := s.docker.Run(ctx, w, "stop", s.stack.Container(id)); err != nil {
 		return func() {}
 	}
 	return func() {
 		fmt.Fprintf(w, "Starting %s\n", s.AppName(id))
-		s.docker.Run(context.WithoutCancel(ctx), w, "start", id)
+		s.docker.Run(context.WithoutCancel(ctx), w, "start", s.stack.Container(id))
 	}
 }
 

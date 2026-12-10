@@ -302,6 +302,10 @@ const SubdomainKey = "subdomain"
 // domain, comma-separated.
 const AliasesKey = "aliases"
 
+// ContainerNameKey is the setting that holds a service's container name,
+// its ID unless renamed (when another container already has that name).
+const ContainerNameKey = "container_name"
+
 // PortKey is the setting that holds a port's host side.
 func PortKey(p Port) string { return "port_" + strconv.Itoa(p.Container) }
 
@@ -351,6 +355,10 @@ func (c *Catalog) prepare(m *Manifest) error {
 			Help: fmt.Sprintf("Port on the host that maps to %d inside the container.", p.Container),
 		})
 	}
+	m.Settings = append(m.Settings, Setting{
+		Key: ContainerNameKey, Label: "Container name", Type: TypeString, Default: m.ID, Required: true,
+		Help: "Its container's name in Docker. Change it only when another container on this machine already has this name.",
+	})
 	if m.WebPort > 0 {
 		m.Settings = append(m.Settings, Setting{
 			Key: SubdomainKey, Label: "Subdomain", Type: TypeString, Default: cmp.Or(m.Subdomain, m.ID),

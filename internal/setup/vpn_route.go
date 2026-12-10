@@ -64,7 +64,7 @@ func (s *Service) routed(e *env, id string) bool {
 // even while it has lost gluetun's network. Its image has busybox wget.
 func (s *Service) qbitAPI(ctx context.Context, path string, wgetArgs ...string) ([]byte, error) {
 	args := append([]string{"wget", "-qO-", "-T", "10"}, wgetArgs...)
-	out, err := host.Exec(ctx, s.docker, nil, qbit, append(args, "http://127.0.0.1:8080/api/v2/"+path)...)
+	out, err := host.Exec(ctx, s.docker, nil, s.stack.Container(qbit), append(args, "http://127.0.0.1:8080/api/v2/"+path)...)
 	return []byte(out), err
 }
 
@@ -168,8 +168,8 @@ func (s *Service) onVPN(ctx context.Context, e *env, id string) Check {
 		}
 		return c
 	}
-	mode, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.HostConfig.NetworkMode}}", id)
-	gid, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.Id}}", gluetun)
+	mode, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.HostConfig.NetworkMode}}", s.stack.Container(id))
+	gid, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.Id}}", s.stack.Container(gluetun))
 	if strings.TrimSpace(mode) == "container:"+strings.TrimSpace(gid) && gid != "" {
 		c.Status, c.Detail, c.Fix = OK, "shares gluetun's network, so the kill switch covers it", ""
 	} else {

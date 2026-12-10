@@ -294,7 +294,7 @@ Bold and colour turn off in channels that block them (+c), or always; emoji can 
 **Stack** (`g t`) chooses the apps and their settings. The result is a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/`; plain `docker compose ps` or `logs` work there, but dockarr overwrites it on the next apply, so make lasting changes in dockarr. Secrets are in `stack/secrets/<app>.env`, readable only by root.
 
 - Each row shows whether the app is deployed, its version and any pending change. SABnzbd, Plex, Traefik, the Cloudflare tunnel and the Live TV apps are off by default.
-- **Settings** on a row opens its settings and ports. *Required* fields must be filled before applying; fields that don't apply are hidden. Shared settings (folders, app login, domain…) live on [Settings](management.md#settings).
+- **Settings** on a row opens its settings, ports and **Container name**. A container is named after its app (`sonarr`, `plex`…); rename it only when another container on this machine already has that name. It changes when the app is next applied. *Required* fields must be filled before applying; fields that don't apply are hidden. Shared settings (folders, app login, domain…) live on [Settings](management.md#settings).
 - **Secrets are never shown again** after saving: type a new value or **Clear**. Some are generated for you.
 - **Changes are saved at once, but nothing happens to running containers until you apply.**
 

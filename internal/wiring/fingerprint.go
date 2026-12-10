@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/stack"
 )
 
@@ -34,6 +35,9 @@ func Fingerprint(cfg *stack.Config) string {
 		}
 		fmt.Fprintf(h, "%s on=%v\n", id, sc.Enabled)
 		for _, k := range slices.Sorted(maps.Keys(sc.Values)) {
+			if k == catalog.ContainerNameKey { // not sent to the apps
+				continue
+			}
 			fmt.Fprintf(h, "%s.%s=%s\n", id, k, sc.Values[k])
 		}
 	}

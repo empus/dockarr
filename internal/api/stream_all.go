@@ -53,7 +53,11 @@ func (s *Server) streamAllLogs(w http.ResponseWriter, r *http.Request) {
 	var wg sync.WaitGroup
 	for _, c := range list {
 		ours := c.Project == stack.Project || c.Name == "dockarr"
-		if !ours || only != nil && !slices.Contains(only, c.Name) {
+		app := c.Name
+		if c.Project == stack.Project && c.Service != "" {
+			app = c.Service // its container may be renamed
+		}
+		if !ours || only != nil && !slices.Contains(only, app) {
 			continue
 		}
 		rc, err := s.Docker.Logs(ctx, c.ID, tail, true)
@@ -67,7 +71,7 @@ func (s *Server) streamAllLogs(w http.ResponseWriter, r *http.Request) {
 			for sc.Scan() {
 				ts, line, _ := strings.Cut(sc.Text(), " ")
 				select {
-				case lines <- AppLogLine{App: c.Name, Time: ts, Line: line}:
+				case lines <- AppLogLine{App: app, Time: ts, Line: line}:
 				case <-ctx.Done():
 					return
 				}

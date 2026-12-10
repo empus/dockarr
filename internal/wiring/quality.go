@@ -54,7 +54,7 @@ func (r *run) profileName(id string) string {
 // setting changed. A sync that changes nothing takes a second or two.
 func (r *run) syncRecyclarr(ctx context.Context, out io.Writer) error {
 	fmt.Fprintf(out, "  syncing %s and its sizes to Sonarr and Radarr\n", cmp.Or(r.profileName("radarr"), r.profileName("sonarr")))
-	if _, err := r.Docker.Run(ctx, nil, "exec", "recyclarr", "recyclarr", "sync"); err != nil {
+	if _, err := r.Docker.Run(ctx, nil, "exec", r.Stack.Container("recyclarr"), "recyclarr", "sync"); err != nil {
 		return fmt.Errorf("sync: %w (its log has the details)", err)
 	}
 	return nil

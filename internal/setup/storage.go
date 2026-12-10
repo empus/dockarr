@@ -262,7 +262,7 @@ func (s *Service) shareDisk(ctx context.Context, e *env) (Space, bool) {
 func (s *Service) dfIn(ctx context.Context, containers []string, dir string) (Space, bool) {
 	for _, id := range containers {
 		ctx, cancel := context.WithTimeout(ctx, dfTimeout)
-		out, err := host.Exec(ctx, s.docker, nil, id, "df", "-Pk", dir)
+		out, err := host.Exec(ctx, s.docker, nil, s.stack.Container(id), "df", "-Pk", dir)
 		cancel()
 		if err != nil {
 			continue // not running, or not deployed

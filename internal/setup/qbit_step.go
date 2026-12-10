@@ -95,7 +95,7 @@ func (s *Service) deployQbit(ctx context.Context, w io.Writer, e *env, _ Input) 
 	}
 	s.waitFor(ctx, 30*time.Second, func() bool { return s.qbitReady(ctx) })
 	fmt.Fprintln(w, "Stopping qBittorrent to configure it")
-	if _, err := s.docker.Run(ctx, w, "stop", qbit); err != nil {
+	if _, err := s.docker.Run(ctx, w, "stop", s.stack.Container(qbit)); err != nil {
 		return err
 	}
 	if err := s.writeQbitConf(e, s.qbitSavePath(ctx, e)); err != nil {

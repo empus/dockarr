@@ -119,7 +119,7 @@ func (r *run) name(id string) string {
 }
 
 func (r *run) running(ctx context.Context, id string) bool {
-	out, err := r.Docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}", id)
+	out, err := r.Docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}", r.Stack.Container(id))
 	return err == nil && strings.TrimSpace(out) == "running"
 }
 

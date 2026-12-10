@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/empus/dockarr/internal/stack"
 )
 
 // downAfter is how many heal rounds in a row (a minute apart) an app must
@@ -20,7 +22,8 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 	if err != nil {
 		return
 	}
-	out, err := s.docker.Run(ctx, nil, "ps", "--all", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}")
+	out, err := s.docker.Run(ctx, nil, "ps", "--all", "--filter", "label=com.docker.compose.project="+stack.Project,
+		"--format", `{{.Label "com.docker.compose.service"}}`+"\t{{.State}}\t{{.Status}}")
 	if err != nil {
 		return
 	}

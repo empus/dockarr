@@ -126,9 +126,9 @@ func (s *Service) connectedServer(ctx context.Context, p vpnPlan, list []vpnServ
 	if p.kind == "openvpn" {
 		marker = "link remote: [AF_INET]"
 	}
-	out, err := s.docker.Run(ctx, nil, "logs", "--tail", fmt.Sprint(serverIPsLog), gluetun)
+	out, err := s.docker.Run(ctx, nil, "logs", "--tail", fmt.Sprint(serverIPsLog), s.stack.Container(gluetun))
 	if err == nil && !strings.Contains(out, marker) {
-		out, err = s.docker.Run(ctx, nil, "logs", gluetun) // capped by the log options at 30 MB
+		out, err = s.docker.Run(ctx, nil, "logs", s.stack.Container(gluetun)) // capped by the log options at 30 MB
 	}
 	i := strings.LastIndex(out, marker)
 	if err != nil || i < 0 {

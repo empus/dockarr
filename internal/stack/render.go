@@ -82,6 +82,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 	}
 
 	hostPorts := map[string]string{} // "8080/tcp" -> service
+	names := map[string]string{}     // container name -> service
 	extraPorts := map[string][]string{}
 	for i := range cat.Services {
 		mf := &cat.Services[i]
@@ -107,9 +108,15 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 			}
 		}
 
+		name := ContainerNameOf(mf, cfg)
+		if prev, dup := names[name]; dup {
+			issue(mf.ID, "container name %s is also %s's", name, prev)
+			issue(prev, "container name %s is also %s's", name, mf.ID)
+		}
+		names[name] = mf.ID
 		svc := Service{
 			Image:         mf.Image + ":" + TagOf(mf, cfg.Services[mf.ID], p.Arch),
-			ContainerName: mf.ID,
+			ContainerName: name,
 			Restart:       "unless-stopped",
 			Init:          mf.Init,
 			CapAdd:        mf.CapAdd,

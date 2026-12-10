@@ -82,7 +82,7 @@ func (s *Service) deploy(ctx context.Context, w io.Writer, e *env, ids ...string
 	}
 	for _, id := range start {
 		fmt.Fprintf(w, "Starting %s\n", id)
-		if _, err := s.docker.Run(ctx, w, "start", id); err != nil {
+		if _, err := s.docker.Run(ctx, w, "start", s.stack.Container(id)); err != nil {
 			return err
 		}
 	}

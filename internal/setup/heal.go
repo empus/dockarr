@@ -49,7 +49,7 @@ func (s *Service) Heal(ctx context.Context, note Note) bool {
 // (gluetun restarted or was replaced). ok is false when the app isn't
 // running, or couldn't be fixed.
 func (s *Service) reattach(ctx context.Context, note Note, id, name string) (ok, recreated bool) {
-	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}|{{.HostConfig.NetworkMode}}|{{.State.Error}}", id)
+	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}|{{.HostConfig.NetworkMode}}|{{.State.Error}}", s.stack.Container(id))
 	if err != nil {
 		return false, false // not deployed
 	}
@@ -58,7 +58,7 @@ func (s *Service) reattach(ctx context.Context, note Note, id, name string) (ok,
 		f = append(f, "")
 	}
 	status, mode, startErr := f[0], f[1], f[2]
-	gid, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.Id}}", gluetun)
+	gid, _ := s.docker.Run(ctx, nil, "inspect", "-f", "{{.Id}}", s.stack.Container(gluetun))
 	var why string
 	switch {
 	case mode != "container:"+strings.TrimSpace(gid) && (status == "running" || startErr != ""):
@@ -123,7 +123,7 @@ func (s *Service) healQbit(ctx context.Context, note Note, p vpnPlan, v VPNStatu
 // hasNetwork reports whether an app still has gluetun's network: a
 // container that joined a gluetun which restarted is left with only lo.
 func (s *Service) hasNetwork(ctx context.Context, id string) bool {
-	_, err := s.docker.Run(ctx, nil, "exec", id, "cat", "/sys/class/net/eth0/operstate")
+	_, err := s.docker.Run(ctx, nil, "exec", s.stack.Container(id), "cat", "/sys/class/net/eth0/operstate")
 	return err == nil
 }
 

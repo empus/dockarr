@@ -6,10 +6,14 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
+
+// containerName is what Docker accepts as a container name.
+var containerName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$`)
 
 // Validate checks a value against its setting's type. Empty values are
 // allowed here; required-ness is checked when the stack is planned.
@@ -19,6 +23,9 @@ func Validate(s Setting, v string) error {
 	}
 	if len(v) > 4096 {
 		return errors.New("too long")
+	}
+	if s.Key == ContainerNameKey && !containerName.MatchString(v) {
+		return errors.New("must be 1–63 letters, digits, '_', '.' or '-', starting with a letter or digit")
 	}
 	switch s.Type {
 	case TypeBool:
