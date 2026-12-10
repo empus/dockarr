@@ -38,6 +38,7 @@ type fakeArr struct {
 	providers map[string][]provider
 	tags      []map[string]any
 	nextID    float64
+	refuse    int // download client saves to refuse as unreachable first
 }
 
 func newFakeArr(key string) *fakeArr {
@@ -117,6 +118,10 @@ func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(out)
 		case len(parts) == 2 && parts[1] == "testall":
 			reply([]any{})
+		case kind == "downloadclient" && f.refuse > 0 && r.Method == http.MethodPost:
+			f.refuse--
+			w.WriteHeader(http.StatusBadRequest)
+			reply([]map[string]string{{"propertyName": "Host", "errorMessage": "Unable to connect to qBittorrent"}})
 		case r.Method == http.MethodPost:
 			body["id"] = f.nextID
 			f.nextID++
@@ -254,6 +259,12 @@ func TestWireAndCheck(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, "appdata", "bazarr", "config"), 0o755)
 	os.WriteFile(filepath.Join(dir, "appdata", "bazarr", "config", "config.yaml"), []byte("auth:\n  apikey: bazarrkey\n"), 0o600)
 
+	qb := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer qb.Close()
+	stk.UpdateService(ctx, "qbittorrent", nil, map[string]string{"port_8080": qb.URL[strings.LastIndex(qb.URL, ":")+1:]})
+	fakes["radarr"].refuse = 1 // qBittorrent restarting: Radarr can't reach it at first
+	reachWait = time.Millisecond
+
 	w := New(stk, fakeDocker{})
 	w.HostAddr, w.Wait = "127.0.0.1", time.Millisecond
 	folders := func(_ context.Context, rel string) string { return strings.ToUpper(rel[:1]) + rel[1:] } // the share has TV/, Movies/
@@ -269,6 +280,9 @@ func TestWireAndCheck(t *testing.T) {
 	}
 	if dc := son.providers["downloadclient"]; len(dc) != 1 || dc[0].field("host") != "gluetun" || dc[0].field("tvCategory") != "tv" || dc[0].field("password") != "pw" {
 		t.Errorf("sonarr download clients = %v", dc)
+	}
+	if dc := fakes["radarr"].providers["downloadclient"]; len(dc) != 1 || !strings.Contains(log.String(), "can't reach qBittorrent yet") {
+		t.Errorf("radarr download clients after a refusal = %v\n%s", dc, log.String())
 	}
 	if son.mm["recycleBin"] != "/data/Recycle" || son.host["username"] != "admin" {
 		t.Errorf("sonarr mm = %v, host = %v", son.mm, son.host)

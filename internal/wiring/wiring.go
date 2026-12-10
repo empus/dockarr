@@ -338,8 +338,35 @@ func upsert(ctx context.Context, out io.Writer, a api, path, impl, name string, 
 		fmt.Fprintf(out, "  adding %s\n", name)
 	}
 	edit(p)
-	// forceSave: save even if the other app isn't reachable yet.
-	return a.send(ctx, method, url+"?forceSave=true", p)
+	// forceSave saves despite warnings, but an app still refuses a provider
+	// it can't connect to. That's usually the other app restarting, so the
+	// save is tried again for a while.
+	for try := 1; ; try++ {
+		err := a.send(ctx, method, url+"?forceSave=true", p)
+		if err == nil || !cantReach(err) || try == reachTries {
+			return err
+		}
+		fmt.Fprintf(out, "  it can't reach %s yet (%s); trying again in %s\n", name, reason(err), reachWait)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(reachWait):
+		}
+	}
+}
+
+// reachTries and reachWait are how often, and how far apart, a provider
+// save that the app refused with "Unable to connect" is tried.
+var (
+	reachTries = 4
+	reachWait  = 10 * time.Second
+)
+
+// cantReach reports an app refusing to save a provider because it couldn't
+// connect to it ("Unable to connect to qBittorrent").
+func cantReach(err error) bool {
+	var se *statusError
+	return errors.As(err, &se) && se.code == http.StatusBadRequest && strings.Contains(strings.ToLower(se.body), "unable to connect")
 }
 
 // testAll runs an app's own connection test of its providers and returns

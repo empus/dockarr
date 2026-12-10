@@ -52,6 +52,9 @@ func (r *run) wireArr(ctx context.Context, out io.Writer, id string) error {
 		r.login(ctx, out, a),
 		r.rootFolder(ctx, out, a, r.share(ctx, cfg.root)),
 		r.ifRunning(ctx, out, "qbittorrent", func() error {
+			if err := r.clientUp(ctx, out, "qbittorrent"); err != nil {
+				return fmt.Errorf("download client: %w", err)
+			}
 			err := upsert(ctx, out, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) {
 				r.qbitClient(p, cfg.field, r.cfg.Global[cfg.category])
 			})
@@ -61,6 +64,9 @@ func (r *run) wireArr(ctx context.Context, out io.Writer, id string) error {
 			return nil
 		}),
 		r.ifRunning(ctx, out, sabnzbd, func() error {
+			if err := r.clientUp(ctx, out, sabnzbd); err != nil {
+				return fmt.Errorf("download client SABnzbd: %w", err)
+			}
 			if err := r.sabClient(ctx, out, a, cfg); err != nil {
 				return fmt.Errorf("download client SABnzbd: %w", err)
 			}
@@ -90,6 +96,27 @@ func (r *run) ifRunning(ctx context.Context, out io.Writer, id string, fn func()
 		return fmt.Errorf("%s isn't running yet, so it can't be connected", r.name(id))
 	}
 	return fn()
+}
+
+// clientUp waits for a download client's web UI to answer before an app
+// adds it: Sonarr and Radarr refuse a client they can't connect to, and
+// wiring often runs just after the client was started or recreated.
+func (r *run) clientUp(ctx context.Context, out io.Writer, id string) error {
+	base, err := r.locate(id)
+	if err != nil {
+		return err
+	}
+	return r.ready(ctx, out, r.name(id), func() error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/", nil)
+		if err != nil {
+			return err
+		}
+		res, err := r.HTTP.Do(req)
+		if err == nil {
+			res.Body.Close() // any answer, even a login page or 403, means it's up
+		}
+		return err
+	})
 }
 
 func (r *run) rootFolder(ctx context.Context, out io.Writer, a api, root string) error {
