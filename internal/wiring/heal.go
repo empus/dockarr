@@ -34,6 +34,8 @@ type healState struct {
 	mu    sync.Mutex
 	tried map[string]time.Time
 	login map[int]string // Prowlarr indexers whose last test failed to sign in → the site's answer
+
+	sabRunning time.Time // when SABnzbd's queue was last seen running (sab_heal.go)
 }
 
 // due reports whether key wasn't tried within every, and marks it tried.
@@ -54,8 +56,9 @@ func (h *healState) due(key string, every time.Duration) bool {
 // heal): it re-tests what Sonarr, Radarr and Prowlarr have put on backoff
 // once its dependency works, adds back a download client missing from
 // Sonarr or Radarr once the apps were connected (wired), turns on new Live
-// TV channels, and has Plex scan for requests already on disk
-// (plex_scan.go). qbitOK says qBittorrent's API answers.
+// TV channels, resumes SABnzbd after it paused itself for lack of space and
+// moves its download folder to the scratch disk (sab_heal.go), and has Plex
+// scan for requests already on disk (plex_scan.go). qbitOK says qBittorrent's API answers.
 func (w *Wirer) Heal(ctx context.Context, qbitOK, wired bool, note func(app, msg string, ok bool)) {
 	r, err := w.start(ctx, nil)
 	if err != nil {
@@ -97,6 +100,9 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK, wired bool, note func(app, msg
 		if tested {
 			refreshHealth(ctx, a)
 		}
+	}
+	if wired && r.enabled(sabnzbd) && r.running(ctx, sabnzbd) {
+		r.healSab(ctx, note)
 	}
 	r.healChannels(ctx, note)
 	r.scanWaiting(ctx, note)

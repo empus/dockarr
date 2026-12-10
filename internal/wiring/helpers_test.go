@@ -401,7 +401,7 @@ func TestWireSab(t *testing.T) {
 	}
 	// It won't change it while jobs are queued or unpacking, and says so.
 	queued, last = 2, "Extracting"
-	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "it has 3 jobs. Run Deploy and connect again") {
+	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "it has 3 jobs. dockarr's self-heal moves it") {
 		t.Errorf("busy SABnzbd: %v", err)
 	}
 }

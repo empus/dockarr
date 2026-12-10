@@ -137,7 +137,7 @@ The result is a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/
 
 ## Self-heal and notifications
 
-Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, and Sonarr and Radarr giving up on a working download client or indexer. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did, and [Events](#events) keeps it. See [Self-heal](reference.md#self-heal).
+Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, Sonarr and Radarr giving up on a working download client or indexer, and SABnzbd pausing itself when its download folder ran low on space. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did, and [Events](#events) keeps it. See [Self-heal](reference.md#self-heal).
 
 dockarr tells you on **Discord**, **Pushover** or both (Settings → Notifications) about what it can't fix:
 
