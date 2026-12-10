@@ -98,6 +98,7 @@ func (j *Job) Once(ctx context.Context) bool {
 	j.setup.WatchNAS(ctx, j.storageNote)
 	j.setup.Guard(ctx, j.dl, j.storageNote)
 	j.watchImports(ctx)
+	j.clearImported(ctx)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
 	j.housekeep(ctx)

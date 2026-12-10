@@ -13,6 +13,7 @@ import (
 type Downloads interface {
 	setup.Downloads
 	Stuck(ctx context.Context) ([]downloads.Stuck, error)
+	ClearImported(ctx context.Context) ([]downloads.Imported, error)
 }
 
 var arrName = map[string]string{downloads.Sonarr: "Sonarr", downloads.Radarr: "Radarr"}
@@ -46,5 +47,16 @@ func (j *Job) watchImports(ctx context.Context) {
 		}
 		text = append(text, "Open Downloads in dockarr to decide.")
 		go j.send(notify.Message{Kind: notify.Problem, Title: arrName[s.App], Text: strings.Join(text, "\n"), Topic: notify.TopicDownloads})
+	}
+}
+
+// clearImported stops Sonarr and Radarr retrying imports of downloads that
+// are already in the library and whose folder is gone (see
+// downloads.ClearImported), and records each as a repair.
+func (j *Job) clearImported(ctx context.Context) {
+	done, _ := j.dl.ClearImported(ctx) // a failure is retried next round
+	for _, d := range done {
+		j.note(arrName[d.App], "Stopped retrying the import of "+d.Release+": "+d.Title+
+			" is already in the library and the download's folder is gone. The download client was left alone.", true)
 	}
 }

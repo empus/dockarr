@@ -141,6 +141,7 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | Stalled torrents | No working tracker | Re-announces: at once after the VPN recovers, else every 30 minutes |
 | Sonarr, Radarr | A working qBittorrent or indexer is on backoff | Tests it, which clears the backoff |
 | Prowlarr | A tracker is on backoff | Tests it every 6 hours; stops after a failed sign-in, so the account isn't locked |
+| Imports that already happened | A finished download Sonarr or Radarr keeps trying to import, though its folder is gone and every episode (or the film) it was for is in the library: usually one it moved into the library while restarting | Takes it off that app's queue, so it stops logging errors. Nothing is blocklisted or searched for, and the download client and its files are left alone |
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |
 | Requests not in Plex | An approved Seerr request that Sonarr or Radarr already has on disk, but Plex doesn't show (usually a film or show that was on the share before it was requested, so it was never imported) | Asks Plex to scan just that folder, checked every 5 minutes and at most every 6 hours per folder |
 | Scratch disk | At the pause level (85%) | Pauses unfinished downloads; below 70% resumes exactly those |
@@ -267,7 +268,7 @@ Bold and colour turn off in channels that block them (+c), or always; emoji can 
 
 ## Updates
 
-- Every app is pinned to an exact version. Every 12 hours (or **Check for updates**) dockarr finds the newest of the same kind (`4.0.20.3014-ls8` → `4.0.21.3020-ls9`, never `latest`, `develop` or a beta) and tells you once (notifications, the Overview's banner and the event log). LinuxServer's weekly `-ls` rebuilds count.
+- Every app is pinned to an exact version. Every 12 hours (or **Check for updates**) dockarr finds the newest of the same kind (`4.0.20.3014-ls8` → `4.0.21.3020-ls9`, never `latest`, `develop` or a beta) and tells you once (notifications, the Overview's banner and the event log). A registry that's limiting requests (HTTP 429) is asked again after a pause; an app that still can't be checked keeps what an earlier check found, and shows as a warning on the Apps page and in Events until a check works. LinuxServer's weekly `-ls` rebuilds count.
 - **Nothing updates by itself.** **Update to …** backs up the app and recreates it on the new version, flagging a new major version; **Roll back** undoes it. **Update all** (`U`, on Apps and Stack, admins) downloads every new version first while the apps keep running, then updates them one at a time, the VPN first and the apps on its network next, waiting for each to run again; its progress says which images are still downloading and how each app is starting, every 10 seconds. It stops at the first that fails and lists what it left. A later dockarr that pins a newer version wins.
 - **dockarr itself:** on a Linux install from release images, **Update dockarr…** restarts only dockarr; your apps keep running, and stack changes wait for you to apply them. Elsewhere, run the installer again.
 

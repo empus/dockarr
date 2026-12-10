@@ -24,6 +24,7 @@ type episode struct {
 	EpisodeNumber int    `json:"episodeNumber"`
 	Title         string `json:"title"`
 	AirDateUTC    string `json:"airDateUtc"`
+	HasFile       bool   `json:"hasFile"`
 }
 
 type series struct {
@@ -39,6 +40,7 @@ type movie struct {
 	PhysicalRelease string `json:"physicalRelease"`
 	InCinemas       string `json:"inCinemas"`
 	LastSearchTime  string `json:"lastSearchTime"`
+	HasFile         bool   `json:"hasFile"`
 }
 
 func (m movie) title() string {
@@ -88,6 +90,8 @@ type tracked struct {
 	// item is the app's own view of the download, used when the client
 	// can't be read.
 	item Download
+	// inLibrary says every episode (or the film) it's for has a file.
+	inLibrary bool
 }
 
 // queue reads an app's queue, grouped by download.
@@ -113,7 +117,7 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 		key := strings.ToLower(r.DownloadID)
 		t := out[key]
 		if t == nil {
-			t = &tracked{app: a.app, downloadID: r.DownloadID, item: r.item()}
+			t = &tracked{app: a.app, downloadID: r.DownloadID, item: r.item(), inLibrary: r.Movie != nil && r.Movie.HasFile || r.Episode != nil}
 			t.media = MediaInfo{App: a.app, ItemID: r.SeriesID + r.MovieID, Quality: r.Quality.Quality.Name,
 				Indexer: r.Indexer, State: r.State, Health: health(r.Health), Messages: messages(r)}
 			if r.Movie != nil {
@@ -127,6 +131,7 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 		t.queueIDs = append(t.queueIDs, r.ID)
 		if r.Episode != nil {
 			t.episodes = append(t.episodes, *r.Episode)
+			t.inLibrary = t.inLibrary && r.Episode.HasFile
 		}
 	}
 	for _, t := range out {

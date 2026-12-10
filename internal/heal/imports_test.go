@@ -16,6 +16,9 @@ type fakeDownloads struct{ stuck []downloads.Stuck }
 func (fakeDownloads) Unfinished(context.Context) ([]downloads.Download, error) { return nil, nil }
 func (fakeDownloads) SetPaused(context.Context, string, []string, bool) error  { return nil }
 func (f *fakeDownloads) Stuck(context.Context) ([]downloads.Stuck, error)      { return f.stuck, nil }
+func (fakeDownloads) ClearImported(context.Context) ([]downloads.Imported, error) {
+	return nil, nil
+}
 
 // Each held download is sent once; one that's held again after it cleared
 // is sent again.
