@@ -30,6 +30,9 @@ const (
 	TypeEnum    = "enum"
 	TypePath    = "path"    // absolute host path
 	TypeRelPath = "relpath" // folder inside the data share, e.g. "tv"
+	// TypeTrackerLimits is a JSON list of per-tracker seeding limits (see
+	// TrackerLimit).
+	TypeTrackerLimits = "trackerlimits"
 )
 
 // Volume sources other than an absolute host path.
@@ -44,7 +47,7 @@ type Setting struct {
 	Key      string   `yaml:"key" json:"key"`
 	Label    string   `yaml:"label" json:"label"`
 	Help     string   `yaml:"help" json:"help,omitempty"`
-	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,path,relpath"`
+	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,path,relpath,trackerlimits"`
 	Default  string   `yaml:"default" json:"default,omitempty"`
 	Options  []string `yaml:"options" json:"options,omitempty"`
 	Required bool     `yaml:"required" json:"required,omitempty"`
@@ -421,7 +424,7 @@ func (m *Manifest) INITemplate(kind, key string) *template.Template { return m.i
 func checkSettings(owner string, settings []Setting) error {
 	seen := map[string]bool{}
 	for _, s := range settings {
-		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypePath, TypeRelPath}
+		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypePath, TypeRelPath, TypeTrackerLimits}
 		switch {
 		case !idPattern.MatchString(s.Key) || seen[s.Key]:
 			return fmt.Errorf("%s: invalid or duplicate setting %q", owner, s.Key)

@@ -1728,6 +1728,10 @@
             "description": "Goes through FlareSolverr",
             "type": "boolean"
           },
+          "host": {
+            "description": "The site's host name, e.g. torrentleech.org",
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -3750,7 +3754,8 @@
               "int",
               "enum",
               "path",
-              "relpath"
+              "relpath",
+              "trackerlimits"
             ],
             "type": "string"
           },

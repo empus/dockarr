@@ -30,6 +30,12 @@ settings:
       trackers' hit-and-run rules. Balanced: private torrents then stop at ratio 2 or 30 days, public ones at ratio 1
       or 7 days. Light: private torrents stop at 14 days, public ones at ratio 1 or 2 days. A stopped torrent stays in
       qBittorrent with its files; nothing is deleted. Connect apps sends it.
+  - key: tracker_limits
+    label: Tracker overrides
+    type: trackerlimits
+    help: >-
+      Optional. Seeding limits for one tracker's torrents that win over the preset, e.g. a tracker that asks for 10
+      days or ratio 1. A tracker matches when its announce address contains what you enter, as in qbit_manage.
 env:
   QBT_WEB_SERVER: "true"
   QBT_RUN: "false"

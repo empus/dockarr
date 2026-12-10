@@ -166,7 +166,7 @@ export const domain: Schemas['DomainState'] = {
 export const tunnel: Schemas['TunnelState'] = { enabled: false, status: 'off', urls: [] }
 
 export const indexers: Schemas['Indexer'][] = [
-  { id: 1, name: 'Example Tracker', protocol: 'torrent', enabled: true, flaresolverr: false, priority: 25 },
+  { id: 1, name: 'Example Tracker', protocol: 'torrent', enabled: true, flaresolverr: false, priority: 25, host: 'tracker.example.org' },
   { id: 2, name: 'Example Usenet', protocol: 'usenet', enabled: true, flaresolverr: false, priority: 20 },
   { id: 3, name: 'Public Domain Archive', protocol: 'torrent', enabled: true, flaresolverr: true, priority: 30 },
 ]

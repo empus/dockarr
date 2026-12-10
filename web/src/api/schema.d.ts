@@ -1947,6 +1947,8 @@ export interface components {
             enabled: boolean;
             /** @description Goes through FlareSolverr */
             flaresolverr: boolean;
+            /** @description The site's host name, e.g. torrentleech.org */
+            host?: string;
             /** Format: int64 */
             id: number;
             name: string;
@@ -2739,7 +2741,7 @@ export interface components {
             options?: string[];
             required?: boolean;
             /** @enum {string} */
-            type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath";
+            type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath" | "trackerlimits";
             value: string;
             /** @description Shown and used only while each listed setting of the same service has one of these values */
             when?: {

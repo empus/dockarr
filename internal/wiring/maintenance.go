@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/empus/dockarr/internal/catalog"
 )
 
 // qbitManageConfig is qbit_manage's config.yml. Tagging is on, and share
-// limits with a seeding preset (see seedingLimits). Every command that
+// limits with a seeding preset and tracker overrides (see seedingLimits). Every command that
 // deletes or moves files (orphan and unregistered clean-up, the recycle bin,
 // share-limit clean-up, category moves) is off.
 const qbitManageConfig = `commands:
@@ -44,9 +46,7 @@ settings:
 cat:
 %s
 tracker:
-  other:
-    tag: other
-nohardlinks:
+%snohardlinks:
 %s
 recyclebin:
   enabled: false
@@ -63,20 +63,25 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 		nohl = append(nohl, fmt.Sprintf("  %s: {}", strconv.Quote(c)))
 	}
 	host := strings.TrimPrefix(r.url("qbittorrent"), "http://")
-	preset := r.cfg.Services["qbit_manage"].Values["seeding"]
-	limits := seedingLimits(preset, []string{r.cfg.Global["tv_category"], r.cfg.Global["movies_category"]})
+	values := r.cfg.Services["qbit_manage"].Values
+	preset := values["seeding"]
+	overrides, err := catalog.ParseTrackerLimits(values["tracker_limits"])
+	if err != nil {
+		return fmt.Errorf("tracker overrides: %w", err)
+	}
+	trackers, limits := seedingLimits(preset, []string{r.cfg.Global["tv_category"], r.cfg.Global["movies_category"]}, overrides)
 	tag := ""
-	if limits != "" {
+	if _, ok := seedPresets[preset]; ok {
 		tag = "  private_tag: private\n"
 	}
-	body := fmt.Sprintf(qbitManageConfig, limits != "", host, tag, root, strings.Join(cats, "\n"), strings.Join(nohl, "\n"), limits)
+	body := fmt.Sprintf(qbitManageConfig, limits != "", host, tag, root, strings.Join(cats, "\n"), trackers, strings.Join(nohl, "\n"), limits)
 	sum := sha256.Sum256([]byte(body))
 	mark := "# Written by dockarr (settings " + hex.EncodeToString(sum[:6]) + "). qbit_manage may add its defaults; dockarr rewrites this file when its settings change.\n"
 	file := filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
 	if old, err := os.ReadFile(file); err == nil && bytes.Contains(old, []byte(mark)) {
 		return nil
 	}
-	fmt.Fprintf(out, "  writing config.yml: %s; nothing is deleted or moved (root %s)\n", seedingSummary(preset), root)
+	fmt.Fprintf(out, "  writing config.yml: %s; nothing is deleted or moved (root %s)\n", seedingSummary(preset, len(overrides)), root)
 	if err := os.WriteFile(file, []byte(mark+body), 0o644); err != nil {
 		return fmt.Errorf("write qbit_manage's config: %w", err)
 	}
@@ -85,7 +90,7 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 	uid, _ := strconv.Atoi(r.cfg.Global["puid"])
 	gid, _ := strconv.Atoi(r.cfg.Global["pgid"])
 	os.Chown(file, uid, gid)
-	_, err := r.Docker.Run(ctx, out, "restart", "qbit_manage")
+	_, err = r.Docker.Run(ctx, out, "restart", "qbit_manage")
 	return err
 }
 

@@ -260,7 +260,7 @@ export const stepConfig: Record<string, StepConfig> = {
         service: 'recyclarr',
         keys: ['quality', 'movie_size_gb', 'episode_size_gb', 'uhd', 'anime'],
       },
-      { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
+      { title: 'Seeding', service: 'qbit_manage', keys: ['seeding', 'tracker_limits'] },
       { title: 'Stalled downloads', service: 'cleanuparr', keys: ['replace_stalled'] },
     ],
     actions: [

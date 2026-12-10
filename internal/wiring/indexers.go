@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,7 @@ type Indexer struct {
 	Priority     int    `json:"priority" doc:"1 is highest; Sonarr and Radarr prefer higher-priority indexers"`
 	Flaresolverr bool   `json:"flaresolverr" doc:"Goes through FlareSolverr"`
 	Problem      string `json:"problem,omitempty" doc:"Prowlarr's last error, while it's backing off"`
+	Host         string `json:"host,omitempty" doc:"The site's host name, e.g. torrentleech.org"`
 }
 
 // Rejected is a request the user can fix: bad values, or Prowlarr refusing
@@ -288,7 +290,7 @@ func (r *run) indexers(ctx context.Context, a api) ([]Indexer, error) {
 	tag, _ := r.tagID(ctx, a, "flaresolverr")
 	out := []Indexer{}
 	for _, p := range list {
-		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true, Priority: priority(p)}
+		ix := Indexer{ID: int(num(p["id"])), Name: str(p["name"]), Protocol: protocol(p), Enabled: p["enable"] == true, Priority: priority(p), Host: siteHost(p)}
 		tags, _ := p["tags"].([]any)
 		ix.Flaresolverr = tag > 0 && slices.Contains(tags, any(float64(tag)))
 		for _, s := range status {
@@ -395,6 +397,19 @@ func (r *run) tagID(ctx context.Context, a api, label string) (int, error) {
 		}
 	}
 	return 0, nil
+}
+
+// siteHost is the host name of an indexer's address, without "www.".
+func siteHost(p provider) string {
+	addr := str(p.field("baseUrl"))
+	if u := urls(p); addr == "" && len(u) > 0 {
+		addr = str(u[0])
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
 
 func str(v any) string { s, _ := v.(string); return s }
