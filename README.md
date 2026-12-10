@@ -14,9 +14,10 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 - **Guided setup:** checks the host, mounts your NAS share (NFS or SMB) or uses a local disk, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.
 - **Wires the apps together:** download clients, private and public indexers, library folders, quality profiles (1080p, with optional 4K and anime), seeding limits with per-tracker overrides, subtitles in your languages, Plex and Seerr, with no copying of API keys.
-- **Keeps it running:** self-heal for the VPN and stalled downloads, alerts to Discord or Pushover, daily backups (optionally encrypted on the share), app updates with rollback, and one-click updates of dockarr itself.
+- **Keeps it running:** self-heal for the VPN and stalled downloads, alerts to Discord, Pushover or IRC, daily backups (optionally encrypted on the share), app updates with rollback, and one-click updates of dockarr itself.
 - **Day to day:** a live dashboard, downloads (including ones that need a manual import), requests, Plex statistics and logs, on desktop or phone, or added to your phone's home screen.
 - **Your household:** admin, operator and viewer accounts, with passkeys.
+- **On IRC (optional):** bots that post alerts to your channels and answer commands: status, downloads, health, and requests by season, made as each person's own Seerr user.
 - **Your domain (optional):** HTTPS names for every app, and Seerr published through a Cloudflare tunnel.
 - **Safe with your data:** it never moves, changes or deletes existing media. The stack runs separately, so updating dockarr never restarts your apps.
 

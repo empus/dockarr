@@ -32,6 +32,10 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 - gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
 - Settings treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#install-on-a-mac).
 
+### IRC bots
+
+`make irc-dev` starts a local [ergo](https://ergo.chat) IRC server on 127.0.0.1:6667 (no TLS). Add a bot on the IRC bots page with **Other network**, server `127.0.0.1`, port 6667, TLS off. Connect with any IRC client and register with `/msg NickServ REGISTER <password>`, so the bot can recognise your account. `make irc-test` runs the IRC client's live test against it, and `docker rm -f dockarr-ergo` stops it. Requests from IRC need Seerr set up.
+
 ## Settings steps
 
 The steps and their order are listed in `New` in `internal/setup/setup.go`. Each step's check function and named actions live in `internal/setup/<step>_step.go` (Indexers shares `apps_step.go`); `Service.Prepare` runs an action and then the step's checks as one task. Host access goes through `internal/host`: a `host.Machine` for the host's own shell (`DockerHost` on Linux, `Local` on a Mac, picked in `cmd/dockarr`), `host.As` (an unprivileged container as PUID:PGID with bind mounts) and `host.Exec`. Mac-specific parsing lives in `internal/setup/macos.go`. Tests use a fake `host.Docker` that scripts the answers to each kind of call, and a fake Mac machine, so no Docker is needed (`internal/setup/setup_test.go`). The UI text and controls per step are in `web/src/features/setup/steps.ts`. A new step also goes under a heading in `web/src/features/setup/sections.ts`, or it lands under *Other*.

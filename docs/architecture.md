@@ -31,7 +31,7 @@ flowchart TB
 
 ## Inside dockarr
 
-The browser talks to dockarr over REST (`/api/*`, typed huma handlers with an OpenAPI spec) and SSE (`/api/stream/*`: stats, logs, downloads, task output). dockarr drives Docker through its socket and the bundled `docker compose` CLI.
+The browser talks to dockarr over REST (`/api/*`, typed huma handlers with an OpenAPI spec) and SSE (`/api/stream/*`: stats, logs, downloads, task output, IRC bots). dockarr drives Docker through its socket and the bundled `docker compose` CLI.
 
 ```mermaid
 flowchart LR
@@ -48,6 +48,10 @@ flowchart LR
   stack --> secrets["secrets<br/>AES-GCM box"]
   api --> tasks["tasks<br/>background jobs"]
   api --> setup["setup<br/>Settings steps: checks + actions"]
+  api --> chat["chat<br/>IRC bots"]
+  setup -->|"alerts"| chat
+  chat --> irc["irc<br/>IRCv3 client"]
+  irc -->|"TCP/TLS, or a proxy"| ircnet[("IRC networks")]
   heal["heal<br/>self-heal job"] --> setup
   setup --> stack
   setup --> wiring["wiring<br/>the apps' own APIs"]
@@ -64,6 +68,9 @@ Described by package; see each package's doc comment for its files.
 cmd/dockarr/         entrypoint (server, `openapi` and `passwd` subcommands)
 internal/
   api/               HTTP routes (huma), SSE streams, roles, the SPA fallback
+  chat/              the IRC bots: settings, users, commands, alerts, request watching (networks.yaml: presets)
+  irc/               an IRCv3 client: registration, SASL, flood control, channels, account tracking, proxies
+  irctext/           IRC text: formatting codes, emoji, tables, units, splitting lines to fit
   auth/              password hashing, passkeys, session tokens, login throttling
   catalog/           service manifests (manifests/<id>.yaml), shared settings (global.yaml), VPN providers
   cloudflare/        Cloudflare API: zones, DNS records, tunnels
@@ -344,6 +351,19 @@ How each repair looks to users is in [reference](reference.md#self-heal). `inter
 
 - **NAS providers** (`internal/nas`: `unifi.go`, `truenas.go`, `unraid.go`, `synology.go`) only read, never follow redirects, and time out after 10 seconds. A refused key (`ErrAuth`) isn't tried again until the settings change; other failures are told only after 5 minutes. A Synology is read every 15 minutes (`nas.Every`). TrueNAS needs `https`, since it revokes a key sent in the clear. The TrueNAS, Unraid and Synology providers are tested against documented answers, not real devices.
 - **Notifications** (`heal/notify.go`, `internal/notify`): a problem is sent once per app and message until that app has an `ok` event; other repairs only with `notify_repairs`. Targets are secret settings; only Discord's own webhook URLs are accepted, and errors never include URLs or keys. The step's checks send nothing.
+
+## IRC bots
+
+`internal/chat` runs the bots in dockarr's process (they're optional and do nothing until one is added), each with an `internal/irc` client in its own goroutine. What users see is in [reference](reference.md#irc-bots).
+
+- **Storage:** `chat_bots` holds each bot's settings as JSON and its secrets as JSON sealed with the bot's ID in the associated data; `chat_users` its users; `chat_audit` the last 1000 commands that changed something. The API only says which secrets are set.
+- **Live settings:** saving diffs the old and new settings. Nick, channels, flood limits and messages change on the running connection; servers, login, TLS, ident and the route need a reconnect. The API returns which happened.
+- **Alerts:** `setup.Service.Notify` (the single alert path) hands every message to the manager before Discord and Pushover. A message's `Topic` (`vpn`, `storage`, `backups`, `downloads`) or kind (repair, update) picks the category; anything else is about an app. Batches are per channel and 5 seconds long. New and finished requests and imports come from polling Seerr and Sonarr/Radarr once a minute while a bot runs, and the first poll only records what's there. A bot's own trouble goes to Discord and Pushover with the topic `chat`, which IRC skips.
+- **The client:** CAP LS 302, SASL PLAIN or EXTERNAL, account-notify, account-tag, extended-join, WHOX, MONITOR, STS, chathistory batches (skipped) and `server-time`. Senders' accounts come from the account tag, then tracked logins, then a WHOX or WHOIS lookup; a WHOIS that says *identified* without naming an account (OFTC, Rizon, DALnet) counts as the nick. Output goes through a token bucket (cost 1 + bytes/120) with three priorities: control lines skip it, replies come next, and alerts are dropped first when the queue is long. Lines are split for the 512-byte limit using the bot's own prefix once the server reports it.
+- **Commands:** `registry.go` lists every command once; it drives `help`, the IRC bots page's permission table (`GET /api/chat/commands`) and the table in the reference, which `TestDocsListEveryCommand` keeps in step. Requests go to Seerr with `X-Api-User` set to the user's linked Seerr user, so Seerr applies that user's permissions, auto-approval and quotas.
+- **Restarts** from IRC use the API's restart logic (`api.Server.RestartApp`), so a service others share the network of is recreated with them. dockarr itself isn't in the stack and can't be restarted from IRC.
+- **Through the VPN:** gluetun's HTTP proxy listens on `:8888` inside the stack's network only, never published, when its `http_proxy` setting is on, with the user `dockarr` and a generated password in `stack/secrets/gluetun.env`. dockarr reaches it by name, so it works only when dockarr is on the stack's network. The client waits 300 ms after the CONNECT reply before sending, as gluetun v3.41 can drop the first bytes otherwise.
+- **Testing:** `internal/irc` and `internal/chat` run against a scripted server over `net.Pipe`, with fuzz tests for the parser, line splitting and cleaning. `make irc-dev` starts a local [ergo](https://ergo.chat) server and `make irc-test` runs the client against it.
 
 ## Backend
 

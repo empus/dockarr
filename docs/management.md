@@ -125,7 +125,18 @@ dockarr tells you on **Discord**, **Pushover** or both (Settings → Notificatio
 - failed backups;
 - new versions.
 
-Each is sent once, and again when it's over. With Seerr on, new requests go to the same places.
+Each is sent once, and again when it's over. With Seerr on, new requests go to the same places. [IRC bots](#irc-bots) can post them to IRC channels too.
+
+## IRC bots
+
+**IRC bots** (`g i`, in the sidebar, and linked from Settings → Notifications) runs optional bots that post dockarr's alerts to IRC channels and answer commands there. Set up Seerr first: every bot user is linked to a Seerr user.
+
+- **Add bot** walks through the network (with presets for the big networks), the bot's nick, its login (SASL, or NickServ, X or Q), how it connects (directly, through the VPN, or a SOCKS5 proxy), and its channels with the alerts each one gets. **Test connection** connects with what you've entered, logs in and reports what the server offers, without joining anything.
+- **Users:** add yourself as owner first, then anyone else, each with their account on that network, a role, and the Seerr user their requests are made as. Owners are only added here; admins can add users below them from IRC.
+- **Status** shows the connection live: server, nick, login, lag, each channel (and why the bot isn't in one), what the server's missing features mean, and when it retries. **Log** has the commands that changed something and the raw IRC lines, with passwords hidden. It's read only.
+- **Changes apply at once:** most in place (channels, alerts, flood limits, nick), and the rest by reconnecting; the page says which. **Copy** makes a turned-off copy without its passwords or users, for another network.
+
+Commands, roles and alert categories are in the [reference](reference.md#irc-bots).
 
 ## Account
 
@@ -168,7 +179,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Settings, Account |
+| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, IRC bots, Settings, Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

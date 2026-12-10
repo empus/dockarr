@@ -91,6 +91,7 @@ Settings' guided setup asks for these. Have them ready:
 | *Optional:* Usenet provider | Server, username and password, for SABnzbd |
 | *Optional:* a domain on Cloudflare | And an API token, for HTTPS names for every app and to publish Seerr. The Domain step opens Cloudflare with the token's permissions filled in ([details](reference.md#domain)) |
 | *Optional:* a NAS API key | To monitor the NAS's pools and disks ([how to get one](reference.md#nas-monitoring)) |
+| *Optional:* an IRC account for a bot | Its nick registered with the network's services, for [IRC bots](reference.md#irc-bots). The bot connects from this machine's address unless you send it through the VPN, a SOCKS5 proxy, or a VPN on the host itself |
 
 [Settings](management.md#settings) explains each step.
 
