@@ -1,6 +1,6 @@
 # dockarr — build plan
 
-Status: approved · Phases 0–4 complete, Phase 5 built, Phases 6–7 started · updated 2026-12-08
+Status: approved · Phases 0–4 complete, Phase 5 built, Phases 6–7 started · updated 2026-12-10
 
 dockarr is a self-hosted web app that installs, wires together, monitors and manages an *arr media stack on Docker. Plex runs on another machine. Everything is configured from the browser: a setup wizard first, then settings pages.
 
@@ -120,7 +120,7 @@ Key ideas:
 
 Each step is a form plus live checks, and Continue unlocks when all checks pass. Drafts auto-save and you can resume later.
 
-As built: **services** (choose what to deploy), host, scratch, media share, VPN, qBittorrent, Usenet (SABnzbd), apps, indexers, Plex (an existing server or one in the stack, plus Tautulli), domain (DNS records, Traefik HTTPS, Cloudflare tunnel), requests (Seerr) and notifications (Discord, Pushover). Steps whose services are all off are skipped. A final review step is still to do.
+As built: **services** (choose what to deploy), host, scratch, media share, VPN, qBittorrent, Usenet (SABnzbd), apps, indexers, Plex (an existing server or one in the stack, plus Tautulli), domain (DNS records, Traefik HTTPS, Cloudflare tunnel), requests (Seerr), notifications (Discord, Pushover) and backups. Steps whose services are all off are skipped. Step 11 below became the Stack page's diff and **Finish setup** on the Backups step, so there's no separate review step.
 
 1. **Host checks:** Docker/Compose versions, CPU and RAM, disks, time sync, ports free.
 2. **Admin account.**
@@ -147,7 +147,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 - **Notifications:** ✅ Discord and Pushover for what self-heal can't fix, an app unhealthy or restarting, and the VPN down, then when it's over; repairs optionally. The disk guard pausing and resuming downloads is sent too. Updates available are sent too. New requests come from Seerr's own Discord and Pushover agents, set up with the same keys.
 - **Users:** one admin now; optional extra users with roles later.
 - **Storage:** ✅ the Storage page (`g d`) and an Overview line: the share's and scratch disk's usage, the share's daily history and when it's full, and alerts at two levels. NAS monitoring through the NAS's own API (only reads): ✅ UniFi UNAS (pools, disks, health, temperatures, system), with alerts; ✅ TrueNAS and ✅ Unraid, passing on their own alerts, and ✅ Synology (these three tested against documented answers only). Later: a Synology user with two-step verification (a stored device token).
-- **Settings layout:** ✅ one Settings page for every setting (the setup wizard: guided until it's done, then sections under headings, opening on the first that needs you), Account (appearance, password, passkeys) at the foot of the sidebar and in the avatar menu with the light/dark switch, Stack, Storage and Backups linking to their sections instead of repeating them, the Media share step saying where the share is mounted from, a Backups step, status cards on the Overview, and amber and red for busy CPU and memory on the Overview and the app tiles.
+- **Settings layout:** ✅ one Settings page for every setting (the setup wizard: guided until it's done, then sections under headings, opening on the first that needs you), Account (appearance, passkeys; changing the password is still to do) at the foot of the sidebar and in the avatar menu with the light/dark switch, Stack, Storage and Backups linking to their sections instead of repeating them, the Media share step saying where the share is mounted from, a Backups step, status cards on the Overview, and amber and red for busy CPU and memory on the Overview and the app tiles.
 - **Plex statistics:** ✅ from Tautulli, with no setup: plays and watch time by media type, stream type, weekday and hour, platform and user over any range, top titles with posters, per-user and per-library views, history, and live activity (also on the Overview).
 - **Media details:** ✅ click an item on the Overview, Downloads, Statistics or Requests page for what Plex, Tautulli, Sonarr or Radarr, and Seerr know about it, with links to open it in each app.
 
@@ -162,7 +162,7 @@ As built: **services** (choose what to deploy), host, scratch, media share, VPN,
 | 4 | **Wiring** | Prowlarr, FlareSolverr, Sonarr/Radarr, download clients, root folders, Unpackerr, Recyclarr, Bazarr | ✅ Done: shared app login, apps and private-indexer steps, English subtitles in Bazarr, wiring after every apply, open-app links. Added since: SABnzbd (Usenet step and download client), Recyclarr with a choice of 1080p profile and file sizes (*Compact 1080p* or TRaSH), Seerr using it and moving the library to it, qbit_manage (tagging only) and Cleanuparr (connected, cleaners off) |
 | 5 | **Edge** | Plex sign-in, Seerr setup, Cloudflare tunnel + DNS automation, Tautulli, automatic HTTPS certificate for dockarr itself (ACME DNS-01 via Cloudflare) | ✅ Built: services step, Plex (existing or in the stack, libraries, Sonarr/Radarr notifications), Tautulli, a DNS record per app, Traefik with a wildcard Let's Encrypt certificate (dockarr included), Seerr through an optional Cloudflare tunnel (its own stage, with live status and `request.` as a second name) and fully set up. Stack page menu, Overview machine CPU/memory and tunnel status, and HTTPS/public links per app also landed. Needs a run on the VM |
 | 6 | **Operations** | Full dashboard, queue, requests, seeding rules, notifications, updates/rollback, backups, disk guard, dockarr self-update via a helper container | Started: self-heal job (pinned VPN server, qBittorrent network and port, stalled torrents, apps' backoff) with events on the Overview; a Statistics page from Tautulli (charts and tables over any range, users, media, history, live activity); a Downloads page (live queue, seeding, wanted, recent). Live TV (Tunarr, Dispatcharr and MediaMTX, set up and registered in Plex, IPTV sources and OBS settings in the step, new channels turned on by self-heal) also landed and works with a real Plex Pass server. Notifications to Discord and Pushover (self-heal problems, app health, the VPN), the scratch disk guard, backups (daily, on the server and the share, restore from the Backups page), updates (checks, update with a backup first, rollback), a Requests page (approve and decline Seerr's requests; Seerr notifies the same Discord and Pushover) and seeding presets (qbit_manage, Cleanuparr's stalled downloads) landed |
-| 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | Started: `install.sh` (Linux and macOS, prerequisites, start at boot or login, upgrades), MIT licence, CI running `make check`, release tags, a security pass (first-run setup code, cross-origin protection, throttling, security headers, safer mount and backup scripts), Docker waiting for the NAS mount at boot, media on this machine as an alternative to a NAS (no mounting, local-disk checks, a deploy guard for missing folders), base images pinned by digest, docs refreshed. Still to do: prebuilt multi-arch images on GHCR, roles, mobile/PWA pass, encrypted backups on the share |
+| 7 | **Polish** | Mobile/PWA pass, roles, hardening, docs, CI, multi-arch images, open-source readiness | Started: `install.sh` (Linux and macOS, prerequisites, start at boot or login, upgrades), MIT licence, CI running `make check`, release tags, a security pass (first-run setup code, cross-origin protection, throttling, security headers, safer mount and backup scripts), Docker waiting for the NAS mount at boot, media on this machine as an alternative to a NAS (no mounting, local-disk checks, a deploy guard for missing folders), base images pinned by digest, docs refreshed. Still to do: roles (later), and the items in [Remaining work](#9-remaining-work) |
 
 Each phase ends with something running on the VM.
 
@@ -191,7 +191,24 @@ dockarr/
 └── docs/
 ```
 
-## 9. Open items
+## 9. Remaining work
+
+In order. Each lands on its own branch with tests and docs.
+
+1. **Account password:** change it (current password, same throttling), and sign out other sessions.
+2. **Hardening:** throttle unauthenticated passkey sign-in starts; take the client IP from Traefik's `X-Forwarded-For` only when the request comes from Traefik; don't follow redirects to another host with an app's API key.
+3. **Downloads that need a manual import** (Radarr and Sonarr hold a release matched only by ID): show them as *Needs import* with the release name and what the app thinks it is, **Import** through the app's manual import, **Wrong release** (blocklist and search again, files left in the client), and a notification.
+4. **Prebuilt images:** a release workflow publishes `ghcr.io/empus/dockarr:vX.Y.Z` (amd64 and arm64, with build provenance) on every tag; `install.sh` pulls it on Linux (`--build`, a branch, or a failed pull builds from source) and gets step-by-step progress, one plan screen and a summary box.
+5. **Self-update** from dockarr's UI for image installs, through a helper container; source builds are told to re-run the installer.
+6. **4K and anime profiles** through Recyclarr, each off by default; Compact 1080p stays the default. 4K is per title in the same Sonarr and Radarr (Seerr's 4K requests use it); anime series stay in the TV folder (Seerr's anime profile).
+7. **Retry a failed download** from the Downloads page.
+8. **Encrypted backups on the share**, optional, with their own passphrase.
+9. **Phone install** (web app manifest and icons) and a mobile pass.
+10. **Screenshots** from demo data (`make screenshots`), in the README and docs.
+
+Not doing: a separate review step (see section 5), a container shell (xterm.js), uPlot (charts are SVG), and the data-path diagram.
+
+## 10. Open items
 
 - Confirm hardlinks over NFS on UniFi Drive with the wizard's real test. Fallback is copy mode with a warning about space use.
 - ✅ License: MIT.

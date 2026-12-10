@@ -15,6 +15,39 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 - **Your domain (optional):** HTTPS names for every app, and Seerr published through a Cloudflare tunnel.
 - **Safe with your data:** it never moves, changes or deletes existing media. The stack runs separately, so updating dockarr never restarts your apps.
 
+## Apps
+
+Pick the ones you want in **Settings**; dockarr deploys them and connects them to each other.
+
+| App | What it does |
+|---|---|
+| **Downloads** | |
+| [Gluetun](https://github.com/qdm12/gluetun) | VPN tunnel with a kill switch and port forwarding |
+| [qBittorrent](https://www.qbittorrent.org) | Torrent client, behind the VPN |
+| [SABnzbd](https://sabnzbd.org) | Usenet downloader (optional) |
+| [Unpackerr](https://github.com/Unpackerr/unpackerr) | Extracts downloaded archives for import |
+| **Library** | |
+| [Sonarr](https://sonarr.tv) | Finds, downloads and organises TV series |
+| [Radarr](https://radarr.video) | Finds, downloads and organises movies |
+| [Prowlarr](https://prowlarr.com) | Manages indexers and syncs them to Sonarr and Radarr |
+| [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) | Gets Prowlarr past Cloudflare challenges |
+| [Recyclarr](https://recyclarr.dev) | Keeps the 1080p quality profile and file sizes in line |
+| [Bazarr](https://www.bazarr.media) | Downloads subtitles |
+| **Upkeep** | |
+| [qbit_manage](https://github.com/StuffAnThings/qbit_manage) | Tags torrents and applies seeding limits |
+| [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr) | Replaces stalled, slow and malicious downloads |
+| **Plex and requests** | |
+| [Plex](https://www.plex.tv) | Streams your library (or use a Plex server you already have) |
+| [Tautulli](https://tautulli.com) | Plex activity and statistics |
+| [Seerr](https://github.com/seerr-team/seerr) | Request portal for your Plex users |
+| **Access** (optional) | |
+| [Traefik](https://traefik.io) | HTTPS names on your domain for every app, on your network |
+| [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) | Publishes Seerr on the internet without opening ports |
+| **Live TV** (optional) | |
+| [Tunarr](https://tunarr.com) | 24/7 channels made from your own shows and movies |
+| [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr) | Your IPTV channels and guide in Plex |
+| [MediaMTX](https://github.com/bluenviron/mediamtx) | Streams from OBS and cameras as channels |
+
 ## Install
 
 Your media can be on a NAS or on the machine itself. A Linux VM is best for the real stack (4 vCPU, 8 GB RAM, a second disk for downloads); see [requirements](docs/installation.md#requirements).
@@ -49,13 +82,7 @@ Run the same command again to upgrade. [Installation](docs/installation.md) cove
 
 ## Docs
 
-| | |
-|---|---|
-| [Installation](docs/installation.md) | Requirements, install, configuration, HTTPS and passkeys, upgrade, uninstall |
-| [Management](docs/management.md) | Using dockarr: settings, pages, shortcuts, troubleshooting |
-| [Architecture](docs/architecture.md) | How it's built |
-| [Development](docs/development.md) | Running locally, adding a service, checks, releases |
-| [Roadmap](docs/PLAN.md) | The plan and what's done |
+Start at [Installation](docs/installation.md); the rest are listed in [docs](docs/README.md).
 
 ## Contributing
 
