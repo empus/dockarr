@@ -21,8 +21,11 @@ COPY internal ./internal
 COPY web/embed.go ./web/
 COPY --from=web /src/web/dist ./web/dist
 ARG VERSION=dev
+ARG COMMIT=
+ARG COMMITTED=
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /dockarr ./cmd/dockarr
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.committed=${COMMITTED}" -o /dockarr ./cmd/dockarr
 
 # 3. Docker CLI and compose plugin (static binaries) to apply the media stack,
 #    for the target platform

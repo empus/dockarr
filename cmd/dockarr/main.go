@@ -48,8 +48,16 @@ import (
 	"github.com/empus/dockarr/web"
 )
 
-// version is set at build time with -ldflags "-X main.version=…".
-var version = "dev"
+// version, commit and committed (the commit's date, RFC 3339) are set at
+// build time with -ldflags "-X main.version=…": by make and by the image build.
+var version, commit, committed = "dev", "", ""
+
+// build is what dockarr was built from, as the IRC bots' version command shows it.
+func build() chat.Build {
+	b := chat.Build{Commit: commit, Started: time.Now()}
+	b.Committed, _ = time.Parse(time.RFC3339, committed)
+	return b
+}
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "openapi" {
@@ -143,7 +151,7 @@ func run() error {
 	seerr := requests.New(wirer.Access)
 	chatSys := &chatSystem{docker: dc, setup: wizard, wirer: wirer, healer: healer,
 		tautulli: tautulli.New(func(ctx context.Context) (string, string, error) { return wirer.Endpoint(ctx, "tautulli") })}
-	bots := chat.New(chat.Deps{Store: st, Box: box, Version: version, Notify: wizard.Notify,
+	bots := chat.New(chat.Deps{Store: st, Box: box, Version: version, Build: build(), Notify: wizard.Notify,
 		Downloads: hub, Seerr: seerr, System: chatSys})
 	wizard.Alerts = bots.Alert
 	go healer.Run(ctx)
