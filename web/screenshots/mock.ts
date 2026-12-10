@@ -47,6 +47,12 @@ function stream(route: Route, path: string) {
   return sse(route, [])
 }
 
+/** A made-up poster: a gradient whose colour comes from the item's ID. */
+function poster(q: URLSearchParams) {
+  const hue = (Number(q.get('id')) * 67) % 360
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="hsl(${hue} 45% 42%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360} 50% 18%)"/></linearGradient></defs><rect width="2" height="3" fill="url(#g)"/></svg>`
+}
+
 function api(route: Route, url: URL, auth: Schemas['StatusOutputBody']) {
   const path = url.pathname
   if (path.startsWith('/api/stream/')) return stream(route, path)
@@ -58,6 +64,7 @@ function api(route: Route, url: URL, auth: Schemas['StatusOutputBody']) {
     const f = fixtures[t.path] as unknown
     return json(route, typeof f === 'function' ? f(url.searchParams, m.groups ?? {}) : f)
   }
+  if (path === '/api/media/poster') return route.fulfill({ contentType: 'image/svg+xml', body: poster(url.searchParams) })
   missing.add(path)
   return json(route, { title: 'Not Found', status: 404, detail: `no demo fixture for ${path}` }, 404)
 }

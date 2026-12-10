@@ -58,3 +58,6 @@ export const removable = (d: Download) =>
 
 /** Sonarr or Radarr holds it until you import it or reject the release. */
 export const needsImport = (d: Download) => d.media?.state === 'importBlocked'
+
+/** A download in trouble: stalled, failed, or held by Sonarr or Radarr. */
+export const needsLook = (d: Download) => ['warn', 'err'].includes(stateOf(d).tone)

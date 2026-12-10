@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .speed {
@@ -18,8 +18,30 @@
   color: var(--warn);
 }
 
-.filter {
-  align-self: flex-start;
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap) 12px;
+  align-items: center;
+  padding-top: 16px;
+}
+
+.find {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.find input {
+  width: 200px;
+  min-height: 34px;
+}
+
+.view {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-left: auto;
 }
 
 .controls {
@@ -43,14 +65,41 @@
   list-style: none;
 }
 
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .row {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+  min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
   background: var(--panel);
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* A card is narrow: badges go under the title, as on a phone. */
+.cards .head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cards .who {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 .head {
@@ -113,6 +162,20 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
+  /* A phone's row is narrow: the list leaves posters to the cards. */
+  .list > .row > img,
+  .list > .row > span[aria-hidden] {
+    display: none;
+  }
+
+  .find {
+    flex: 1;
+  }
+
+  .find input {
+    width: 100%;
+  }
+
   .who {
     grid-row: 2;
     grid-column: 1 / -1;
@@ -134,4 +197,25 @@
 .match dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.titled {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
 }

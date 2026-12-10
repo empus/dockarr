@@ -62,6 +62,7 @@ func mediaErr(err error) error {
 
 // mediaPoster serves a poster from Plex (plex, a library image path) or
 // from Sonarr or Radarr (app and id), so the browser needs no token or key.
+// size=small asks for a thumbnail.
 func (s *Server) mediaPoster(w http.ResponseWriter, r *http.Request) {
 	in := r.URL.Query()
 	path, app := in.Get("plex"), in.Get("app")
@@ -72,7 +73,7 @@ func (s *Server) mediaPoster(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "give plex (a Plex /library/ path), or app (sonarr or radarr) and id", http.StatusUnprocessableEntity)
 		return
 	}
-	data, kind, err := s.media.Poster(r.Context(), path, app, id)
+	data, kind, err := s.media.Poster(r.Context(), path, app, id, in.Get("size") == "small")
 	if err != nil {
 		http.Error(w, "poster unavailable", http.StatusBadGateway)
 		return

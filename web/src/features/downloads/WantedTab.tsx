@@ -9,7 +9,9 @@ import table from '../../components/ui/Table.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatAgo, formatCount, formatDate } from '../../lib/format'
 import { appName } from './labels'
+import { ItemCard, Titled } from './ItemCard'
 import { MediaTitle } from './MediaTitle'
+import type { View } from './search'
 import { useRole } from '../../api/useRole'
 import styles from './DownloadsPage.module.css'
 
@@ -25,7 +27,9 @@ export function WantedTab({
   app,
   kind,
   onChange,
+  view,
 }: {
+  view: View
   arrs: Arr[]
   app: Arr
   kind: WantedKind
@@ -106,6 +110,47 @@ export function WantedTab({
         <p className="muted">Loading…</p>
       ) : data.items.length === 0 ? (
         <p className="muted">Nothing is {what}.</p>
+      ) : view.cards ? (
+        <ul className={styles.cards} aria-busy={isFetching}>
+          {data.items.map((w) => {
+            const done = asked.has(`${app}:${w.id}`)
+            return (
+              <ItemCard key={w.id} app={w.app} id={w.itemId} posters={view.posters}>
+                <span className={styles.cardTitle}>
+                  <MediaTitle
+                    app={w.app}
+                    itemId={w.itemId}
+                    episodeId={w.app === 'sonarr' ? w.id : undefined}
+                    title={w.title}
+                    detail={w.detail}
+                    strong
+                    className={styles.ellipsis}
+                  />
+                  {w.detail && <span className={`muted ${styles.ellipsis}`}>{w.detail}</span>}
+                </span>
+                <p className={`${styles.meta} muted`}>
+                  {app === 'sonarr' ? 'Aired' : 'Released'} {w.date ? formatDate(w.date) : '—'}
+                  {kind === 'cutoff' && app === 'sonarr' && w.quality && ` · has ${w.quality}`} · searched{' '}
+                  {w.searched ? formatAgo(Date.parse(w.searched) / 1000) : 'never'}
+                </p>
+                <div className={styles.cardActions}>
+                  {!w.available && <Badge tone="info">Not released yet</Badge>}
+                  {canOperate && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={done || search.isPending}
+                      aria-label={`Search for ${w.title} ${w.detail}`.trim()}
+                      onClick={() => find([w.id])}
+                    >
+                      {done ? 'Searching…' : 'Search'}
+                    </Button>
+                  )}
+                </div>
+              </ItemCard>
+            )
+          })}
+        </ul>
       ) : (
         <div className={styles.scroll} aria-busy={isFetching}>
           <table className={table.table}>
@@ -128,14 +173,16 @@ export function WantedTab({
                 return (
                   <tr key={w.id}>
                     <td className={styles.nameCell}>
-                      <MediaTitle
-                        app={w.app}
-                        itemId={w.itemId}
-                        episodeId={w.app === 'sonarr' ? w.id : undefined}
-                        title={w.title}
-                        detail={w.detail}
-                      />
-                      {w.detail && <span className="muted"> · {w.detail}</span>}
+                      <Titled app={w.app} id={w.itemId} posters={view.posters}>
+                        <MediaTitle
+                          app={w.app}
+                          itemId={w.itemId}
+                          episodeId={w.app === 'sonarr' ? w.id : undefined}
+                          title={w.title}
+                          detail={w.detail}
+                        />
+                        {w.detail && <span className="muted"> · {w.detail}</span>}
+                      </Titled>
                     </td>
                     <td>
                       {w.date ? formatDate(w.date) : '—'}

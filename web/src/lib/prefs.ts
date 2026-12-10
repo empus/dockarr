@@ -62,3 +62,7 @@ export const toggleSidebar = () => sidebarPref.set(sidebarPref.get() === 'open' 
 
 /** How the Apps page lists containers. */
 export const appsViewPref = createPref<'table' | 'cards'>('dockarr.apps.view', 'table', ['table', 'cards'])
+
+/** How the Downloads page shows its tabs, and whether with posters. */
+export const downloadsViewPref = createPref<'list' | 'cards'>('dockarr.downloads.view', 'list', ['list', 'cards'])
+export const postersPref = createPref<'on' | 'off'>('dockarr.downloads.posters', 'on', ['on', 'off'])

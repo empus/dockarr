@@ -1,16 +1,22 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
 import { isActive, useDownloadApps, useDownloads, type Download } from '../../api/downloads'
 import { NotRunning } from '../apps/NotRunning'
 import { notRunning, useAppStates } from '../apps/useAppStates'
 import { PageHeader } from '../../components/layout/PageHeader'
+import { Button } from '../../components/ui/Button'
+import fields from '../../components/ui/Field.module.css'
 import { Kbd } from '../../components/ui/Kbd'
 import { Segmented } from '../../components/ui/Segmented'
+import { Switch } from '../../components/ui/Switch'
 import tabStyles from '../../components/ui/Tabs.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatRate } from '../../lib/format'
+import { downloadsViewPref, postersPref } from '../../lib/prefs'
 import { ActiveList } from './ActiveList'
+import { needsLook } from './labels'
 import { RecentTab } from './RecentTab'
-import type { DownloadsSearch, DownloadsTab, Protocol } from './search'
+import type { DownloadsSearch, DownloadsTab, Protocol, View } from './search'
 import { SeedingTab } from './SeedingTab'
 import { WantedTab } from './WantedTab'
 import styles from './DownloadsPage.module.css'
@@ -39,12 +45,25 @@ export function DownloadsPage() {
   const tab: DownloadsTab = search.tab ?? 'active'
   const only: Protocol = search.only ?? 'all'
   const go = (s: Partial<DownloadsSearch>) => navigate({ search: (old) => ({ ...old, ...s }) })
+  const [layout, setLayout] = downloadsViewPref.use()
+  const [posters, setPosters] = postersPref.use()
+  const view: View = { cards: layout === 'cards', posters: posters === 'on' }
+  const [text, setText] = useState('')
+  const find = useRef<HTMLInputElement>(null)
+  const words = text.trim().toLowerCase()
+  const matches = (d: Download) =>
+    !words || [d.name, d.media?.title, d.media?.detail].some((s) => s?.toLowerCase().includes(words))
 
   const items = snap?.items ?? []
-  const active = items
+  const inProgress = items
     .filter(isActive)
     .filter((d) => only === 'all' || (only === 'torrent') === (d.client === 'qbittorrent'))
+    .filter(matches)
+  const attention = inProgress.filter(needsLook)
+  const active = search.show === 'attention' ? attention : inProgress
   const seeding = items.filter((d) => !isActive(d))
+  const seedingShown = seeding.filter(matches)
+  const reset = [search.tab, only, search.show, words].join('|')
   const vpn = Object.fromEntries((snap?.clients ?? []).map((c) => [c.id, c.vpn]))
   const rateDown = (snap?.clients ?? []).reduce((n, c) => n + c.down, 0)
   const rateUp = (snap?.clients ?? []).reduce((n, c) => n + c.up, 0)
@@ -58,9 +77,24 @@ export function DownloadsPage() {
   ]
   const shown = tabs.filter((t) => t.show)
   const showTab = (id: DownloadsTab) => go({ tab: id === 'active' ? undefined : id })
-  useHotkeys(
-    shown.map((t) => ({ keys: t.keys, label: `${t.label} tab`, group: 'Downloads', run: () => showTab(t.id) })),
-  )
+  const filtered = tab === 'active' || tab === 'seeding'
+  useHotkeys([
+    ...shown.map((t) => ({ keys: t.keys, label: `${t.label} tab`, group: 'Downloads', run: () => showTab(t.id) })),
+    { keys: 'v', label: 'List or cards', group: 'Downloads', run: () => setLayout(view.cards ? 'list' : 'cards') },
+    ...(filtered
+      ? [
+          {
+            keys: '/',
+            label: 'Find a download',
+            group: 'Downloads',
+            run: (e: KeyboardEvent) => {
+              e.preventDefault()
+              find.current?.focus()
+            },
+          },
+        ]
+      : []),
+  ])
 
   if (apps.loaded && !clientsOn && apps.arrs.length === 0)
     return (
@@ -145,6 +179,59 @@ export function DownloadsPage() {
         ))}
       </div>
 
+      <div className={styles.toolbar}>
+        {current?.id === 'active' && apps.qbit && apps.sab && (
+          <Segmented
+            label="Download type"
+            value={only}
+            options={protocols}
+            onChange={(p) => go({ only: p === 'all' ? undefined : p })}
+          />
+        )}
+        {current?.id === 'active' && (attention.length > 0 || search.show) && (
+          <Button
+            size="sm"
+            variant={search.show ? 'primary' : 'default'}
+            aria-pressed={!!search.show}
+            onClick={() => go({ show: search.show ? undefined : 'attention' })}
+          >
+            Needs a look · {attention.length}
+          </Button>
+        )}
+        {(current?.id === 'active' || current?.id === 'seeding') && (
+          <label className={styles.find}>
+            <span className="sr-only">Find a download</span>
+            <input
+              ref={find}
+              className={fields.input}
+              type="search"
+              value={text}
+              placeholder="Find…"
+              maxLength={100}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <Kbd keys="/" />
+          </label>
+        )}
+        <div className={styles.view}>
+          <Switch
+            label="Posters"
+            checked={view.posters}
+            onChange={(e) => setPosters(e.target.checked ? 'on' : 'off')}
+          />
+          <Segmented
+            label="View"
+            value={layout}
+            onChange={setLayout}
+            options={[
+              { value: 'list', label: 'List' },
+              { value: 'cards', label: 'Cards' },
+            ]}
+          />
+          <Kbd keys="v" />
+        </div>
+      </div>
+
       <div className={styles.body} role="tabpanel">
         {current?.id === 'wanted' && wantedApp ? (
           <WantedTab
@@ -152,26 +239,22 @@ export function DownloadsPage() {
             app={wantedApp}
             kind={search.kind ?? 'missing'}
             onChange={(v) => go(v.app ? { app: v.app } : { kind: v.kind === 'cutoff' ? 'cutoff' : undefined })}
+            view={view}
           />
         ) : current?.id === 'recent' ? (
-          <RecentTab />
+          <RecentTab view={view} />
         ) : !snap ? (
           <p className="muted">Reading the download clients…</p>
         ) : current?.id === 'seeding' ? (
-          <SeedingTab items={seeding} />
+          <SeedingTab items={seedingShown} view={view} reset={reset} />
         ) : (
-          <>
-            {apps.qbit && apps.sab && (
-              <Segmented
-                className={styles.filter}
-                label="Download type"
-                value={only}
-                options={protocols}
-                onChange={(p) => go({ only: p === 'all' ? undefined : p })}
-              />
-            )}
-            <ActiveList items={active} vpn={vpn} empty={emptyText(items, only)} />
-          </>
+          <ActiveList
+            items={active}
+            vpn={vpn}
+            empty={words || search.show ? 'Nothing here matches.' : emptyText(items, only)}
+            view={view}
+            reset={reset}
+          />
         )}
       </div>
     </>

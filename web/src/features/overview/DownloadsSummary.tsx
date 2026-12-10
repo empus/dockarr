@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { isActive, useDownloadApps, useDownloads } from '../../api/downloads'
 import { LiveStatus } from '../../components/ui/LiveStatus'
 import { formatRate } from '../../lib/format'
-import { stateOf } from '../downloads/labels'
+import { needsLook } from '../downloads/labels'
 import styles from './OverviewPage.module.css'
 
 /** One line about the download clients: how many downloads are going, how
@@ -13,7 +13,7 @@ export function DownloadsSummary() {
   if (!snap) return null
   const active = snap.items.filter(isActive)
   const going = active.filter((d) => d.state === 'downloading').length
-  const trouble = active.filter((d) => ['warn', 'err'].includes(stateOf(d).tone)).length
+  const trouble = active.filter(needsLook).length
   const broken = snap.clients.filter((c) => c.error)
   const down = snap.clients.reduce((n, c) => n + c.down, 0)
   const label =
@@ -27,7 +27,11 @@ export function DownloadsSummary() {
   return (
     <section className={styles.tunnel} aria-label="Downloads">
       <LiveStatus card tone={broken.length ? 'err' : trouble ? 'warn' : going ? 'ok' : 'off'} label={label}>
-        {trouble > 0 && <span>{trouble} need a look</span>}
+        {trouble > 0 && (
+          <Link to="/downloads" search={{ show: 'attention' }}>
+            {trouble} need a look
+          </Link>
+        )}
         {active.length === 0 && broken.length === 0 && <span>Nothing downloading or waiting</span>}
         <Link to="/downloads">Open Downloads</Link>
       </LiveStatus>

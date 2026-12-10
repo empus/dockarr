@@ -1,0 +1,16 @@
+.thumb {
+  flex: none;
+  border-radius: 4px;
+  background: var(--inset);
+  object-fit: cover;
+}
+
+.sm {
+  width: 28px;
+  height: 42px;
+}
+
+.md {
+  width: 56px;
+  height: 84px;
+}

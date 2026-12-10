@@ -406,21 +406,28 @@ func (l *lookup) grabbed(ctx context.Context) {
 }
 
 // Poster returns a poster: a Plex library image, or a series' or film's
-// cover from Sonarr or Radarr.
-func (s *Service) Poster(ctx context.Context, plexPath, app string, id int) ([]byte, string, error) {
+// cover from Sonarr or Radarr. small asks for a thumbnail.
+func (s *Service) Poster(ctx context.Context, plexPath, app string, id int, small bool) ([]byte, string, error) {
 	if plexPath != "" {
 		p, err := s.Plex(ctx)
 		if err != nil {
 			return nil, "", err
 		}
+		if small {
+			return p.Photo(ctx, plexPath, 150, 225)
+		}
 		return p.Photo(ctx, plexPath, 300, 450)
+	}
+	size := 500
+	if small {
+		size = 250
 	}
 	a, err := s.Locate(ctx, app)
 	if err != nil {
 		return nil, "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		fmt.Sprintf("%s/api/v3/mediacover/%d/poster-500.jpg", a.Base, id), nil)
+		fmt.Sprintf("%s/api/v3/mediacover/%d/poster-%d.jpg", a.Base, id, size), nil)
 	if err != nil {
 		return nil, "", err
 	}
