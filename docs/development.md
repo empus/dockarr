@@ -147,8 +147,12 @@ A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/releas
    git push origin vX.Y.Z
    ```
 3. Watch the **Release** workflow (`gh run watch`, or the Actions tab) until it's green.
-4. After the first release only: on GitHub, open the `dockarr` package (the repository's **Packages**), then **Package settings → Change visibility → Public**. Until then, pulls fail and the installer falls back to building from source.
-5. Check the image, then upgrade a test machine:
+4. Publish the GitHub release, with notes on what's new, what's fixed and how to upgrade. The workflow only publishes the image, and the repository's **Releases** page lists only releases made here, so without this step it keeps showing the previous one as the latest:
+   ```sh
+   gh release create vX.Y.Z --title vX.Y.Z --notes-file notes.md --verify-tag --latest
+   ```
+5. After the first release only: on GitHub, open the `dockarr` package (the repository's **Packages**), then **Package settings → Change visibility → Public**. Until then, pulls fail and the installer falls back to building from source.
+6. Check the image, then upgrade a test machine:
    ```sh
    docker pull ghcr.io/empus/dockarr:vX.Y.Z
    gh attestation verify oci://ghcr.io/empus/dockarr:vX.Y.Z --repo empus/dockarr
