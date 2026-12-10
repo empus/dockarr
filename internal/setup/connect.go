@@ -63,3 +63,13 @@ func (s *Service) note(ctx context.Context, w io.Writer, key, value string) {
 		fmt.Fprintf(w, "Couldn't note the settings sent: %v\n", err)
 	}
 }
+
+// ConfigChanges is how connecting the apps would change the config files
+// dockarr writes for them (qbit_manage's config.yml), as diffs.
+func (s *Service) ConfigChanges(ctx context.Context) ([]wiring.ConfigChange, error) {
+	e, err := s.env(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.wirer.ConfigChanges(ctx, s.folders(e))
+}

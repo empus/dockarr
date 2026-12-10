@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -129,6 +130,12 @@ func (s *Server) registerStack() {
 			if out.Body.Unsent, err = s.Setup.Unsent(ctx); err != nil {
 				return nil, err
 			}
+			if out.Body.Unsent {
+				// A preview only: if it can't be worked out, connecting still works.
+				if out.Body.Files, err = s.Setup.ConfigChanges(ctx); err != nil {
+					slog.Warn("preview config changes", "err", err)
+				}
+			}
 		}
 		return out, nil
 	})
@@ -196,7 +203,8 @@ func (s *Server) startTask(name string, run func(context.Context, io.Writer) err
 // apps by connecting them (Unsent), which applying doesn't show.
 type planView struct {
 	stack.Plan
-	Unsent bool `json:"unsent" doc:"Settings changed since dockarr last sent them to the apps; connect the apps to send them"`
+	Unsent bool                  `json:"unsent" doc:"Settings changed since dockarr last sent them to the apps; connect the apps to send them"`
+	Files  []wiring.ConfigChange `json:"files,omitempty" doc:"With unsent settings, how connecting the apps would change the config files dockarr writes for them"`
 }
 
 func views(settings []catalog.Setting, values map[string]string, stored map[string]bool) []SettingView {

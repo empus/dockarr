@@ -466,6 +466,29 @@
         ],
         "type": "object"
       },
+      "ConfigChange": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "The app the file belongs to",
+            "type": "string"
+          },
+          "diff": {
+            "description": "Unified diff from what dockarr last wrote to what it would write now",
+            "type": "string"
+          },
+          "file": {
+            "description": "The file, relative to the app's data folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "file",
+          "diff"
+        ],
+        "type": "object"
+      },
       "Container": {
         "additionalProperties": false,
         "properties": {
@@ -2736,6 +2759,13 @@
           "diff": {
             "description": "Unified diff of the compose file (secrets live in separate env files)",
             "type": "string"
+          },
+          "files": {
+            "description": "With unsent settings, how connecting the apps would change the config files dockarr writes for them",
+            "items": {
+              "$ref": "#/components/schemas/ConfigChange"
+            },
+            "type": "array"
           },
           "issues": {
             "items": {

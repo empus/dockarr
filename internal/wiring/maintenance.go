@@ -52,9 +52,10 @@ recyclebin:
   enabled: false
 %s`
 
-// wireQbitManage writes qbit_manage's config with the share's real folders,
-// and restarts it when the config changed.
-func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
+// qbitManageFile renders qbit_manage's config.yml from the current settings:
+// where it goes, its content (marked with a hash of the settings, so an
+// unchanged config isn't rewritten), and a line saying what it sets.
+func (r *run) qbitManageFile(ctx context.Context) (file, content, summary string, err error) {
 	root := r.share(ctx, "torrents_dir")
 	var cats, nohl []string
 	for _, k := range []string{"tv_category", "movies_category"} {
@@ -67,7 +68,7 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 	preset := values["seeding"]
 	overrides, err := catalog.ParseTrackerLimits(values["tracker_limits"])
 	if err != nil {
-		return fmt.Errorf("tracker overrides: %w", err)
+		return "", "", "", fmt.Errorf("tracker overrides: %w", err)
 	}
 	trackers, limits := seedingLimits(preset, []string{r.cfg.Global["tv_category"], r.cfg.Global["movies_category"]}, overrides)
 	tag := ""
@@ -77,13 +78,30 @@ func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
 	body := fmt.Sprintf(qbitManageConfig, limits != "", host, tag, root, strings.Join(cats, "\n"), trackers, strings.Join(nohl, "\n"), limits)
 	sum := sha256.Sum256([]byte(body))
 	mark := "# Written by dockarr (settings " + hex.EncodeToString(sum[:6]) + "). qbit_manage may add its defaults; dockarr rewrites this file when its settings change.\n"
-	file := filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
+	file = filepath.Join(r.Stack.Paths().AppData, "qbit_manage", "config.yml")
+	summary = fmt.Sprintf("%s; nothing is deleted or moved (root %s)", seedingSummary(preset, len(overrides)), root)
+	return file, mark + body, summary, nil
+}
+
+// wireQbitManage writes qbit_manage's config with the share's real folders,
+// and restarts it when the config changed. A copy of what it wrote is kept
+// beside it (lastWritten), so the next change can be shown as a diff
+// against it, not against qbit_manage's own additions.
+func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
+	file, content, summary, err := r.qbitManageFile(ctx)
+	if err != nil {
+		return err
+	}
+	mark, _, _ := strings.Cut(content, "\n")
 	if old, err := os.ReadFile(file); err == nil && bytes.Contains(old, []byte(mark)) {
 		return nil
 	}
-	fmt.Fprintf(out, "  writing config.yml: %s; nothing is deleted or moved (root %s)\n", seedingSummary(preset, len(overrides)), root)
-	if err := os.WriteFile(file, []byte(mark+body), 0o644); err != nil {
+	fmt.Fprintf(out, "  writing config.yml: %s\n", summary)
+	if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("write qbit_manage's config: %w", err)
+	}
+	if err := os.WriteFile(lastWritten(file), []byte(content), 0o644); err != nil {
+		return fmt.Errorf("keep a copy of qbit_manage's config: %w", err)
 	}
 	// dockarr created the file, so it may give it to the container's user,
 	// who rewrites it with its defaults.

@@ -112,7 +112,7 @@ Fourteen days meets the hit-and-run rules of most private trackers; check yours 
 
 Cleanuparr's **Replace stalled downloads** (off by default) adds a stall rule to Cleanuparr and turns its queue cleaner on: a download that makes no progress for an hour (12 checks, 5 minutes apart) is removed through Sonarr or Radarr, which blocklist that release and search for another. Private torrents stay in qBittorrent, so they still count as seeding. Turning it off turns only that rule off.
 
-A changed setting reaches the apps with **Connect apps** (the Stack page offers it) or **Deploy and connect**; it's sent in the output, e.g. *writing config.yml: balanced seeding limits*.
+A changed setting reaches the apps with **Connect apps** (the Stack page offers it) or **Deploy and connect**; it's sent in the output, e.g. *writing config.yml: balanced seeding limits*. Until then, the *settings to send* notice shows the change to `config.yml` as a diff, against the copy dockarr last wrote (`.dockarr-config.yml` beside it), so qbit_manage's own additions to the file don't show.
 
 ## Quality profile
 
@@ -259,7 +259,7 @@ Changes are saved as you make them, but **nothing happens to running containers 
 
 
 - The header shows how many changes are pending. **Review & apply** (`a`) shows each change (add, update, remove, or secrets only), anything that needs fixing first, and the exact `compose.yaml` diff. Secret values are never shown in the diff.
-- **Connect apps** (`w`) appears when settings changed that make no compose change (see [App wiring](#app-wiring)); the header then says *settings to send*.
+- **Connect apps** (`w`) appears when settings changed that make no compose change (see [App wiring](#app-wiring)); the header then says *settings to send*. A change to qbit_manage's `config.yml` shows under it as a diff.
 - **Sync DNS** (`y`) appears when Cloudflare is out of step with the apps' names; the header then says *DNS to sync*. **Review & apply** lists the same DNS changes under *Cloudflare DNS* and applies them after the stack.
 - **Apply all** applies every pending change. An app's own **Apply** button applies just that app, plus any app it depends on that isn't deployed yet (applying qBittorrent also deploys gluetun).
 - The output of `docker compose` streams into a dialog. You can close it; the apply carries on. When the apply touches an app dockarr connects (Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, SABnzbd, FlareSolverr, qbit_manage, Cleanuparr, Recyclarr, Seerr, Tunarr, Dispatcharr, MediaMTX), dockarr then [wires the apps](#app-wiring) again, in the same output.

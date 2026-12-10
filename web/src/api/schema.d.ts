@@ -1515,6 +1515,14 @@ export interface components {
             error?: string;
             version?: string;
         };
+        ConfigChange: {
+            /** @description The app the file belongs to */
+            app: string;
+            /** @description Unified diff from what dockarr last wrote to what it would write now */
+            diff: string;
+            /** @description The file, relative to the app's data folder */
+            file: string;
+        };
         Container: {
             /**
              * Format: int64
@@ -2424,6 +2432,8 @@ export interface components {
             deployed: string[];
             /** @description Unified diff of the compose file (secrets live in separate env files) */
             diff: string;
+            /** @description With unsent settings, how connecting the apps would change the config files dockarr writes for them */
+            files?: components["schemas"]["ConfigChange"][];
             issues: components["schemas"]["Issue"][];
             /** @description Settings changed since dockarr last sent them to the apps; connect the apps to send them */
             unsent: boolean;

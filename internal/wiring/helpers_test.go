@@ -115,9 +115,18 @@ func TestQbitManageConfig(t *testing.T) {
 	// A preset adds share limits for Sonarr's and Radarr's categories that
 	// stop torrents, never remove them, and keeps private ones 14 days.
 	stk.UpdateService(ctx, "qbit_manage", nil, map[string]string{"seeding": "balanced"})
-	r, _ = w.start(ctx, func(_ context.Context, rel string) string { return rel })
+	same := func(_ context.Context, rel string) string { return rel }
+	// Before connecting, the change shows as a diff of config.yml.
+	changes, err := w.ConfigChanges(ctx, same)
+	if err != nil || len(changes) != 1 || !strings.Contains(changes[0].Diff, "+  share_limits: true") {
+		t.Fatalf("ConfigChanges = %+v, %v; want config.yml's share limits turned on", changes, err)
+	}
+	r, _ = w.start(ctx, same)
 	if err := r.wireQbitManage(ctx, &out); err != nil {
 		t.Fatal(err)
+	}
+	if changes, err := w.ConfigChanges(ctx, same); err != nil || len(changes) != 0 {
+		t.Errorf("after connecting, ConfigChanges = %+v, %v; want none", changes, err)
 	}
 	raw, _ = os.ReadFile(filepath.Join(dir, "appdata", "qbit_manage", "config.yml"))
 	var cfg struct {
