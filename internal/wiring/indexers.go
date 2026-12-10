@@ -15,8 +15,8 @@ import (
 )
 
 // Indexers are added in Prowlarr, which syncs them to Sonarr and Radarr.
-// dockarr offers Prowlarr's own definitions (private torrent trackers, and
-// Usenet indexers such as NZBgeek), plus a custom Newznab or Torznab
+// dockarr offers Prowlarr's own definitions (private and public torrent
+// trackers, and Usenet indexers such as NZBgeek), plus a custom Newznab or Torznab
 // indexer for any other site, by its address and API key. It shows the
 // fields each one needs; credentials go straight to Prowlarr and are never
 // stored by dockarr.
@@ -29,6 +29,7 @@ type IndexerDef struct {
 	Language    string `json:"language"`
 	Protocol    string `json:"protocol" enum:"torrent,usenet"`
 	Custom      bool   `json:"custom" doc:"Any other site, added by its address and API key"`
+	Public      bool   `json:"public" doc:"A public torrent tracker: no account, more fakes and malware"`
 }
 
 // Indexer is one indexer in Prowlarr.
@@ -99,7 +100,7 @@ func (w *Wirer) definitions(ctx context.Context, a api) ([]provider, error) {
 		case feeds[impl] != "":
 			defs = append(defs, feed(p, impl))
 		case impl == "Torrent RSS Feed":
-		case str(p["protocol"]) == "usenet", p["privacy"] == "private":
+		case str(p["protocol"]) == "usenet", p["privacy"] == "private", p["privacy"] == "public":
 			defs = append(defs, p)
 		}
 	}
@@ -139,7 +140,8 @@ func defID(p provider) string {
 }
 
 func def(p provider) IndexerDef {
-	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]), Protocol: protocol(p), Custom: p[customKey] == true}
+	return IndexerDef{ID: defID(p), Name: str(p["name"]), Description: str(p["description"]), Language: str(p["language"]),
+		Protocol: protocol(p), Custom: p[customKey] == true, Public: public(p)}
 }
 
 // priority reads an indexer's priority, as Prowlarr sent it (a JSON
@@ -153,6 +155,9 @@ func intValue(v any) int {
 	}
 	return int(num(v))
 }
+
+// public reports whether an indexer is a public torrent tracker.
+func public(p provider) bool { return protocol(p) == "torrent" && p["privacy"] == "public" }
 
 func protocol(p provider) string {
 	if str(p["protocol"]) == "usenet" {
@@ -174,8 +179,8 @@ func (w *Wirer) prowlarr(ctx context.Context) (*run, api, error) {
 	return r, a, err
 }
 
-// IndexerDefs lists the indexers Prowlarr can add: private trackers and
-// Usenet indexers.
+// IndexerDefs lists the indexers Prowlarr can add: private and public
+// trackers, and Usenet indexers.
 func (w *Wirer) IndexerDefs(ctx context.Context) ([]IndexerDef, error) {
 	_, a, err := w.prowlarr(ctx)
 	if err != nil {
@@ -221,7 +226,8 @@ func (w *Wirer) find(ctx context.Context, a api, id string) (provider, error) {
 	return p, json.Unmarshal(b, &p)
 }
 
-// AddIndexer adds a private tracker to Prowlarr with the given field values.
+// AddIndexer adds a tracker or Usenet indexer to Prowlarr with the given
+// field values.
 // Prowlarr signs in to test it before saving. If Cloudflare blocks the
 // site, it's tagged to go through FlareSolverr and tried again.
 func (w *Wirer) AddIndexer(ctx context.Context, id string, values map[string]any) (Indexer, error) {

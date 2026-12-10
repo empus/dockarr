@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   useAddIndexer,
   useIndexerDefs,
   useIndexerForm,
   useIndexerSettings,
   useUpdateIndexer,
+  type IndexerDef,
   type IndexerField,
   type IndexerForm,
 } from '../../api/indexers'
@@ -12,38 +13,46 @@ import { Button } from '../../components/ui/Button'
 import dialog from '../../components/ui/Dialog.module.css'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { Notice } from '../../components/ui/Notice'
 import { Segmented } from '../../components/ui/Segmented'
 import { Switch } from '../../components/ui/Switch'
 import styles from './IndexerDialog.module.css'
 
-export type Protocol = 'torrent' | 'usenet'
+/** The kinds of indexer to pick from: private or public torrent trackers, or Usenet indexers. */
+export type Kind = 'private' | 'public' | 'usenet'
 
-const protocols: { value: Protocol; label: string }[] = [
-  { value: 'torrent', label: 'Torrent trackers' },
+const kinds: { value: Kind; label: string }[] = [
+  { value: 'private', label: 'Private trackers' },
+  { value: 'public', label: 'Public trackers' },
   { value: 'usenet', label: 'Usenet indexers (NZB)' },
 ]
 
+const kindOf = (d: IndexerDef): Kind => (d.protocol === 'usenet' ? 'usenet' : d.public ? 'public' : 'private')
+
 /**
- * Adds an indexer (pick torrent or Usenet, pick one from Prowlarr's list,
- * fill in its fields) or edits one (editing is the given indexer ID).
+ * Adds an indexer (pick a kind, pick one from Prowlarr's list, fill in its
+ * fields) or edits one (editing is the given indexer ID). vpn says
+ * qBittorrent goes through the VPN; public trackers warn when it doesn't.
  */
 export function IndexerDialog({
   open,
   editing,
-  protocol: initial,
+  kind: initial,
+  vpn,
   onClose,
   onDone,
 }: {
   open: boolean
   editing: number | null
   /** The kind to list first when adding. */
-  protocol: Protocol
+  kind: Kind
+  vpn: boolean
   onClose: () => void
   onDone: () => void
 }) {
   const [picked, setPicked] = useState<string | null>(null)
-  const [protocol, setProtocol] = useState<Protocol>(initial)
-  useEffect(() => setProtocol(initial), [initial, open])
+  const [kind, setKind] = useState<Kind>(initial)
+  useEffect(() => setKind(initial), [initial, open])
   const close = () => {
     setPicked(null)
     onClose()
@@ -57,47 +66,65 @@ export function IndexerDialog({
       {editing !== null ? (
         <EditForm id={editing} onBack={close} onDone={done} />
       ) : picked ? (
-        <AddForm id={picked} onBack={() => setPicked(null)} onDone={done} />
+        <AddForm id={picked} vpn={vpn} onBack={() => setPicked(null)} onDone={done} />
       ) : (
-        <Picker protocol={protocol} onProtocol={setProtocol} onPick={setPicked} onCancel={close} />
+        <Picker kind={kind} vpn={vpn} onKind={setKind} onPick={setPicked} onCancel={close} />
       )}
     </Modal>
   )
 }
 
+/** Warns, before a public tracker is added, that qBittorrent isn't behind the VPN. */
+function NoVpnWarning() {
+  return (
+    <Notice tone="warn">
+      <p>
+        qBittorrent doesn't go through the VPN, so everyone sharing a public torrent sees your own IP address. Route it
+        through the VPN in the VPN step before adding a public tracker.
+      </p>
+    </Notice>
+  )
+}
+
 function Picker({
-  protocol,
-  onProtocol,
+  kind,
+  vpn,
+  onKind,
   onPick,
   onCancel,
 }: {
-  protocol: Protocol
-  onProtocol: (p: Protocol) => void
+  kind: Kind
+  vpn: boolean
+  onKind: (k: Kind) => void
   onPick: (id: string) => void
   onCancel: () => void
 }) {
   const { data: defs = [], error, isLoading } = useIndexerDefs(true)
   const [q, setQ] = useState('')
-  const custom = defs.find((d) => d.custom && d.protocol === protocol)
+  const protocol = kind === 'usenet' ? 'usenet' : 'torrent'
+  const custom = kind !== 'public' ? defs.find((d) => d.custom && d.protocol === protocol) : undefined
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     return defs.filter(
       (d) =>
         !d.custom &&
-        d.protocol === protocol &&
+        kindOf(d) === kind &&
         (!s || d.name.toLowerCase().includes(s) || d.description.toLowerCase().includes(s)),
     )
-  }, [defs, q, protocol])
+  }, [defs, q, kind])
 
   return (
     <div className={dialog.body}>
       <h2 className={dialog.title}>Add an indexer</h2>
-      <Segmented label="Kind of indexer" value={protocol} options={protocols} onChange={onProtocol} />
+      <Segmented label="Kind of indexer" value={kind} options={kinds} onChange={onKind} />
       <p className={styles.desc}>
-        {protocol === 'torrent'
+        {kind === 'private'
           ? 'Private trackers you have an account with. Downloads go through qBittorrent, behind the VPN.'
-          : 'Usenet indexers you have an account with. Downloads go through SABnzbd and your Usenet provider.'}
+          : kind === 'public'
+            ? 'Open to anyone, no account needed. They have more fakes and malware than private trackers, so prefer those when they have the release; Sonarr and Radarr pick them last. That’s fine while qBittorrent goes through the VPN, which hides your IP address.'
+            : 'Usenet indexers you have an account with. Downloads go through SABnzbd and your Usenet provider.'}
       </p>
+      {kind === 'public' && !vpn && <NoVpnWarning />}
       {custom && (
         <button type="button" className={styles.custom} onClick={() => onPick(custom.id)}>
           <span className={styles.name}>+ Add your own {protocol === 'torrent' ? 'tracker' : 'Usenet indexer'}</span>
@@ -107,7 +134,15 @@ function Picker({
           </span>
         </button>
       )}
-      <Field label={protocol === 'torrent' ? "Or search Prowlarr's trackers" : "Or search Prowlarr's Usenet indexers"}>
+      <Field
+        label={
+          kind === 'usenet'
+            ? "Or search Prowlarr's Usenet indexers"
+            : kind === 'public'
+              ? "Search Prowlarr's public trackers"
+              : "Or search Prowlarr's trackers"
+        }
+      >
         <Input
           autoFocus
           data-autofocus
@@ -146,12 +181,13 @@ function Picker({
   )
 }
 
-function AddForm({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+function AddForm({ id, vpn, onBack, onDone }: { id: string; vpn: boolean; onBack: () => void; onDone: () => void }) {
   const { data: form, error } = useIndexerForm(id)
   const add = useAddIndexer()
   return (
     <IndexerFields
       form={form}
+      warning={form?.public && !vpn ? <NoVpnWarning /> : undefined}
       loadError={error?.message}
       saving={add.isPending}
       saveError={add.error?.message}
@@ -181,6 +217,7 @@ function EditForm({ id, onBack, onDone }: { id: number; onBack: () => void; onDo
 /** An indexer's fields, for adding or editing. */
 function IndexerFields({
   form,
+  warning,
   loadError,
   saving,
   saveError,
@@ -189,6 +226,8 @@ function IndexerFields({
   onSubmit,
 }: {
   form?: IndexerForm
+  /** Shown above the fields, e.g. that a public tracker isn't behind the VPN. */
+  warning?: ReactNode
   loadError?: string
   saving: boolean
   saveError?: string
@@ -227,11 +266,14 @@ function IndexerFields({
       <p className={dialog.info}>
         {usenet
           ? 'Copy the API key from your account on the indexer’s site, usually under your profile or API settings.'
-          : 'Check the values before saving: each try signs in to the site, and trackers lock you out after a few failed logins.'}
+          : form.public
+            ? 'A public tracker needs no account. Prowlarr tests that it answers before adding it.'
+            : 'Check the values before saving: each try signs in to the site, and trackers lock you out after a few failed logins.'}
         {!usenet &&
           form.fields.some((f) => f.type === 'secret' && !/password/i.test(f.label)) &&
           " A pass key, API key or RSS key isn't your password. Copy it from your account on the site, usually your profile or security settings."}
       </p>
+      {warning}
       {form.unsupported ? (
         <p role="alert" className={dialog.error}>
           {form.unsupported}

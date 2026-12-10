@@ -25,7 +25,7 @@ func (s *Server) registerIndexers() {
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "list-indexer-definitions", Method: http.MethodGet, Path: "/api/indexers/definitions", Tags: tags,
-		Summary: "Indexers Prowlarr can add: private torrent trackers and Usenet indexers", Security: secured, Errors: []int{422, 502},
+		Summary: "Indexers Prowlarr can add: private and public torrent trackers, and Usenet indexers", Security: secured, Errors: []int{422, 502},
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []wiring.IndexerDef }, error) {
 		defs, err := s.Wirer.IndexerDefs(ctx)
 		return &struct{ Body []wiring.IndexerDef }{defs}, indexerErr(err)

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useIndexers, useRemoveIndexer, useTestIndexer, type Indexer } from '../../api/indexers'
+import { useStack } from '../../api/stack'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { ListPanel, listStyles as styles } from '../../components/ui/ListPanel'
 import { useHotkeys } from '../../lib/hotkeys'
-import { IndexerDialog, type Protocol } from './IndexerDialog'
+import { routed } from '../stack/settings'
+import { IndexerDialog, type Kind } from './IndexerDialog'
 
 /**
  * Prowlarr's indexers, with adding (torrent or Usenet), editing, testing and
@@ -30,7 +32,8 @@ export function IndexersPanel({
   const [dialog, setDialog] = useState<{ editing: number | null } | null>(null)
   const [removing, setRemoving] = useState<Indexer | null>(null)
   const [results, setResults] = useState<Record<number, string>>({})
-  const first: Protocol = !torrent && usenet ? 'usenet' : 'torrent'
+  const first: Kind = !torrent && usenet ? 'usenet' : 'private'
+  const vpn = routed(useStack().data?.services.find((s) => s.id === 'qbittorrent'))
 
   useHotkeys(
     hotkeys ? [{ keys: 'a', label: 'Add indexer', group: 'Settings', run: () => setDialog({ editing: null }) }] : [],
@@ -67,7 +70,7 @@ export function IndexersPanel({
         <p className="muted">
           None yet. Add the{' '}
           {usenet && torrent ? 'private trackers and Usenet indexers' : usenet ? 'Usenet indexers' : 'private trackers'}{' '}
-          you have accounts with.
+          you have accounts with{torrent && ', or public trackers'}.
         </p>
       ) : (
         <ul className={styles.list}>
@@ -107,7 +110,8 @@ export function IndexersPanel({
       <IndexerDialog
         open={dialog !== null}
         editing={dialog?.editing ?? null}
-        protocol={first}
+        kind={first}
+        vpn={vpn}
         onClose={() => setDialog(null)}
         onDone={done}
       />

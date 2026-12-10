@@ -111,11 +111,15 @@ func form(p provider) IndexerForm {
 // maxPriority is the lowest priority offered (Prowlarr allows up to 50).
 const maxPriority = 25
 
-// defaultPriority favours Usenet indexers (1) over torrent trackers (10):
-// Usenet downloads are faster and need no seeding.
+// defaultPriority favours Usenet indexers (1) over private trackers (10):
+// Usenet downloads are faster and need no seeding. Public trackers, with
+// more fakes and malware, come last (25).
 func defaultPriority(p provider) int {
-	if protocol(p) == "usenet" {
+	switch {
+	case protocol(p) == "usenet":
 		return 1
+	case public(p):
+		return maxPriority
 	}
 	return 10
 }

@@ -1792,6 +1792,10 @@
               "usenet"
             ],
             "type": "string"
+          },
+          "public": {
+            "description": "A public torrent tracker: no account, more fakes and malware",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1800,7 +1804,8 @@
           "description",
           "language",
           "protocol",
-          "custom"
+          "custom",
+          "public"
         ],
         "type": "object"
       },
@@ -1892,6 +1897,10 @@
             ],
             "type": "string"
           },
+          "public": {
+            "description": "A public torrent tracker: no account, more fakes and malware",
+            "type": "boolean"
+          },
           "unsupported": {
             "description": "Why it can't be added from dockarr (add it in Prowlarr)",
             "type": "string"
@@ -1904,7 +1913,8 @@
           "description",
           "language",
           "protocol",
-          "custom"
+          "custom",
+          "public"
         ],
         "type": "object"
       },
@@ -7125,7 +7135,7 @@
             "session": []
           }
         ],
-        "summary": "Indexers Prowlarr can add: private torrent trackers and Usenet indexers",
+        "summary": "Indexers Prowlarr can add: private and public torrent trackers, and Usenet indexers",
         "tags": [
           "indexers"
         ]

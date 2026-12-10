@@ -76,7 +76,7 @@ func (f *fakeProwlarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&p)
 		tags, _ := p["tags"].([]any)
 		switch {
-		case p.field("password") != "right":
+		case p.field("password") != nil && p.field("password") != "right":
 			w.WriteHeader(http.StatusBadRequest)
 			w.Write([]byte(`[{"propertyName":"","errorMessage":"Invalid Username/password combination!"}]`))
 		case f.blocked && len(tags) == 0:
@@ -157,8 +157,11 @@ func TestIndexers(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name+"/"+d.Protocol)
 	}
-	if err != nil || strings.Join(names, ",") != "Anthelion/torrent,Captcha/torrent,Custom Newznab indexer/usenet,Custom Torznab indexer/torrent,NZBgeek/usenet,Tracker/torrent" {
-		t.Fatalf("defs = %v, %v (private trackers, Usenet indexers and a custom one of each, no RSS feeds)", names, err)
+	if err != nil || strings.Join(names, ",") != "Anthelion/torrent,Captcha/torrent,Custom Newznab indexer/usenet,Custom Torznab indexer/torrent,NZBgeek/usenet,Public/torrent,Tracker/torrent" {
+		t.Fatalf("defs = %v, %v (private and public trackers, Usenet indexers and a custom one of each, no RSS feeds)", names, err)
+	}
+	if !defs[5].Public || defs[6].Public || defs[4].Public {
+		t.Errorf("only public trackers are public: %+v", defs)
 	}
 	if !defs[2].Custom || defs[2].ID != "custom:usenet" || defs[4].ID != "Newznab:NZBgeek" || defs[4].Description != "Newznab API at api.nzbgeek.info" {
 		t.Errorf("defs = %+v", defs)
@@ -205,7 +208,7 @@ func TestIndexers(t *testing.T) {
 		t.Errorf("saved = %v", p)
 	}
 	list, _ := w.Indexers(ctx)
-	if len(list) != 1 || !list[0].Flaresolverr || list[0].Name != "Tracker" || list[0].Protocol != "torrent" {
+	if len(list) != 1 || !list[0].Flaresolverr || list[0].Name != "Tracker" || list[0].Protocol != "torrent" || list[0].Host != "t.example" {
 		t.Errorf("list = %+v", list)
 	}
 
@@ -235,5 +238,15 @@ func TestIndexers(t *testing.T) {
 	}
 	if err := w.RemoveIndexer(ctx, 1); !errors.As(err, &rj) {
 		t.Errorf("removing it twice = %v", err)
+	}
+
+	// A public tracker needs no login, starts below private trackers, and
+	// goes through FlareSolverr when Cloudflare blocks it.
+	if pf, _ := w.IndexerForm(ctx, "public"); pf.Fields[len(pf.Fields)-1].Value != maxPriority || !pf.Public {
+		t.Errorf("public form = %+v", pf)
+	}
+	ix, err = w.AddIndexer(ctx, "public", map[string]any{})
+	if err != nil || !ix.Flaresolverr || ix.Priority != maxPriority || fp.added[1]["priority"] != 25.0 {
+		t.Errorf("public add = %+v, %v", ix, err)
 	}
 }

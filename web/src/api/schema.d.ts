@@ -478,7 +478,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Indexers Prowlarr can add: private torrent trackers and Usenet indexers */
+        /** Indexers Prowlarr can add: private and public torrent trackers, and Usenet indexers */
         get: operations["list-indexer-definitions"];
         put?: never;
         post?: never;
@@ -1972,6 +1972,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             protocol: "torrent" | "usenet";
+            /** @description A public torrent tracker: no account, more fakes and malware */
+            public: boolean;
         };
         IndexerField: {
             help?: string;
@@ -2002,6 +2004,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             protocol: "torrent" | "usenet";
+            /** @description A public torrent tracker: no account, more fakes and malware */
+            public: boolean;
             /** @description Why it can't be added from dockarr (add it in Prowlarr) */
             unsupported?: string;
         };

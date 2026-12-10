@@ -286,11 +286,15 @@ export const stepConfig: Record<string, StepConfig> = {
   },
   indexers: {
     intro:
-      "Add the private trackers and Usenet indexers you have accounts with. You don't need to open Prowlarr, Sonarr or Radarr.",
+      "Add the private trackers and Usenet indexers you have accounts with, and public trackers if you like. You don't need to open Prowlarr, Sonarr or Radarr.",
     points: [
       [
-        'Torrent or Usenet:',
+        'Private, public or Usenet:',
         "choose the kind, then pick the site from Prowlarr's list. Usenet indexers need SABnzbd, set up in the Usenet step.",
+      ],
+      [
+        'Public trackers',
+        'need no account but have more fakes and malware, so they start at the lowest priority. Use them only while qBittorrent goes through the VPN.',
       ],
       [
         'Fill in what it asks for:',
