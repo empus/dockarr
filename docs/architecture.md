@@ -578,6 +578,8 @@ sequenceDiagram
 
 ## Frontend
 
+The SPA is installable: `web/public/manifest.webmanifest` (standalone, the theme's dark background, 192 and 512 px icons plus a maskable one) and an Apple touch icon, linked from `index.html` with `viewport-fit=cover` so the bottom bar can clear the home indicator. There's no service worker: dockarr is only useful while it can reach the server, and a cache would risk a stale UI after upgrades. The Go server sends the manifest as `application/manifest+json`.
+
 - **Routing:** TanStack Router with code-based routes. The root route is an auth gate that shows first-run setup, sign-in, or the app shell.
 - **Data:** TanStack Query for REST. `useStats` keeps **one shared** EventSource for live stats, with CPU history for sparklines and network rates derived from counters.
 - **Keyboard system** (`lib/hotkeys.ts`):
