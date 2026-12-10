@@ -60,7 +60,7 @@ Open `http://<vm-ip>:8484` and create the **admin account**: the setup code, a u
 ```sh
 git clone https://github.com/empus/dockarr.git ~/dockarr && cd ~/dockarr
 git checkout vX.Y.Z   # the release you want
-echo DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z >deploy/.env
+printf 'DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z\nDOCKARR_DEPLOY_DIR=%s\n' "$PWD/deploy" >deploy/.env
 sudo docker compose -f deploy/compose.yaml pull dockarr
 sudo docker compose -f deploy/compose.yaml up -d --no-build
 sudo cat /opt/dockarr/setup-code
@@ -193,6 +193,7 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 | `DOCKER_HOST` | Docker socket | Talk to a different Docker daemon |
 | `DOCKARR_HOME` (compose only) | `/opt/dockarr` | Host folder mounted at `/config` |
 | `DOCKARR_IMAGE` | `dockarr:local` | The image to run, e.g. `ghcr.io/empus/dockarr:v0.1.0`; `dockarr:local` is a source build. The installer sets it, and compose passes it into the container too |
+| `DOCKARR_DEPLOY_DIR` | *(empty)* | The host's `deploy/` folder, so dockarr can update itself from the Apps page. The installer sets it |
 | `DOCKARR_BUILD` (installer only) | *(empty)* | `1` makes the installer build from source on upgrades (set by `--build` or a failed download) |
 
 ## HTTPS and passkeys
@@ -234,6 +235,8 @@ Run the installer again. It fetches the newest release, downloads its image (or 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
+
+On a Linux install from the release images, **Update dockarr…** on the Apps page does the same without a terminal ([management](management.md)).
 
 Your data is kept, and the database is migrated automatically on start. The media stack is a separate compose project and keeps running throughout. If the new version would change how the stack is defined, dockarr shows the change for you to apply; it never applies it on its own. See [architecture](architecture.md#updating-dockarr-without-disrupting-the-stack).
 

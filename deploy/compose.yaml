@@ -34,6 +34,8 @@ services:
       DOCKARR_HOST_DIR: ${DOCKARR_HOME:-/opt/dockarr}
       # The image this container runs: a ghcr.io release, or dockarr:local when built from source.
       DOCKARR_IMAGE: ${DOCKARR_IMAGE:-dockarr:local}
+      # The host folder with this file and .env, so dockarr can update itself (set by install.sh).
+      DOCKARR_DEPLOY_DIR: ${DOCKARR_DEPLOY_DIR:-}
       # Set these in deploy/.env (see docs/installation.md). Passkeys need DOCKARR_URL.
       DOCKARR_URL: ${DOCKARR_URL:-}
       DOCKARR_TLS_CERT: ${DOCKARR_TLS_CERT:-}

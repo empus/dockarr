@@ -391,7 +391,7 @@ wait_for_dockarr() {
 
 COMPOSE="" PKGS=() NEED_DOCKER=0 DOCKER_REPO="" DOCKER_CODENAME=""
 
-# deploy/.env, read by compose: DOCKARR_HOME, and DOCKARR_IMAGE or DOCKARR_BUILD.
+# deploy/.env, read by compose: DOCKARR_HOME, DOCKARR_DEPLOY_DIR, and DOCKARR_IMAGE or DOCKARR_BUILD.
 env_get() { [ ! -f "$SRC/deploy/.env" ] || sed -n "s/^$1=//p" "$SRC/deploy/.env" | tail -n 1; }
 env_set() { # KEY [VALUE]: an empty value removes the key
 	local f="$SRC/deploy/.env"
@@ -522,6 +522,7 @@ linux_install() {
 	fi
 	source_step
 	env_set DOCKARR_HOME "$DATA"
+	env_set DOCKARR_DEPLOY_DIR "$SRC/deploy"
 	if [ "$BUILD" = 0 ]; then
 		decide_build
 		[ "$BUILD" = 0 ] || note "Building from source instead, since $BUILD_WHY."
