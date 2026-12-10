@@ -6,6 +6,7 @@ import { useCheckUpdates, useUpdates } from '../../api/updates'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
+import { Notice } from '../../components/ui/Notice'
 import { ProblemBadge } from '../events/ProblemBadge'
 import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
@@ -37,8 +38,7 @@ export function AppsPage() {
   const check = useCheckUpdates()
   const { canOperate } = useRole()
   const newer = new Set(updates?.updates.map((u) => u.app))
-  const checkError =
-    check.error?.message ?? (updates?.errors.length ? `Couldn't check ${updates.errors.join('; ')}` : '')
+  const unchecked = updates?.errors ?? []
 
   useHotkeys([
     { keys: '/', label: 'Filter apps', group: 'Apps', run: () => filterRef.current?.focus() },
@@ -98,12 +98,27 @@ export function AppsPage() {
               : 'dockarr checks every 12 hours.'}
           {updates?.checkedAt && ` Checked ${formatAgo(Date.parse(updates.checkedAt) / 1000)}.`}
         </span>
-        {checkError && (
+        {check.error && (
           <span role="alert" className="error">
-            {checkError}
+            {check.error.message}
           </span>
         )}
       </p>
+      {unchecked.length > 0 && (
+        <div className={styles.unchecked}>
+          <Notice tone="warn">
+            <p>
+              Couldn't check {unchecked.length} app{unchecked.length === 1 ? '' : 's'} for a newer version. What an
+              earlier check found is kept, and dockarr tries again at its next check.
+            </p>
+            <ul>
+              {unchecked.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </Notice>
+        </div>
+      )}
       <SelfUpdate updates={updates} />
       <Panel index={1} title="Containers">
         {error ? (

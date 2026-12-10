@@ -101,11 +101,15 @@ func (s *Service) CheckUpdates(ctx context.Context) Updates {
 		return s.Updates(ctx)
 	}
 	arch := s.stack.Paths().Arch
+	s.upd.mu.Lock()
+	prev := slices.Clone(s.upd.updates)
+	s.upd.mu.Unlock()
 	var mu sync.Mutex
 	var found []Update
 	var errs []string
+	var failed []store.Event
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 4)
+	sem := make(chan struct{}, 2) // registries limit how fast one address asks
 	for i := range s.stack.Catalog().Services {
 		mf := &s.stack.Catalog().Services[i]
 		if !e.on(mf.ID) {
@@ -122,6 +126,11 @@ func (s *Service) CheckUpdates(ctx context.Context) Updates {
 			defer mu.Unlock()
 			if err != nil {
 				errs = append(errs, mf.Name+": "+err.Error())
+				failed = append(failed, store.Event{App: mf.Name, Kind: store.EventWarning, Message: "Couldn't check for a newer version: " + err.Error()})
+				// keep what an earlier check found
+				if i := slices.IndexFunc(prev, func(u Update) bool { return u.App == mf.ID }); i >= 0 {
+					found = append(found, prev[i])
+				}
 			} else if latest := version.Latest(current, tags); latest != "" {
 				found = append(found, Update{App: mf.ID, Current: current, Latest: latest, Major: version.Major(current, latest)})
 			}
@@ -131,6 +140,11 @@ func (s *Service) CheckUpdates(ctx context.Context) Updates {
 	wg.Wait()
 	slices.SortFunc(found, func(a, b Update) int { return strings.Compare(a.App, b.App) })
 	slices.Sort(errs)
+	// Open while an app's check fails, closed once it works; no notification,
+	// as the next check usually works.
+	if _, _, err := s.store.SyncEvents(ctx, "updates/check", failed, 24*time.Hour); err != nil {
+		slog.Warn("failed update checks not stored", "err", err)
+	}
 	s.upd.mu.Lock()
 	s.upd.updates, s.upd.errors, s.upd.checkedAt, s.upd.self = found, errs, time.Now(), self
 	s.upd.mu.Unlock()

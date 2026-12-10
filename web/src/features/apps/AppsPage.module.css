@@ -126,6 +126,10 @@
   margin: 0 0 16px;
 }
 
+.unchecked {
+  margin: 0 0 16px;
+}
+
 .self {
   display: flex;
   flex-direction: column;

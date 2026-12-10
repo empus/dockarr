@@ -12,11 +12,23 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // maxPages bounds how many pages of tags are read (1000 a page).
 const maxPages = 30
+
+// retries is how often a request the registry turns away for too many
+// requests (HTTP 429) is tried again, waiting what it asks or backoff,
+// doubling, at most maxWait each time.
+const retries = 3
+
+var (
+	backoff = 5 * time.Second
+	maxWait = time.Minute
+)
 
 // Client lists tags.
 type Client struct {
@@ -53,7 +65,7 @@ func (c *Client) Tags(ctx context.Context, image string) ([]string, error) {
 	var tags []string
 	token := ""
 	for page := 0; next != "" && page < maxPages; page++ {
-		resp, err := c.get(ctx, next, token)
+		resp, err := c.getRetry(ctx, next, token)
 		if err != nil {
 			return nil, err
 		}
@@ -68,8 +80,11 @@ func (c *Client) Tags(ctx context.Context, image string) ([]string, error) {
 		var body struct{ Tags []string }
 		err = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&body)
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("%s: HTTP %d", image, resp.StatusCode)
+		switch {
+		case resp.StatusCode == http.StatusTooManyRequests:
+			return nil, errors.New("the registry is limiting requests from this address (HTTP 429)")
+		case resp.StatusCode != http.StatusOK:
+			return nil, fmt.Errorf("the registry answered HTTP %d", resp.StatusCode)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", image, err)
@@ -78,6 +93,27 @@ func (c *Client) Tags(ctx context.Context, image string) ([]string, error) {
 		next = nextPage(base, resp.Header.Get("Link"))
 	}
 	return tags, nil
+}
+
+// getRetry is get, tried again while the registry answers 429.
+func (c *Client) getRetry(ctx context.Context, u, token string) (*http.Response, error) {
+	wait := backoff
+	for try := 0; ; try++ {
+		resp, err := c.get(ctx, u, token)
+		if err != nil || resp.StatusCode != http.StatusTooManyRequests || try == retries {
+			return resp, err
+		}
+		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+			wait = time.Duration(s) * time.Second
+		}
+		resp.Body.Close()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(min(wait, maxWait)):
+		}
+		wait *= 2
+	}
 }
 
 func (c *Client) get(ctx context.Context, u, token string) (*http.Response, error) {
@@ -114,7 +150,7 @@ func (c *Client) token(ctx context.Context, challenge string) (string, error) {
 		}
 	}
 	realm.RawQuery = q.Encode()
-	resp, err := c.get(ctx, realm.String(), "")
+	resp, err := c.getRetry(ctx, realm.String(), "")
 	if err != nil {
 		return "", err
 	}

@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestTags(t *testing.T) {
@@ -50,5 +52,30 @@ func TestLocate(t *testing.T) {
 		if b, r := c.locate(image); b != want[0] || r != want[1] {
 			t.Errorf("locate(%s) = %s %s", image, b, r)
 		}
+	}
+}
+
+// A registry that's limiting requests (429) is asked again after a wait;
+// one that keeps limiting them gives a plain reason.
+func TestTooManyRequests(t *testing.T) {
+	defer func(b time.Duration) { backoff = b }(backoff)
+	backoff = time.Millisecond
+	limited := 2
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if limited > 0 {
+			limited--
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Write([]byte(`{"tags":["a"]}`))
+	}))
+	defer srv.Close()
+	c := &Client{HTTP: srv.Client(), Base: map[string]string{"ghcr.io": srv.URL}}
+	if tags, err := c.Tags(context.Background(), "ghcr.io/x/y"); err != nil || !slices.Equal(tags, []string{"a"}) {
+		t.Fatalf("Tags after two 429s = %v, %v", tags, err)
+	}
+	limited = 10
+	if _, err := c.Tags(context.Background(), "ghcr.io/x/y"); err == nil || !strings.Contains(err.Error(), "limiting requests") {
+		t.Fatalf("Tags while limited: %v", err)
 	}
 }
