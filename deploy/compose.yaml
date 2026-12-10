@@ -2,9 +2,16 @@
 # it manages is a separate project, so updating or restarting dockarr never
 # recreates or stops the *arr containers. See docs/architecture.md.
 #
-#   docker compose -f deploy/compose.yaml up -d --build
+# install.sh runs it for you. It sets DOCKARR_IMAGE in deploy/.env to a
+# released image (ghcr.io/empus/dockarr:vX.Y.Z), which it pulls:
 #
-# install.sh runs this for you and sets DOCKARR_VERSION from git.
+#   docker compose -f deploy/compose.yaml pull dockarr
+#   docker compose -f deploy/compose.yaml up -d --no-build
+#
+# Without DOCKARR_IMAGE it builds from source as dockarr:local, with the
+# version from DOCKARR_VERSION:
+#
+#   docker compose -f deploy/compose.yaml up -d --build
 name: dockarr
 
 services:
@@ -13,7 +20,7 @@ services:
       context: ..
       args:
         VERSION: ${DOCKARR_VERSION:-dev}
-    image: dockarr:local
+    image: ${DOCKARR_IMAGE:-dockarr:local}
     container_name: dockarr
     restart: unless-stopped
     ports:
@@ -25,6 +32,8 @@ services:
     environment:
       # The host folder behind /config, so the stack's bind mounts point at real host paths.
       DOCKARR_HOST_DIR: ${DOCKARR_HOME:-/opt/dockarr}
+      # The image this container runs: a ghcr.io release, or dockarr:local when built from source.
+      DOCKARR_IMAGE: ${DOCKARR_IMAGE:-dockarr:local}
       # Set these in deploy/.env (see docs/installation.md). Passkeys need DOCKARR_URL.
       DOCKARR_URL: ${DOCKARR_URL:-}
       DOCKARR_TLS_CERT: ${DOCKARR_TLS_CERT:-}

@@ -107,7 +107,7 @@ docs/                this documentation
 
 dockarr is a **control plane**, not part of the data path. You can update, restart or stop it, and downloads, seeding, imports, Plex and Seerr keep running. While it is down you only lose the dashboard, alerts and scheduled jobs. Six rules make this hold:
 
-1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`). Compose only recreates containers in the project it is run against, so `up -d --build` on dockarr never touches the stack.
+1. **Two compose projects.** dockarr runs as project `dockarr` (`deploy/compose.yaml`). The stack it generates runs as project `dockarr-stack` (`/opt/dockarr/stack/compose.yaml`). Compose only recreates containers in the project it is run against, so `up -d` on dockarr never touches the stack.
 2. **The stack never depends on dockarr at runtime.** Stack services have no `depends_on` on dockarr and don't share its network namespace. dockarr joins the stack's network to call the apps, never the other way round. The Docker daemon handles restarts (`restart: unless-stopped`), not dockarr. Anything that must run continuously lives in a stack container, never in dockarr's process:
    - VPN port forwarding: gluetun's up-command
    - the self-heal job is a repair layer on top: dockarr's process runs it, and the stack never depends on it (see [Self-heal](#self-heal))
@@ -117,7 +117,7 @@ dockarr is a **control plane**, not part of the data path. You can update, resta
 3. **No apply on start.** At startup dockarr only reads state. If a new dockarr version would render the stack differently (new defaults, newer pinned images), it shows a pending diff. Nothing changes until you apply it.
 4. **Minimal apply.** Applying runs `docker compose -p dockarr-stack up -d`. Compose compares each service's config hash and recreates only services whose definition changed. You can also apply a single service.
 5. **Stable rendering.** Labels and env that dockarr writes into the stack never include dockarr's own version or build info. The only label is `io.dockarr.service`. Otherwise every dockarr release would change every service's hash and recreate the whole stack.
-6. **Self-update from the UI (planned).** A process can't replace its own container, so dockarr will pull the new image and start a short-lived helper container that recreates only the `dockarr` service, then exits.
+6. **Self-update from the UI (planned).** A process can't replace its own container, so dockarr will pull the new image and start a short-lived helper container that recreates only the `dockarr` service, then exits. Compose passes `DOCKARR_IMAGE` into the container, so dockarr can tell a released image (`ghcr.io/empus/dockarr:vX.Y.Z`) from a source build (`dockarr:local`).
 
 ```mermaid
 flowchart LR
@@ -139,7 +139,7 @@ sequenceDiagram
   participant C as docker compose (project dockarr)
   participant D as dockarr
   participant S as stack containers
-  You->>C: up -d --build
+  You->>C: pull, up -d (install.sh)
   C->>D: replace the dockarr container only
   Note over S: keep running: different project
   D->>D: migrate dockarr.db
@@ -618,6 +618,10 @@ Each file in `web/src/themes/` is a theme, named after the file (`nord.json` →
 
 ## Packaging
 
-The multi-stage `Dockerfile` builds the web app (Node), then the Go binary with `web/dist` embedded (`CGO_ENABLED=0`), and copies it into `distroless/static` together with the static `docker` CLI and compose plugin from the official `docker:cli` image.
+The multi-stage `Dockerfile` builds the web app (Node), then the Go binary with `web/dist` embedded (`CGO_ENABLED=0`), and copies it into `distroless/static` together with the static `docker` CLI and compose plugin from the official `docker:cli` image. The Node and Go stages run on the build machine's platform and Go cross-compiles for the target, so one build produces linux/amd64 and linux/arm64 without emulation. Base images are pinned by multi-arch index digest.
+
+**Releases.** Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: it builds both platforms with buildx, pushes `ghcr.io/empus/dockarr:vX.Y.Z` (no `latest` tag) and a build provenance attestation. Steps in [development](development.md#releases).
+
+**How it's installed.** `deploy/compose.yaml` runs `image: ${DOCKARR_IMAGE:-dockarr:local}` and keeps a `build:` section. On Linux, `install.sh` writes `DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z` to `deploy/.env`, pulls it and runs `up -d --no-build`. With `--build`, for a branch, or when the pull fails, it leaves `DOCKARR_IMAGE` out and builds `dockarr:local` from the checked-out source; `--build` and a failed pull set `DOCKARR_BUILD=1` there, so upgrades keep building until `--ref vX.Y.Z` picks the image again. The installer still clones the repository, for the compose file. On a Mac, dockarr runs natively from `make build`.
 
 The container runs as root because it needs the Docker socket, which is root-equivalent anyway. This is one reason the admin UI must stay on the LAN.

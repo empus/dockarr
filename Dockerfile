@@ -1,8 +1,10 @@
 # syntax=docker/dockerfile:1
-# Base images are pinned by digest; bump them deliberately (see docs/development.md).
+# Base images are pinned by multi-arch index digest; bump them deliberately
+# (see docs/development.md). The node and go stages run on the build machine
+# and Go cross-compiles, so a multi-platform build needs no emulation.
 
 # 1. Web UI
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -10,7 +12,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2. Go binary with the UI embedded
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS server
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS server
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -19,9 +21,11 @@ COPY internal ./internal
 COPY web/embed.go ./web/
 COPY --from=web /src/web/dist ./web/dist
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /dockarr ./cmd/dockarr
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /dockarr ./cmd/dockarr
 
-# 3. Docker CLI and compose plugin (static binaries) to apply the media stack
+# 3. Docker CLI and compose plugin (static binaries) to apply the media stack,
+#    for the target platform
 FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker
 
 # 4. Minimal runtime. dockarr needs the Docker socket, which is root-equivalent
