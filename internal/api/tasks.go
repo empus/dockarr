@@ -10,9 +10,9 @@ import (
 )
 
 func (s *Server) registerTasks() {
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-task", Method: http.MethodGet, Path: "/api/tasks/{id}", Tags: []string{"tasks"},
-		Summary: "Status of a background task", Security: secured, Errors: []int{404},
+		Summary: "Status of a background task", Errors: []int{404},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id"`
 	}) (*struct{ Body tasks.Info }, error) {

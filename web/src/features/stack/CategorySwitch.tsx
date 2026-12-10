@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSaveService, type ServiceView } from '../../api/stack'
 import { Switch } from '../../components/ui/Switch'
 import { categoryLabels } from './categories'
+import { useRole } from '../../api/useRole'
 
 /**
  * Turns every service of a category on or off at once: on when any is off,
@@ -20,6 +21,7 @@ export function CategorySwitch({
 }) {
   const save = useSaveService()
   const [pending, setPending] = useState<boolean>()
+  const { canAdmin } = useRole()
   const all = services.every((s) => s.enabled)
   const name = categoryLabels[category] ?? category
 
@@ -41,6 +43,7 @@ export function CategorySwitch({
       label={`All of ${name}`}
       checked={pending ?? all}
       aria-busy={pending !== undefined}
+      disabled={!canAdmin}
       onChange={(e) => pending === undefined && toggle(e.target.checked)}
     />
   )

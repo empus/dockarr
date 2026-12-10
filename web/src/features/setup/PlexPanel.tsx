@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Led } from '../../components/ui/Led'
 import { Stage, stageStates } from '../../components/ui/Stages'
 import { useHotkeys } from '../../lib/hotkeys'
+import { useRole } from '../../api/useRole'
 import styles from './PlexPanel.module.css'
 
 const STACK = 'stack'
@@ -35,6 +36,7 @@ export function PlexPanel({
   const pin = usePlexPin()
   const [picked, setPicked] = useState<string | null>(null)
   const [link, setLink] = useState<string | null>(null)
+  const locked = !useRole().canAdmin
 
   useEffect(() => {
     refetch()
@@ -59,14 +61,14 @@ export function PlexPanel({
   const signedIn = !!data?.signedIn
 
   useHotkeys(
-    hotkeys
+    hotkeys && !locked
       ? [
           { keys: 'i', label: 'Sign in with Plex', group: 'Settings', run: () => !busy && signIn() },
           ...(signedIn ? [{ keys: 'd', label: 'Set up Plex', group: 'Settings', run: () => !busy && setUp() }] : []),
         ]
       : [],
   )
-  const key = (k: string) => (hotkeys ? k : undefined)
+  const key = (k: string) => (hotkeys && !locked ? k : undefined)
 
   if (error) return <p className="error">{error.message}</p>
   if (!data) return null
@@ -80,13 +82,19 @@ export function PlexPanel({
             <span>
               Signed in as <strong>{data.user}</strong>
             </span>
-            <Button size="sm" variant="ghost" shortcut={key('i')} onClick={signIn} disabled={busy || pin.isPending}>
+            <Button
+              size="sm"
+              variant="ghost"
+              shortcut={key('i')}
+              onClick={signIn}
+              disabled={busy || pin.isPending || locked}
+            >
               Use another account
             </Button>
           </div>
         ) : (
           <div className={styles.row}>
-            <Button variant="primary" shortcut={key('i')} onClick={signIn} disabled={busy || pin.isPending}>
+            <Button variant="primary" shortcut={key('i')} onClick={signIn} disabled={busy || pin.isPending || locked}>
               Sign in with Plex
             </Button>
             <span className="muted">
@@ -113,7 +121,7 @@ export function PlexPanel({
         {!signedIn ? (
           <p className="muted">After you sign in: one of your servers, or a new one in the stack.</p>
         ) : (
-          <fieldset className={styles.servers}>
+          <fieldset className={styles.servers} disabled={locked}>
             <legend className="sr-only">Which Plex server should the apps use?</legend>
             <label className={styles.server}>
               <input
@@ -161,7 +169,7 @@ export function PlexPanel({
             variant={setUpState === 'current' || (chooseState === 'current' && choice) ? 'primary' : 'default'}
             shortcut={key('d')}
             onClick={setUp}
-            disabled={busy || !signedIn || !choice}
+            disabled={busy || !signedIn || !choice || locked}
           >
             Set up Plex
           </Button>

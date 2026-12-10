@@ -24,9 +24,9 @@ type plexPinOutput struct {
 // never leaves dockarr.
 func (s *Server) registerPlex() {
 	tags := []string{"Setup"}
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-plex", Method: http.MethodGet, Path: "/api/setup/plex", Tags: tags,
-		Summary: "The signed-in Plex account, its servers and the one in use", Security: secured,
+		Summary: "The signed-in Plex account, its servers and the one in use",
 	}, func(ctx context.Context, _ *struct{}) (*plexStateOutput, error) {
 		st, err := s.Setup.Plex(ctx)
 		if err != nil {
@@ -35,9 +35,9 @@ func (s *Server) registerPlex() {
 		return &plexStateOutput{Body: st}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "start-plex-signin", Method: http.MethodPost, Path: "/api/setup/plex/pin", Tags: tags,
-		Summary: "Start a Plex sign-in: open the URL, then run the plex step's signin action with the ID", Security: secured, Errors: []int{502},
+		Summary: "Start a Plex sign-in: open the URL, then run the plex step's signin action with the ID", Errors: []int{502},
 	}, func(ctx context.Context, _ *struct{}) (*plexPinOutput, error) {
 		out := &plexPinOutput{}
 		var err error

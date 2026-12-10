@@ -15,14 +15,13 @@ import (
 // registerMedia adds the details panel's data: what Plex, Tautulli, Sonarr
 // or Radarr, and Seerr know about one item, and its poster.
 func (s *Server) registerMedia() {
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-media", Method: http.MethodGet, Path: "/api/media", Tags: []string{"media"},
 		Summary: "What every app knows about one film, show, episode or other item",
 		Description: "Name the item by its Plex rating key, by its series' or film's ID in Sonarr or Radarr " +
 			"(with an episode's ID in Sonarr), or by its TMDB ID and type, as Seerr knows it. " +
 			"The other apps are found through its TVDB, TMDB or IMDb ID. " +
-			"Cached for two minutes.",
-		Security: secured, Errors: []int{404, 422, 502},
+			"Cached for two minutes.", Errors: []int{404, 422, 502},
 	}, func(ctx context.Context, in *struct {
 		Plex    string `query:"plex" pattern:"^\\d*$" maxLength:"12" doc:"A Plex rating key"`
 		App     string `query:"app" enum:"sonarr,radarr," doc:"The app that names the item by id"`
@@ -44,7 +43,7 @@ func (s *Server) registerMedia() {
 		return &struct{ Body media.Details }{d}, mediaErr(err)
 	})
 
-	s.mux.Handle("GET /api/media/poster", s.requireUser(s.mediaPoster))
+	s.mux.Handle("GET /api/media/poster", s.requireRole(viewer, s.mediaPoster))
 }
 
 func mediaErr(err error) error {

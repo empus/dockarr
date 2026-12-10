@@ -24,19 +24,17 @@ func (s *Server) registerDownloads() {
 	errs := []int{404, 409, 422, 502}
 	type ok struct{ Body struct{} }
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-downloads", Method: http.MethodGet, Path: "/api/downloads", Tags: tags,
 		Summary:     "Every download in qBittorrent and SABnzbd, labelled by Sonarr and Radarr",
 		Description: "The same snapshot /api/stream/downloads sends live.",
-		Security:    secured,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body downloads.Snapshot }, error) {
 		return &struct{ Body downloads.Snapshot }{s.Downloads.Snapshot(ctx)}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-wanted", Method: http.MethodGet, Path: "/api/downloads/wanted", Tags: tags,
-		Summary:  "A page of missing episodes or films, or ones below their quality target",
-		Security: secured, Errors: errs,
+		Summary: "A page of missing episodes or films, or ones below their quality target", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		App  string `query:"app" enum:"sonarr,radarr" required:"true"`
 		Kind string `query:"kind" enum:"missing,cutoff" default:"missing"`
@@ -47,19 +45,18 @@ func (s *Server) registerDownloads() {
 		return &struct{ Body downloads.WantedPage }{p}, downloadsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-recent-downloads", Method: http.MethodGet, Path: "/api/downloads/recent", Tags: tags,
-		Summary: "The latest imports and failed downloads from Sonarr and Radarr", Security: secured, Errors: errs,
+		Summary: "The latest imports and failed downloads from Sonarr and Radarr", Errors: errs,
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []downloads.Finished }, error) {
 		ev, err := s.Downloads.Recent(ctx, 50)
 		return &struct{ Body []downloads.Finished }{ev}, downloadsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "search-wanted", Method: http.MethodPost, Path: "/api/downloads/search", Tags: tags,
 		Summary:     "Ask Sonarr or Radarr to search the indexers",
-		Description: "For the given episodes or films, or with none, for everything missing or below its quality target.",
-		Security:    secured, Errors: errs,
+		Description: "For the given episodes or films, or with none, for everything missing or below its quality target.", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			App  string `json:"app" enum:"sonarr,radarr"`
@@ -74,20 +71,19 @@ func (s *Server) registerDownloads() {
 		verb  string
 		pause bool
 	}{{"pause", true}, {"resume", false}} {
-		huma.Register(s.api, huma.Operation{
+		register(s, operator, huma.Operation{
 			OperationID: op.verb + "-download", Method: http.MethodPost, Path: "/api/downloads/" + op.verb, Tags: tags,
-			Summary: "Pause or resume a download in its client", Security: secured, Errors: errs,
+			Summary: "Pause or resume a download in its client", Errors: errs,
 		}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
 			return &ok{}, downloadsErr(s.Downloads.Pause(ctx, in.Body.Client, in.Body.ID, op.pause))
 		})
 	}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "remove-download", Method: http.MethodPost, Path: "/api/downloads/remove", Tags: tags,
 		Summary: "Remove a download still in progress, and what it has downloaded so far",
 		Description: "Through Sonarr or Radarr when one sent it (optionally blocklisting the release so it searches " +
-			"for another), else in the client. Finished downloads are refused.",
-		Security: secured, Errors: errs,
+			"for another), else in the client. Finished downloads are refused.", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			DownloadRef
@@ -97,23 +93,21 @@ func (s *Server) registerDownloads() {
 		return &ok{}, downloadsErr(s.Downloads.Remove(ctx, in.Body.Client, in.Body.ID, in.Body.Blocklist))
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "import-download", Method: http.MethodPost, Path: "/api/downloads/import", Tags: tags,
 		Summary: "Import a download Sonarr or Radarr holds for a manual import",
 		Description: "Into the title the app matched it to, as the app's own Manual Import does. Only for a " +
-			"download the app holds (trackedDownloadState importBlocked); files it rejects are skipped.",
-		Security: secured, Errors: errs,
+			"download the app holds (trackedDownloadState importBlocked); files it rejects are skipped.", Errors: errs,
 	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*struct{ Body downloads.ImportResult }, error) {
 		res, err := s.Downloads.Import(ctx, in.Body.ID)
 		return &struct{ Body downloads.ImportResult }{res}, downloadsErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "reject-download", Method: http.MethodPost, Path: "/api/downloads/reject", Tags: tags,
 		Summary: "Reject a release Sonarr or Radarr holds for a manual import",
 		Description: "Takes it out of the app's queue, blocklists the release and searches for another. The " +
-			"finished files stay in the client.",
-		Security: secured, Errors: errs,
+			"finished files stay in the client.", Errors: errs,
 	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
 		return &ok{}, downloadsErr(s.Downloads.Reject(ctx, in.Body.ID))
 	})

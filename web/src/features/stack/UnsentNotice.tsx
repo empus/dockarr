@@ -2,6 +2,7 @@ import { useConnect, usePlan } from '../../api/stack'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { useHotkeys } from '../../lib/hotkeys'
+import { useRole } from '../../api/useRole'
 
 /**
  * Shown when settings changed that reach the apps only when dockarr
@@ -12,16 +13,19 @@ import { useHotkeys } from '../../lib/hotkeys'
 export function UnsentNotice({ onStarted }: { onStarted: (taskId: string, title: string) => void }) {
   const { data: plan } = usePlan()
   const connect = useConnect()
+  const { canAdmin } = useRole()
   const run = () => connect.mutate(undefined, { onSuccess: (id) => onStarted(id, 'Connecting the apps') })
-  useHotkeys(plan?.unsent ? [{ keys: 'w', label: 'Connect apps', group: 'Stack', run }] : [])
+  useHotkeys(plan?.unsent && canAdmin ? [{ keys: 'w', label: 'Connect apps', group: 'Stack', run }] : [])
 
   if (!plan?.unsent) return null
   return (
     <Notice
       action={
-        <Button variant="primary" shortcut="w" onClick={run} disabled={connect.isPending}>
-          Connect apps
-        </Button>
+        canAdmin && (
+          <Button variant="primary" shortcut="w" onClick={run} disabled={connect.isPending}>
+            Connect apps
+          </Button>
+        )
       }
     >
       <p>

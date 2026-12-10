@@ -15,25 +15,25 @@ import (
 func (s *Server) registerIndexers() {
 	tags := []string{"indexers"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-indexers", Method: http.MethodGet, Path: "/api/indexers", Tags: tags,
-		Summary: "Prowlarr's indexers", Security: secured, Errors: []int{422, 502},
+		Summary: "Prowlarr's indexers", Errors: []int{422, 502},
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []wiring.Indexer }, error) {
 		list, err := s.Wirer.Indexers(ctx)
 		return &struct{ Body []wiring.Indexer }{list}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-indexer-definitions", Method: http.MethodGet, Path: "/api/indexers/definitions", Tags: tags,
-		Summary: "Indexers Prowlarr can add: private torrent trackers and Usenet indexers", Security: secured, Errors: []int{422, 502},
+		Summary: "Indexers Prowlarr can add: private torrent trackers and Usenet indexers", Errors: []int{422, 502},
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []wiring.IndexerDef }, error) {
 		defs, err := s.Wirer.IndexerDefs(ctx)
 		return &struct{ Body []wiring.IndexerDef }{defs}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-indexer-form", Method: http.MethodGet, Path: "/api/indexers/definitions/{id}", Tags: tags,
-		Summary: "The fields an indexer needs", Security: secured, Errors: []int{422, 502},
+		Summary: "The fields an indexer needs", Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" maxLength:"200"`
 	}) (*struct{ Body wiring.IndexerForm }, error) {
@@ -41,11 +41,10 @@ func (s *Server) registerIndexers() {
 		return &struct{ Body wiring.IndexerForm }{f}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "add-indexer", Method: http.MethodPost, Path: "/api/indexers", Tags: tags,
 		Summary:     "Add an indexer to Prowlarr",
-		Description: "Prowlarr signs in to test it first; a wrong login or unreachable site is a 422 with Prowlarr's message. Can take up to two minutes.",
-		Security:    secured, DefaultStatus: http.StatusCreated, Errors: []int{422, 502},
+		Description: "Prowlarr signs in to test it first; a wrong login or unreachable site is a 422 with Prowlarr's message. Can take up to two minutes.", DefaultStatus: http.StatusCreated, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			Definition string         `json:"definition" maxLength:"200"`
@@ -56,9 +55,9 @@ func (s *Server) registerIndexers() {
 		return &struct{ Body wiring.Indexer }{ix}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-indexer-settings", Method: http.MethodGet, Path: "/api/indexers/{id}", Tags: tags,
-		Summary: "An indexer's form with its current values, for editing; secrets come back empty, marked as saved", Security: secured, Errors: []int{422, 502},
+		Summary: "An indexer's form with its current values, for editing; secrets come back empty, marked as saved", Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		ID int `path:"id"`
 	}) (*struct{ Body wiring.IndexerForm }, error) {
@@ -66,11 +65,10 @@ func (s *Server) registerIndexers() {
 		return &struct{ Body wiring.IndexerForm }{f}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-indexer", Method: http.MethodPut, Path: "/api/indexers/{id}", Tags: tags,
 		Summary:     "Change an indexer in Prowlarr",
-		Description: "Prowlarr tests it before saving, then syncs it to Sonarr and Radarr. An empty secret keeps the saved one.",
-		Security:    secured, Errors: []int{422, 502},
+		Description: "Prowlarr tests it before saving, then syncs it to Sonarr and Radarr. An empty secret keeps the saved one.", Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		ID   int `path:"id"`
 		Body struct {
@@ -81,9 +79,9 @@ func (s *Server) registerIndexers() {
 		return &struct{ Body wiring.Indexer }{ix}, indexerErr(err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "remove-indexer", Method: http.MethodDelete, Path: "/api/indexers/{id}", Tags: tags,
-		Summary: "Remove an indexer from Prowlarr, and with its next sync from Sonarr and Radarr", Security: secured,
+		Summary:       "Remove an indexer from Prowlarr, and with its next sync from Sonarr and Radarr",
 		DefaultStatus: http.StatusNoContent, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		ID int `path:"id"`
@@ -91,9 +89,9 @@ func (s *Server) registerIndexers() {
 		return &struct{}{}, indexerErr(s.Wirer.RemoveIndexer(ctx, in.ID))
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "test-indexer", Method: http.MethodPost, Path: "/api/indexers/{id}/test", Tags: tags,
-		Summary: "Have Prowlarr test an indexer now", Security: secured,
+		Summary:       "Have Prowlarr test an indexer now",
 		DefaultStatus: http.StatusNoContent, Errors: []int{422, 502},
 	}, func(ctx context.Context, in *struct {
 		ID int `path:"id"`

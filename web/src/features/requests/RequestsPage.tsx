@@ -8,6 +8,8 @@ import { Pager } from '../../components/ui/Pager'
 import { Segmented } from '../../components/ui/Segmented'
 import { formatAgo, formatCount } from '../../lib/format'
 import { MediaButton, MediaEye, PosterEye } from '../media/MediaButton'
+import { useRole } from '../../api/useRole'
+import { RoleNote } from '../../components/ui/RoleNote'
 import styles from './RequestsPage.module.css'
 
 const filters: { value: RequestFilter; label: string }[] = [
@@ -48,6 +50,7 @@ export function RequestsPage() {
   const [page, setPage] = useState(0)
   const { data, error, isFetching } = useRequests(filter, page + 1)
   const decide = useDecideRequest()
+  const { canOperate } = useRole()
   const [declining, setDeclining] = useState<SeerrRequest | null>(null)
 
   return (
@@ -68,6 +71,7 @@ export function RequestsPage() {
           }}
         />
       </div>
+      {!canOperate && <RoleNote>approve or decline requests</RoleNote>}
       {decide.error && (
         <p role="alert" className="error">
           {decide.error.message}
@@ -126,7 +130,7 @@ export function RequestsPage() {
                     {m && r.status !== 'pending' && <Badge tone={m[1]}>{m[0]}</Badge>}
                     {r.is4k && <Badge tone="accent">4K</Badge>}
                   </div>
-                  {r.status === 'pending' && (
+                  {canOperate && r.status === 'pending' && (
                     <div className={styles.actions}>
                       <Button
                         variant="primary"

@@ -17,9 +17,9 @@ func (s *Server) registerRequests() {
 	tags := []string{"requests"}
 	errs := []int{404, 409, 502}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-requests", Method: http.MethodGet, Path: "/api/requests", Tags: tags,
-		Summary: "A page of Seerr's requests, newest first", Security: secured, Errors: errs,
+		Summary: "A page of Seerr's requests, newest first", Errors: errs,
 	}, func(ctx context.Context, in *struct {
 		Filter string `query:"filter" enum:"pending,all,processing,available,failed" default:"pending"`
 		Page   int    `query:"page" minimum:"1" maximum:"10000" default:"1"`
@@ -32,9 +32,9 @@ func (s *Server) registerRequests() {
 		verb    string
 		approve bool
 	}{{"approve", true}, {"decline", false}} {
-		huma.Register(s.api, huma.Operation{
+		register(s, operator, huma.Operation{
 			OperationID: op.verb + "-request", Method: http.MethodPost, Path: "/api/requests/{id}/" + op.verb, Tags: tags,
-			Summary: "Approve or decline a pending request", Security: secured, Errors: errs,
+			Summary: "Approve or decline a pending request", Errors: errs,
 		}, func(ctx context.Context, in *struct {
 			ID int `path:"id" minimum:"1"`
 		}) (*struct{ Body struct{} }, error) {

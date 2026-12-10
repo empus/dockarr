@@ -19,6 +19,7 @@ import { useListNav } from '../../lib/useListNav'
 import { ServiceTile } from '../overview/ServiceTile'
 import { SelfUpdate } from './SelfUpdate'
 import { containerStatus } from './status'
+import { useRole } from '../../api/useRole'
 import styles from './AppsPage.module.css'
 
 export function AppsPage() {
@@ -32,6 +33,7 @@ export function AppsPage() {
   const [view, setView] = appsViewPref.use()
   const { data: updates } = useUpdates()
   const check = useCheckUpdates()
+  const { canOperate } = useRole()
   const newer = new Set(updates?.updates.map((u) => u.app))
   const checkError =
     check.error?.message ?? (updates?.errors.length ? `Couldn't check ${updates.errors.join('; ')}` : '')
@@ -39,7 +41,7 @@ export function AppsPage() {
   useHotkeys([
     { keys: '/', label: 'Filter apps', group: 'Apps', run: () => filterRef.current?.focus() },
     { keys: 'v', label: 'Table or cards', group: 'Apps', run: () => setView(view === 'table' ? 'cards' : 'table') },
-    { keys: 'c', label: 'Check for updates', group: 'Apps', run: () => check.mutate() },
+    ...(canOperate ? [{ keys: 'c', label: 'Check for updates', group: 'Apps', run: () => check.mutate() }] : []),
   ])
 
   const q = filter.trim().toLowerCase()
@@ -80,9 +82,11 @@ export function AppsPage() {
         }
       />
       <p className={styles.updates}>
-        <Button size="sm" shortcut="c" onClick={() => check.mutate()} disabled={check.isPending}>
-          {check.isPending ? 'Checking…' : 'Check for updates'}
-        </Button>
+        {canOperate && (
+          <Button size="sm" shortcut="c" onClick={() => check.mutate()} disabled={check.isPending}>
+            {check.isPending ? 'Checking…' : 'Check for updates'}
+          </Button>
+        )}
         <span className="muted">
           {updates?.updates.length
             ? `${updates.updates.length} with a newer version: open one to update it. dockarr backs it up first.`

@@ -26,7 +26,8 @@ export function ReviewDialog({
   dns?: DnsChange[]
   names: Record<string, string>
   blocked?: string
-  onApply: () => void
+  /** None for a role that can only look. */
+  onApply?: () => void
   onClose: () => void
 }) {
   const changes = plan?.changes ?? []
@@ -76,18 +77,20 @@ export function ReviewDialog({
         )}
         <div className={dialog.actions}>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {onApply ? 'Cancel' : 'Close'}
           </Button>
-          <Button
-            variant="primary"
-            data-autofocus
-            disabled={(!changes.length && !dns.length) || !!blocked}
-            onClick={onApply}
-          >
-            {changes.length === 0 && dns.length > 0
-              ? 'Sync DNS'
-              : `Apply ${changes.length + dns.length} change${changes.length + dns.length === 1 ? '' : 's'}`}
-          </Button>
+          {onApply && (
+            <Button
+              variant="primary"
+              data-autofocus
+              disabled={(!changes.length && !dns.length) || !!blocked}
+              onClick={onApply}
+            >
+              {changes.length === 0 && dns.length > 0
+                ? 'Sync DNS'
+                : `Apply ${changes.length + dns.length} change${changes.length + dns.length === 1 ? '' : 's'}`}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

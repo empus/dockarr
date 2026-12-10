@@ -18,9 +18,9 @@ type healOutput struct {
 }
 
 func (s *Server) registerHeal() {
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-heal", Method: http.MethodGet, Path: "/api/heal", Tags: []string{"heal"},
-		Summary: "What the self-heal job did recently, and what it couldn't fix", Security: secured,
+		Summary: "What the self-heal job did recently, and what it couldn't fix",
 	}, func(ctx context.Context, _ *struct{}) (*healOutput, error) {
 		out := &healOutput{}
 		out.Body.Events = []heal.Event{}

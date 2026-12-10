@@ -57,7 +57,7 @@ func (s *Server) registerPasskeys() {
 	tags := []string{"passkeys"}
 	disabled := huma.Error503ServiceUnavailable("passkeys need dockarr to be reached at the HTTPS address set in DOCKARR_URL")
 
-	huma.Register(s.api, huma.Operation{
+	register(s, public, huma.Operation{
 		OperationID: "passkey-login-begin", Method: http.MethodPost, Path: "/api/auth/passkey/begin", Tags: tags,
 		Summary: "Start a passkey sign-in", Errors: []int{429, 503},
 	}, func(ctx context.Context, _ *struct{}) (*optionsOutput, error) {
@@ -71,7 +71,7 @@ func (s *Server) registerPasskeys() {
 		return options(opts, err)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, public, huma.Operation{
 		OperationID: "passkey-login-finish", Method: http.MethodPost, Path: "/api/auth/passkey/finish", Tags: tags,
 		Summary: "Finish a passkey sign-in", Errors: []int{401, 429, 503},
 	}, func(ctx context.Context, in *passkeyLoginInput) (*sessionOutput, error) {
@@ -100,9 +100,9 @@ func (s *Server) registerPasskeys() {
 		return s.startSession(ctx, user)
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-passkeys", Method: http.MethodGet, Path: "/api/passkeys", Tags: tags,
-		Summary: "List your passkeys", Security: secured,
+		Summary: "List your passkeys",
 	}, func(ctx context.Context, _ *struct{}) (*passkeyListOutput, error) {
 		u, _ := userFrom(ctx)
 		ps, err := s.Store.PasskeysByUser(ctx, u.ID)
@@ -117,9 +117,9 @@ func (s *Server) registerPasskeys() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "passkey-register-begin", Method: http.MethodPost, Path: "/api/passkeys/begin", Tags: tags,
-		Summary: "Start adding a passkey", Security: secured, Errors: []int{503},
+		Summary: "Start adding a passkey", Errors: []int{503},
 	}, func(ctx context.Context, _ *struct{}) (*optionsOutput, error) {
 		if s.Passkeys == nil {
 			return nil, disabled
@@ -132,9 +132,9 @@ func (s *Server) registerPasskeys() {
 		return options(s.Passkeys.BeginRegistration(acct))
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "create-passkey", Method: http.MethodPost, Path: "/api/passkeys", Tags: tags,
-		Summary: "Finish adding a passkey", Security: secured, DefaultStatus: http.StatusCreated, Errors: []int{400, 503},
+		Summary: "Finish adding a passkey", DefaultStatus: http.StatusCreated, Errors: []int{400, 503},
 	}, func(ctx context.Context, in *passkeyCreateInput) (*passkeyOutput, error) {
 		if s.Passkeys == nil {
 			return nil, disabled
@@ -155,9 +155,9 @@ func (s *Server) registerPasskeys() {
 		return &passkeyOutput{Body: passkeyInfo(p)}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "delete-passkey", Method: http.MethodDelete, Path: "/api/passkeys/{id}", Tags: tags,
-		Summary: "Remove a passkey", Security: secured, DefaultStatus: http.StatusNoContent, Errors: []int{404},
+		Summary: "Remove a passkey", DefaultStatus: http.StatusNoContent, Errors: []int{404},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" doc:"Credential ID (base64url)"`
 	}) (*struct{}, error) {

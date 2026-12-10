@@ -68,9 +68,9 @@ type taskOutput struct {
 func (s *Server) registerStack() {
 	tags := []string{"stack"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-stack", Method: http.MethodGet, Path: "/api/stack", Tags: tags,
-		Summary: "Catalog, settings and enabled services", Security: secured,
+		Summary: "Catalog, settings and enabled services",
 	}, func(ctx context.Context, _ *struct{}) (*stackOutput, error) {
 		cfg, err := s.Stack.Config(ctx)
 		if err != nil {
@@ -92,9 +92,9 @@ func (s *Server) registerStack() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-stack-global", Method: http.MethodPut, Path: "/api/stack/global", Tags: tags,
-		Summary: "Change settings shared by all services", Security: secured, DefaultStatus: http.StatusNoContent, Errors: []int{422},
+		Summary: "Change settings shared by all services", DefaultStatus: http.StatusNoContent, Errors: []int{422},
 	}, func(ctx context.Context, in *struct {
 		Body struct {
 			Values map[string]string `json:"values" doc:"Setting key to value; an empty string resets to the default"`
@@ -103,9 +103,9 @@ func (s *Server) registerStack() {
 		return &struct{}{}, stackErr(s.Stack.UpdateGlobal(ctx, in.Body.Values))
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "update-stack-service", Method: http.MethodPut, Path: "/api/stack/services/{id}", Tags: tags,
-		Summary: "Turn a service on or off and change its settings", Security: secured, DefaultStatus: http.StatusNoContent, Errors: []int{422},
+		Summary: "Turn a service on or off and change its settings", DefaultStatus: http.StatusNoContent, Errors: []int{422},
 	}, func(ctx context.Context, in *struct {
 		ID   string `path:"id"`
 		Body struct {
@@ -116,9 +116,9 @@ func (s *Server) registerStack() {
 		return &struct{}{}, stackErr(s.Stack.UpdateService(ctx, in.ID, in.Body.Enabled, in.Body.Values))
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-stack-plan", Method: http.MethodGet, Path: "/api/stack/plan", Tags: tags,
-		Summary: "What applying would change", Security: secured,
+		Summary: "What applying would change",
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body planView }, error) {
 		p, err := s.Stack.Plan(ctx)
 		if err != nil {
@@ -133,10 +133,9 @@ func (s *Server) registerStack() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "connect-apps", Method: http.MethodPost, Path: "/api/stack/connect", Tags: tags,
 		Summary:       "Send the current settings to the running apps, without restarting them",
-		Security:      secured,
 		DefaultStatus: http.StatusAccepted,
 	}, func(ctx context.Context, _ *struct{}) (*taskOutput, error) {
 		if s.Setup == nil {
@@ -145,9 +144,9 @@ func (s *Server) registerStack() {
 		return s.startTask("Connect apps", s.Setup.Connect), nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "apply-stack", Method: http.MethodPost, Path: "/api/stack/apply", Tags: tags,
-		Summary: "Apply pending changes (all, or only some services)", Security: secured,
+		Summary:       "Apply pending changes (all, or only some services)",
 		DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
 	}, func(ctx context.Context, in *struct {
 		Body struct {

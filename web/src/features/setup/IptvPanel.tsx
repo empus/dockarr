@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { ListPanel, listStyles as styles } from '../../components/ui/ListPanel'
 import { useHotkeys } from '../../lib/hotkeys'
 import { IptvDialog } from './IptvDialog'
+import { useRole } from '../../api/useRole'
 
 const kindLabel = { m3u: 'M3U', xtream: 'Xtream Codes', epg: 'Guide' } as const
 
@@ -20,18 +21,23 @@ export function IptvPanel({
 }) {
   const { data: sources = [], error, isLoading } = useIptvSources()
   const remove = useRemoveIptvSource()
+  const { canAdmin } = useRole()
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<IptvSource | null>(null)
 
-  useHotkeys(hotkeys ? [{ keys: 'i', label: 'Add IPTV source', group: 'Settings', run: () => setAdding(true) }] : [])
+  useHotkeys(
+    hotkeys && canAdmin ? [{ keys: 'i', label: 'Add IPTV source', group: 'Settings', run: () => setAdding(true) }] : [],
+  )
 
   return (
     <ListPanel
       title="IPTV sources in Dispatcharr"
       action={
-        <Button variant="primary" shortcut={hotkeys ? 'i' : undefined} onClick={() => setAdding(true)}>
-          Add source
-        </Button>
+        canAdmin && (
+          <Button variant="primary" shortcut={hotkeys ? 'i' : undefined} onClick={() => setAdding(true)}>
+            Add source
+          </Button>
+        )
       }
     >
       {error ? (
@@ -58,11 +64,13 @@ export function IptvPanel({
               {s.status === 'error' && (
                 <span className={styles.error}>{s.message || 'Dispatcharr couldn’t read it'}</span>
               )}
-              <span className={styles.actions}>
-                <Button size="sm" variant="ghost" onClick={() => setRemoving(s)}>
-                  Remove
-                </Button>
-              </span>
+              {canAdmin && (
+                <span className={styles.actions}>
+                  <Button size="sm" variant="ghost" onClick={() => setRemoving(s)}>
+                    Remove
+                  </Button>
+                </span>
+              )}
             </li>
           ))}
         </ul>

@@ -129,14 +129,35 @@ Each is sent once, and again when it's over. With Seerr on, new requests go to t
 
 ## Account
 
-![The Account page: appearance, account, password and passkeys](images/account.png)
+![The Account page: appearance, account, password, passkeys and users](images/account.png)
 
 **Account** (`g u`) has:
 
 - **Appearance:** light, dark or system mode (`L` switches), five themes (each in light and dark), a compact density and a collapsed sidebar. These are saved per browser.
-- **Account:** **Sign out**, and **Sign out other sessions** for every other browser and device.
+- **Account:** your username and role, **Sign out**, and **Sign out other sessions** for every other browser and device.
 - **Password:** change it with your current one. This signs you out everywhere else.
 - **Passkeys:** add one per device, or remove one for a lost device.
+- **Users** (admins only): see [Users and roles](#users-and-roles).
+
+Everyone, whatever their role, manages their own appearance, password, passkeys and sessions.
+
+### Users and roles
+
+| Role | Can |
+|---|---|
+| **admin** | Everything, including Settings, the Stack, applying changes, updates, restores, DNS and domain, and users |
+| **operator** | Day-to-day work: approve or decline requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, run checks, test indexers, check for updates and **Back up now** |
+| **viewer** | See every page, but change nothing |
+
+Buttons and shortcuts a role can't use are hidden or greyed out, with a short note saying so. dockarr enforces the same rules on the server.
+
+In the **Users** panel an admin can:
+
+- **Add user:** a username and a role. dockarr shows a one-time password once: give it to them, and they change it under **Password** after signing in.
+- **Change a role** or **Reset password** (a new one-time password). Either signs that user out everywhere.
+- **Remove** a user, with their sessions and passkeys, after you confirm.
+
+dockarr always keeps at least one admin, and an admin can't change their own role or remove themselves.
 
 ![The Overview in light mode](images/overview-light.png)
 
@@ -164,7 +185,7 @@ On a phone, the sidebar becomes a bottom bar, and pages reflow so nothing scroll
 
 ## Lost the admin password
 
-If you have a passkey, sign in with it and change the password on the Account page. Otherwise, set a new random one from the machine dockarr runs on:
+If you have a passkey, sign in with it and change the password on the Account page. Another admin can reset it under **Account → Users**. Otherwise, set a new random one from the machine dockarr runs on (this works for any account):
 
 ```sh
 sudo docker exec dockarr /dockarr passwd admin

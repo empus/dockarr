@@ -21,9 +21,9 @@ const selfProject = "dockarr"
 func (s *Server) registerActions() {
 	tags := []string{"containers"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, operator, huma.Operation{
 		OperationID: "container-action", Method: http.MethodPost, Path: "/api/containers/{id}/{action}", Tags: tags,
-		Summary: "Start, stop or restart a container", Security: secured,
+		Summary:       "Start, stop or restart a container",
 		DefaultStatus: http.StatusNoContent, Errors: []int{404, 409, 502},
 	}, func(ctx context.Context, in *struct {
 		ID     string `path:"id" doc:"Container ID or name"`
@@ -61,9 +61,9 @@ func (s *Server) registerActions() {
 		return &struct{}{}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, admin, huma.Operation{
 		OperationID: "container-update", Method: http.MethodPost, Path: "/api/containers/{id}/update", Tags: tags,
-		Summary: "Pull the service's image and recreate it if the image changed (stack services only)", Security: secured,
+		Summary:       "Pull the service's image and recreate it if the image changed (stack services only)",
 		DefaultStatus: http.StatusAccepted, Errors: []int{404, 409, 422},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" doc:"Container ID or name"`

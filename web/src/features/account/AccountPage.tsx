@@ -8,6 +8,9 @@ import { PasskeysPanel } from './PasskeysPanel'
 import { PasswordPanel } from './PasswordPanel'
 import { Segmented } from '../../components/ui/Segmented'
 import { ThemePicker } from './ThemePicker'
+import { useRole } from '../../api/useRole'
+import { Badge } from '../../components/ui/Badge'
+import { UsersPanel } from './UsersPanel'
 import styles from './AccountPage.module.css'
 
 export function AccountPage() {
@@ -15,6 +18,7 @@ export function AccountPage() {
   const [sidebar, setSidebar] = sidebarPref.use()
   const [mode, setMode] = modePref.use()
   const { data } = useAuthStatus()
+  const { role, canAdmin } = useRole()
   const signOut = useSignOut()
   const others = useSignOutOthers()
 
@@ -94,8 +98,10 @@ export function AccountPage() {
         <div className={styles.rows}>
           <div className={styles.row}>
             <div>
-              <div className={styles.name}>{data?.user?.username}</div>
-              <div className="muted">{data?.user?.role}</div>
+              <div className={styles.name}>
+                {data?.user?.username} <Badge tone={canAdmin ? 'accent' : 'default'}>{role}</Badge>
+              </div>
+              <div className="muted">Signed in on this browser.</div>
             </div>
             <Button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
               Sign out
@@ -125,6 +131,8 @@ export function AccountPage() {
       <PasswordPanel index={3} />
 
       <PasskeysPanel index={4} available={!!data?.passkeys} />
+
+      {canAdmin && <UsersPanel index={5} />}
     </>
   )
 }

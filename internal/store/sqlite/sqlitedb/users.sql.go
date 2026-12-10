@@ -40,6 +40,42 @@ func (q *Queries) CreateFirstAdmin(ctx context.Context, arg CreateFirstAdminPara
 	return id, err
 }
 
+const createUser = `-- name: CreateUser :one
+INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)
+ON CONFLICT (username) DO NOTHING
+RETURNING id
+`
+
+type CreateUserParams struct {
+	Username     string
+	PasswordHash string
+	Role         string
+}
+
+// Returns no row when the name is taken (names are case-insensitive).
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createUser, arg.Username, arg.PasswordHash, arg.Role)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteUser = `-- name: DeleteUser :execrows
+DELETE FROM users
+WHERE users.id = ?
+  AND (role <> 'admin' OR (SELECT COUNT(*) FROM users a WHERE a.role = 'admin') > 1)
+`
+
+// Deletes nothing when it would leave no admin. Sessions and passkeys go
+// with the user (ON DELETE CASCADE).
+func (q *Queries) DeleteUser(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setPassword = `-- name: SetPassword :execrows
 UPDATE users SET password_hash = ? WHERE id = ?
 `
@@ -51,6 +87,27 @@ type SetPasswordParams struct {
 
 func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setPassword, arg.PasswordHash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setRole = `-- name: SetRole :execrows
+UPDATE users SET role = ?1
+WHERE users.id = ?2
+  AND (role <> 'admin' OR ?1 = 'admin'
+       OR (SELECT COUNT(*) FROM users a WHERE a.role = 'admin') > 1)
+`
+
+type SetRoleParams struct {
+	Role string
+	ID   int64
+}
+
+// Changes nothing when it would leave no admin.
+func (q *Queries) SetRole(ctx context.Context, arg SetRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setRole, arg.Role, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -101,4 +158,43 @@ func (q *Queries) UserByUsername(ctx context.Context, username string) (UserByUs
 		&i.Role,
 	)
 	return i, err
+}
+
+const users = `-- name: Users :many
+SELECT id, username, password_hash, role FROM users ORDER BY username
+`
+
+type UsersRow struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	Role         string
+}
+
+func (q *Queries) Users(ctx context.Context) ([]UsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, users)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsersRow
+	for rows.Next() {
+		var i UsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.PasswordHash,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

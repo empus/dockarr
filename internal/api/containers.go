@@ -28,9 +28,9 @@ type statsOutput struct {
 func (s *Server) registerContainers() {
 	tags := []string{"containers"}
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-containers", Method: http.MethodGet, Path: "/api/containers", Tags: tags,
-		Summary: "List all containers", Security: secured, Errors: []int{502},
+		Summary: "List all containers", Errors: []int{502},
 	}, func(ctx context.Context, _ *struct{}) (*containerListOutput, error) {
 		items, err := s.Docker.List(ctx)
 		if err != nil {
@@ -41,9 +41,9 @@ func (s *Server) registerContainers() {
 		return out, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "get-container", Method: http.MethodGet, Path: "/api/containers/{id}", Tags: tags,
-		Summary: "Inspect one container", Security: secured, Errors: []int{404},
+		Summary: "Inspect one container", Errors: []int{404},
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" doc:"Container ID or name"`
 	}) (*containerOutput, error) {
@@ -54,9 +54,9 @@ func (s *Server) registerContainers() {
 		return &containerOutput{Body: d}, nil
 	})
 
-	huma.Register(s.api, huma.Operation{
+	register(s, viewer, huma.Operation{
 		OperationID: "list-stats", Method: http.MethodGet, Path: "/api/stats", Tags: tags,
-		Summary: "Latest resource sample for running containers", Security: secured,
+		Summary: "Latest resource sample for running containers",
 	}, func(ctx context.Context, _ *struct{}) (*statsOutput, error) {
 		out := &statsOutput{}
 		out.Body.Items = s.Stats.Snapshot()

@@ -8,6 +8,7 @@ import { DomainRecords } from '../setup/DomainRecords'
 import { TunnelStatus } from '../setup/TunnelStatus'
 import { useStepAction } from '../setup/useStepAction'
 import { summarize, useDnsChanges, type DnsChange } from './useDnsChanges'
+import { useRole } from '../../api/useRole'
 import styles from './DnsPanel.module.css'
 
 const tones = { add: 'accent', update: 'info', remove: 'warn', route: 'info' } as const
@@ -51,6 +52,7 @@ export function DnsPanel({
 }) {
   const step = useStepAction()
   const { changes, ready } = useDnsChanges(app)
+  const { canAdmin } = useRole()
   const checkedAt = step.steps.find((s) => s.id === 'domain')?.checkedAt
   const { data: t } = useTunnel(!!tunnel)
   // Public access is on but the tunnel isn't created or cloudflared isn't
@@ -59,7 +61,7 @@ export function DnsPanel({
   const setUpTunnel = !!tunnel && !!t?.enabled && ['missing', 'inactive', 'down'].includes(t.status)
   const sync = () => step.run('domain', 'sync')
   useHotkeys(
-    hotkeys && changes.length > 0
+    hotkeys && canAdmin && changes.length > 0
       ? [{ keys: 'y', label: 'Sync DNS to Cloudflare', group: 'Stack', run: () => !step.busy && sync() }]
       : [],
   )
@@ -70,9 +72,11 @@ export function DnsPanel({
       {changes.length > 0 && (
         <Notice
           action={
-            <Button variant="primary" shortcut={hotkeys ? 'y' : undefined} onClick={sync} disabled={step.busy}>
-              Sync DNS
-            </Button>
+            canAdmin && (
+              <Button variant="primary" shortcut={hotkeys ? 'y' : undefined} onClick={sync} disabled={step.busy}>
+                Sync DNS
+              </Button>
+            )
           }
         >
           <p>
@@ -84,7 +88,7 @@ export function DnsPanel({
       )}
       {/* No checks show here, so a change in the tunnel's status needn't re-run them. */}
       {tunnel && <TunnelStatus busy={step.busy} onChange={() => {}} />}
-      {setUpTunnel && (
+      {setUpTunnel && canAdmin && (
         <div className={styles.row}>
           <Button
             variant={changes.length ? 'default' : 'primary'}

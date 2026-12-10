@@ -10,6 +10,7 @@ import { useHotkeys } from '../../lib/hotkeys'
 import { formatAgo, formatCount, formatDate } from '../../lib/format'
 import { appName } from './labels'
 import { MediaTitle } from './MediaTitle'
+import { useRole } from '../../api/useRole'
 import styles from './DownloadsPage.module.css'
 
 const kinds: { value: WantedKind; label: string }[] = [
@@ -33,6 +34,7 @@ export function WantedTab({
   const [page, setPage] = useState(0)
   const { data, error, isFetching } = useWanted(app, kind, page + 1)
   const search = useSearchWanted()
+  const { canOperate } = useRole()
   const [asked, setAsked] = useState<Set<string>>(new Set())
   const [confirm, setConfirm] = useState(false)
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / wantedPageSize))
@@ -50,14 +52,18 @@ export function WantedTab({
   }
 
   const canSearchAll = !!data?.total && !asked.has(`${app}:all`)
-  useHotkeys([
-    {
-      keys: 'S',
-      label: 'Search for everything listed',
-      group: 'Downloads',
-      run: () => canSearchAll && setConfirm(true),
-    },
-  ])
+  useHotkeys(
+    canOperate
+      ? [
+          {
+            keys: 'S',
+            label: 'Search for everything listed',
+            group: 'Downloads',
+            run: () => canSearchAll && setConfirm(true),
+          },
+        ]
+      : [],
+  )
 
   return (
     <>
@@ -74,15 +80,17 @@ export function WantedTab({
         <span className="muted">
           {data ? `${formatCount(data.total)} ${kind === 'missing' ? 'missing' : 'below target'}` : '…'}
         </span>
-        <Button
-          size="sm"
-          shortcut="S"
-          className={styles.push}
-          disabled={!canSearchAll}
-          onClick={() => setConfirm(true)}
-        >
-          {asked.has(`${app}:all`) ? 'Searching all…' : 'Search all'}
-        </Button>
+        {canOperate && (
+          <Button
+            size="sm"
+            shortcut="S"
+            className={styles.push}
+            disabled={!canSearchAll}
+            onClick={() => setConfirm(true)}
+          >
+            {asked.has(`${app}:all`) ? 'Searching all…' : 'Search all'}
+          </Button>
+        )}
       </div>
 
       {search.error && (
@@ -107,9 +115,11 @@ export function WantedTab({
                 <th>{app === 'sonarr' ? 'Aired' : 'Released'}</th>
                 {kind === 'cutoff' && app === 'sonarr' && <th>Has</th>}
                 <th>Last searched</th>
-                <th>
-                  <span className="sr-only">Search</span>
-                </th>
+                {canOperate && (
+                  <th>
+                    <span className="sr-only">Search</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -138,17 +148,19 @@ export function WantedTab({
                     </td>
                     {kind === 'cutoff' && app === 'sonarr' && <td>{w.quality || '—'}</td>}
                     <td>{w.searched ? formatAgo(Date.parse(w.searched) / 1000) : 'Never'}</td>
-                    <td className={table.num}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={done || search.isPending}
-                        aria-label={`Search for ${w.title} ${w.detail}`.trim()}
-                        onClick={() => find([w.id])}
-                      >
-                        {done ? 'Searching…' : 'Search'}
-                      </Button>
-                    </td>
+                    {canOperate && (
+                      <td className={table.num}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={done || search.isPending}
+                          aria-label={`Search for ${w.title} ${w.detail}`.trim()}
+                          onClick={() => find([w.id])}
+                        >
+                          {done ? 'Searching…' : 'Search'}
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 )
               })}

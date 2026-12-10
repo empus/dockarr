@@ -17,6 +17,8 @@ import { ServiceRow } from './ServiceRow'
 import { UnsentNotice } from './UnsentNotice'
 import { CategorySwitch } from './CategorySwitch'
 import { categoryLabels, groupedCategories } from './categories'
+import { useRole } from '../../api/useRole'
+import { RoleNote } from '../../components/ui/RoleNote'
 import styles from './StackPage.module.css'
 
 /** The media stack: turn services on and off, configure them, review and apply. */
@@ -28,6 +30,7 @@ export function StackPage() {
   const dns = useDnsChanges().changes
   const stepAction = useStepAction()
   const refresh = useRefreshStack()
+  const { canAdmin } = useRole()
   const [reviewing, setReviewing] = useState(false)
   const [task, setTask] = useState<{ id: string; title: string } | null>(null)
   const [groupError, setGroupError] = useState<Error | null>(null)
@@ -42,7 +45,12 @@ export function StackPage() {
   }
 
   useHotkeys([
-    { keys: 'a', label: 'Review and apply changes', group: 'Stack', run: () => setReviewing(true) },
+    {
+      keys: 'a',
+      label: canAdmin ? 'Review and apply changes' : 'Review changes',
+      group: 'Stack',
+      run: () => setReviewing(true),
+    },
     { keys: '.', label: 'Next category', group: 'Stack', run: () => step(1) },
     { keys: ',', label: 'Previous category', group: 'Stack', run: () => step(-1) },
   ])
@@ -81,7 +89,8 @@ export function StackPage() {
         title="Stack"
         actions={
           <Button variant="primary" shortcut="a" onClick={() => setReviewing(true)}>
-            Review & apply{changes.size + dns.length > 0 && ` (${changes.size + dns.length})`}
+            {canAdmin ? 'Review & apply' : 'Review'}
+            {changes.size + dns.length > 0 && ` (${changes.size + dns.length})`}
           </Button>
         }
       />
@@ -97,6 +106,7 @@ export function StackPage() {
           app shares (folders, domain, Plex, notifications…) are in <Link to="/settings">Settings</Link>.
         </span>
       </div>
+      {!canAdmin && <RoleNote>change the stack or apply changes</RoleNote>}
       <UnsentNotice onStarted={(id, title) => setTask({ id, title })} />
       <DnsPanel records={false} hotkeys />
       {!stack.compose.available && (
@@ -195,7 +205,7 @@ export function StackPage() {
         dns={dns}
         names={names}
         blocked={changes.size > 0 ? blocked : undefined}
-        onApply={runAll}
+        onApply={canAdmin ? runAll : undefined}
         onClose={() => setReviewing(false)}
       />
       <TaskDialog taskId={task?.id ?? null} title={task?.title ?? ''} onClose={() => setTask(null)} onDone={refresh} />
