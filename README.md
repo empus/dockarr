@@ -29,6 +29,9 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 **Backups:** daily backups of every app, with restore.
 ![Backups](docs/images/backups.png)
 
+**Apps:** every container, and a new dockarr release to install in one click.
+![Apps](docs/images/apps.png)
+
 **An app:** live logs, resources, and update or roll back.
 ![An app's page](docs/images/app.png)
 

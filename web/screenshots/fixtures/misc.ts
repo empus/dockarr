@@ -56,6 +56,7 @@ export const plan: Schemas['PlanView'] = {
 
 export const updates: Schemas['Updates'] = {
   checkedAt: ago(5 * hour),
+  dockarr: { current: 'v0.1.0', latest: 'v0.2.0', auto: true },
   errors: [],
   rollbacks: [],
   updates: [{ app: 'sonarr', current: '4.0.20.3014-ls8', latest: '4.0.21.3102-ls12', major: false }],

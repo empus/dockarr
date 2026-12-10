@@ -328,6 +328,8 @@ Each problem is sent once while it lasts, not every minute. Turn on **Also tell 
 
 ## Apps
 
+![The Apps page: every container, and a new dockarr release to install](images/apps.png)
+
 - **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
 - **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text and memory too (the light still shows the status). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.

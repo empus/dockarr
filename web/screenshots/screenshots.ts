@@ -40,6 +40,7 @@ const shots: Shot[] = [
     then: (page) => page.getByRole('button', { name: /Review/ }).click(),
   },
   { name: 'backups', path: '/backups', view: desktop },
+  { name: 'apps', path: '/apps', view: desktop },
   { name: 'app', path: '/apps/sonarr', view: desktop },
   { name: 'overview-phone', path: '/', view: phone },
   { name: 'downloads-phone', path: '/downloads', view: phone },
