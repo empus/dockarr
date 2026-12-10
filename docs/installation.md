@@ -31,25 +31,42 @@ As a user with `sudo` (or as root):
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-The installer asks before installing anything, then:
+The installer shows its plan (what it will install or change, where the data goes) and asks once, `Continue? [Y/n]`. If it needs `sudo`, it asks for your password once, up front. Then it:
 
 1. installs `git` and `curl` if missing, and **Docker Engine with the Compose plugin** from Docker's own apt repository (Debian, Ubuntu and derivatives);
 2. **enables Docker at boot** (`systemctl enable --now docker`);
-3. clones dockarr into `~/dockarr` and checks out the newest release (`v*` tag), or `main` before the first release;
-4. builds the image and starts the `dockarr` container, with its data in **`/opt/dockarr`**;
-5. prints the address and the one-time **setup code**.
+3. clones dockarr into `~/dockarr` and checks out the newest release (`vX.Y.Z` tag). It needs the source for `deploy/compose.yaml`;
+4. **downloads the image** of that release, `ghcr.io/empus/dockarr:vX.Y.Z`, for this machine's chip (amd64 or arm64, such as a Raspberry Pi 4 or 5), and starts the `dockarr` container, with its data in **`/opt/dockarr`**;
+5. prints a summary: the address, the one-time **setup code**, the data folder, and how to see the logs, upgrade and uninstall.
 
 Open `http://<vm-ip>:8484` and create the **admin account**: the setup code, a username, and a password of at least 8 characters. dockarr listens on port **8484**, mounts the Docker socket so it can manage containers, and keeps its data in `/opt/dockarr` (mounted at `/config`).
 
-**Options:** `--data DIR` (data folder, saved in `~/dockarr/deploy/.env`), `--dir DIR` (source folder), `--ref TAG` (a specific version or branch), `--yes` (no questions), `--uninstall`. Pass them after `bash -s --`, e.g. `curl -fsSL …/install.sh | bash -s -- --data /srv/dockarr`. Run `install.sh --help` for the list.
+**Image or source build.** The installer writes the image to `~/dockarr/deploy/.env` as `DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z`, then runs `docker compose pull dockarr` and `up -d --no-build`. It builds the image from source on the machine instead (a few minutes) when:
+
+- you pass **`--build`**;
+- `--ref` names a **branch**, or there's no release yet, since images exist only for releases;
+- the **download fails**, for example when there's no image for this chip or the package isn't public yet. It says why on screen, then builds.
+
+`--build` and a failed download are remembered (`DOCKARR_BUILD=1` in `deploy/.env`), so running the installer again to upgrade builds again. Passing `--ref vX.Y.Z` without `--build` goes back to the image.
+
+**A specific version:** `--ref vX.Y.Z` installs that release, newer or older than the one running. Use it to go back to a previous version. Database migrations only move forward, so if the newer version changed dockarr's database, the older one won't start on it: restore a copy of `/opt/dockarr` from before the upgrade.
+
+**Options:** `--data DIR` (data folder, saved in `~/dockarr/deploy/.env`), `--dir DIR` (source folder), `--ref REF` (a version, `vX.Y.Z`, or a branch), `--build` (build from source), `--yes` (no questions), `--verbose` (show every command's output), `--uninstall`. Pass them after `bash -s --`, e.g. `curl -fsSL …/install.sh | bash -s -- --data /srv/dockarr`. Run `install.sh --help` for the list.
+
+**Progress and the log.** Each step shows a spinner with its latest line of output, then a tick and how long it took. Everything the commands print goes to a log, `~/.local/state/dockarr/install.log` (on a Mac, `~/Library/Logs/dockarr/install.log`), whose path the plan shows. `--verbose` also prints it all on screen. If a step fails, the installer shows the last lines of the log and a hint (no internet, low disk space, Docker not running). Piped into a file, or with `NO_COLOR` set, it prints plain lines instead.
 
 **Without the installer:** install Docker ([docs.docker.com/engine/install](https://docs.docker.com/engine/install/)) and git, run `sudo systemctl enable --now docker`, then:
 
 ```sh
 git clone https://github.com/empus/dockarr.git ~/dockarr && cd ~/dockarr
-sudo docker compose -f deploy/compose.yaml up -d --build
+git checkout vX.Y.Z   # the release you want
+echo DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z >deploy/.env
+sudo docker compose -f deploy/compose.yaml pull dockarr
+sudo docker compose -f deploy/compose.yaml up -d --no-build
 sudo cat /opt/dockarr/setup-code
 ```
+
+To build from source instead, leave out `DOCKARR_IMAGE` and run `sudo docker compose -f deploy/compose.yaml up -d --build`.
 
 dockarr runs as its own compose project, `dockarr`. The media stack it deploys is a separate project (`dockarr-stack`), so installing, updating or removing dockarr never stops your media apps.
 
@@ -61,7 +78,7 @@ On a Mac, dockarr runs natively rather than in a container. In a container, its 
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-The installer asks before installing anything, then:
+The installer shows its plan and asks once, with the same progress, log and summary as on Linux. Then it:
 
 1. installs **Homebrew** if missing, then `git`, **Go** and **Node** (24+) if missing;
 2. installs and opens **Docker Desktop** (accept its terms the first time);
@@ -175,6 +192,8 @@ Settings come from environment variables on the `dockarr` service. Put them in `
 | `DOCKARR_DATABASE_URL` | *(empty)* | Leave empty to use SQLite in `DOCKARR_CONFIG_DIR`. PostgreSQL is planned but not supported yet |
 | `DOCKER_HOST` | Docker socket | Talk to a different Docker daemon |
 | `DOCKARR_HOME` (compose only) | `/opt/dockarr` | Host folder mounted at `/config` |
+| `DOCKARR_IMAGE` | `dockarr:local` | The image to run, e.g. `ghcr.io/empus/dockarr:v0.1.0`; `dockarr:local` is a source build. The installer sets it, and compose passes it into the container too |
+| `DOCKARR_BUILD` (installer only) | *(empty)* | `1` makes the installer build from source on upgrades (set by `--build` or a failed download) |
 
 ## HTTPS and passkeys
 
@@ -210,7 +229,7 @@ Passkeys (Touch ID, Face ID, Windows Hello, phone or security key) need dockarr 
 
 ## Upgrade
 
-Run the installer again. It fetches the newest release, rebuilds dockarr and restarts only dockarr:
+Run the installer again. It fetches the newest release, downloads its image (or rebuilds dockarr, if it was built from source) and restarts only dockarr. The summary shows the version change, such as `v0.1.0 → v0.2.0`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
@@ -218,7 +237,7 @@ curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bas
 
 Your data is kept, and the database is migrated automatically on start. The media stack is a separate compose project and keeps running throughout. If the new version would change how the stack is defined, dockarr shows the change for you to apply; it never applies it on its own. See [architecture](architecture.md#updating-dockarr-without-disrupting-the-stack).
 
-Without the installer: `cd ~/dockarr && git pull`, then on Linux `sudo docker compose -f deploy/compose.yaml up -d --build`, or on a Mac `make build` and `launchctl kickstart -k gui/$(id -u)/io.dockarr.dockarr`.
+Without the installer, on Linux: `cd ~/dockarr && git fetch --tags && git checkout vX.Y.Z`, set `DOCKARR_IMAGE=ghcr.io/empus/dockarr:vX.Y.Z` in `deploy/.env`, then `sudo docker compose -f deploy/compose.yaml pull dockarr` and `sudo docker compose -f deploy/compose.yaml up -d --no-build` (for a source build, `up -d --build`). On a Mac: check out the release, `make build`, then `launchctl kickstart -k gui/$(id -u)/io.dockarr.dockarr`.
 
 ## Uninstall
 
