@@ -62,6 +62,36 @@ type ShareUsage struct {
 	Total int64     // bytes
 }
 
+// ChatBot is one IRC bot. Config is its settings as JSON and Secrets a JSON
+// object of sealed values; both belong to the chat package, and stores keep
+// them as opaque text.
+type ChatBot struct {
+	ID      int64
+	Name    string
+	Enabled bool
+	Config  string
+	Secrets string
+	Updated time.Time
+}
+
+// ChatUser is one of a bot's users. Data is JSON owned by the chat package.
+type ChatUser struct {
+	ID     int64
+	BotID  int64
+	Handle string
+	Data   string
+}
+
+// ChatAudit is a command that changed something.
+type ChatAudit struct {
+	ID      int64
+	BotID   int64
+	Time    time.Time
+	Who     string
+	Command string
+	Result  string
+}
+
 // Store is implemented by every supported database engine.
 type Store interface {
 	// CountUsers returns how many accounts exist (0 means first-run setup).
@@ -119,6 +149,32 @@ type Store interface {
 	SaveShareUsage(ctx context.Context, u ShareUsage) error
 	// ShareUsageSince returns the days from since on, oldest first.
 	ShareUsageSince(ctx context.Context, since time.Time) ([]ShareUsage, error)
+
+	// ChatBots lists every IRC bot, by name.
+	ChatBots(ctx context.Context) ([]ChatBot, error)
+	// CreateChatBot adds a bot, or returns ErrExists if the name is taken
+	// (case-insensitively).
+	CreateChatBot(ctx context.Context, b ChatBot) (int64, error)
+	// UpdateChatBot replaces a bot's name, state, config and secrets. It
+	// returns ErrNotFound, or ErrExists if the new name is taken.
+	UpdateChatBot(ctx context.Context, b ChatBot) error
+	// DeleteChatBot removes a bot with its users and audit log, or returns
+	// ErrNotFound.
+	DeleteChatBot(ctx context.Context, id int64) error
+	// ChatUsers lists a bot's users, by handle.
+	ChatUsers(ctx context.Context, botID int64) ([]ChatUser, error)
+	// CreateChatUser adds a user to u.BotID, or returns ErrExists if the bot
+	// already has that handle (case-insensitively).
+	CreateChatUser(ctx context.Context, u ChatUser) (int64, error)
+	// UpdateChatUser replaces a user's handle and data. It returns
+	// ErrNotFound, or ErrExists if the new handle is taken.
+	UpdateChatUser(ctx context.Context, u ChatUser) error
+	// DeleteChatUser removes one of a bot's users, or returns ErrNotFound.
+	DeleteChatUser(ctx context.Context, botID, id int64) error
+	// AddChatAudit records a command, keeping each bot's newest 1000.
+	AddChatAudit(ctx context.Context, a ChatAudit) error
+	// ChatAuditLog returns a bot's newest records, newest first.
+	ChatAuditLog(ctx context.Context, botID int64, limit int) ([]ChatAudit, error)
 
 	// Backup writes a consistent copy of the whole database to a new file at
 	// path, while the app keeps running.

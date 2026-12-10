@@ -104,6 +104,7 @@ func Run(t *testing.T, s store.Store) {
 	settings(t, s)
 	shareUsage(t, s)
 	users(t, s, id)
+	chat(t, s)
 }
 
 func shareUsage(t *testing.T, s store.Store) {
