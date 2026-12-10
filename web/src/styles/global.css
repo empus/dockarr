@@ -12,6 +12,8 @@ body,
 }
 
 body {
+  /* Clear a landscape phone's notch (the page covers the screen: viewport-fit=cover). */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   background: var(--bg, Canvas); /* Canvas until the theme loads */
   color: var(--text);
   font: 400 var(--fs) / 1.5 var(--font-ui);

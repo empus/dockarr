@@ -445,6 +445,8 @@ Page-specific keys (lists, tabs, actions) are shown on their buttons and in tool
 
 On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Queue, Stats, Requests, Settings, Search; the pages whose services are off are left out, and Storage, Backups and Stack are reached through Search), the header keeps only the app count and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
 
+**Add it to your home screen** to open dockarr like an app, full screen with its own icon: on an iPhone or iPad, Safari → Share → **Add to Home Screen**; on Android, Chrome's menu → **Install app** (or **Add to Home screen**). It's the same web page, not an App Store app, and it needs your phone to reach dockarr as usual (your network or VPN). Android installs it properly only over HTTPS (dockarr's name on your [domain](#domain)); at `http://<ip>:8484` it adds a bookmark instead.
+
 - **Settings:** a menu at the top picks the step or section (with its status light), and DNS records show as stacked blocks instead of a table.
 - **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.
 - **Apps:** see *Table* or *Cards* above; on an app's page, resources and container details come first.

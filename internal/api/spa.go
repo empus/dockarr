@@ -26,6 +26,9 @@ func spaHandler(dist fs.FS) http.Handler {
 			http.ServeFileFS(w, r, dist, "index.html")
 			return
 		}
+		if strings.HasSuffix(path, ".webmanifest") {
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
 		if strings.HasPrefix(path, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
