@@ -88,7 +88,7 @@ This installs Homebrew, git, Go, Node and Docker Desktop if they're missing, bui
 
 </details>
 
-Then open `http://<machine>:8484` and create your admin account with the **setup code** the installer printed. **Settings** walks you through the rest.
+Then open `http://<machine>:8484` and create your admin account with the **setup code** the installer printed. dockarr then walks you through the rest in **Settings**.
 
 Run the same command again to upgrade. [Installation](docs/installation.md) covers manual installs, options, HTTPS and uninstalling.
 

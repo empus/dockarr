@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useDecideRequest, useRequests, type RequestFilter, type SeerrRequest } from '../../api/requests'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -8,6 +9,8 @@ import { Pager } from '../../components/ui/Pager'
 import { Segmented } from '../../components/ui/Segmented'
 import { formatAgo, formatCount } from '../../lib/format'
 import { MediaButton, MediaEye, PosterEye } from '../media/MediaButton'
+import { NotRunning } from '../apps/NotRunning'
+import { notRunning, useAppStates } from '../apps/useAppStates'
 import { useRole } from '../../api/useRole'
 import { RoleNote } from '../../components/ui/RoleNote'
 import styles from './RequestsPage.module.css'
@@ -56,10 +59,29 @@ function seasons(s: number[]) {
 export function RequestsPage() {
   const [filter, setFilter] = useState<RequestFilter>('pending')
   const [page, setPage] = useState(0)
-  const { data, error, isFetching } = useRequests(filter, page + 1)
+  const seerr = useAppStates(['seerr'])?.[0]
+  const { data, error, isFetching } = useRequests(filter, page + 1, seerr?.state === 'running')
   const decide = useDecideRequest()
   const { canOperate } = useRole()
   const [declining, setDeclining] = useState<SeerrRequest | null>(null)
+
+  if (seerr && seerr.state !== 'running')
+    return (
+      <>
+        <PageHeader eyebrow="Seerr" title="Requests" />
+        {seerr.state === 'off' ? (
+          <p className="muted">
+            Requests come from Seerr, which is turned off. Turn it on in{' '}
+            <Link to="/settings" search={{ step: 'services' }}>
+              Settings → Services
+            </Link>
+            .
+          </p>
+        ) : (
+          <NotRunning apps={notRunning([seerr])} />
+        )}
+      </>
+    )
 
   return (
     <>

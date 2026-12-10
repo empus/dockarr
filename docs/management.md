@@ -6,7 +6,7 @@ Every action has a button, and most have a keyboard shortcut shown on the button
 
 ## Signing in
 
-- **First visit:** create the admin account with the one-time **setup code** the installer printed. It's also in `setup-code` in the data folder (`sudo cat /opt/dockarr/setup-code`) until the account exists.
+- **First visit:** create the admin account with the one-time **setup code** the installer printed, and dockarr opens the setup wizard. The code is also in `setup-code` in the data folder (`sudo cat /opt/dockarr/setup-code`) until the account exists.
 - **Sessions** last 30 days per browser.
 - **Passkeys** (Touch ID, Face ID, Windows Hello, a phone or a security key) work at dockarr's address on your domain, or another HTTPS address ([setup](installation.md#https-and-passkeys)). Add them on the [Account](#account) page.
 - **Lockout:** 5 failed sign-ins from one address lock it out for 15 minutes.
@@ -29,7 +29,7 @@ The header on every page has search (`⌘K`), the running count, CPU, memory, tr
 
 ![Settings → VPN: the step's settings in stages, the live connection and its checks](images/settings.png)
 
-**Settings** (`g s`) sets up the whole stack, one step per part. Until setup is finished, **guided setup** walks through the steps in order; after that they're sections you can open any time.
+**Settings** (`g s`) sets up the whole stack, one step per part. Until setup is finished, **guided setup** walks through the steps in order; after that they're sections you can open any time. Pages that show an app's data (Downloads, Statistics, Requests) say when that app isn't running yet, with the way to start it, instead of an error.
 
 Each step explains what it does, asks for its settings in small stages, then runs its action (such as **Connect** or **Deploy and connect**) and **checks** it against the real host: green is OK, amber a warning, red a failure. A problem one of the step's buttons can fix shows that button under it. **Run checks** (`c`) works at any time, so Settings doubles as a health check.
 

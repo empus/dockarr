@@ -8,9 +8,10 @@ export type RequestFilter = 'pending' | 'all' | 'processing' | 'available' | 'fa
 const key = ['requests'] as const
 
 /** A page (from 1) of Seerr's requests, newest first. */
-export function useRequests(filter: RequestFilter, page: number) {
+export function useRequests(filter: RequestFilter, page: number, enabled = true) {
   return useQuery({
     queryKey: [...key, filter, page],
+    enabled,
     queryFn: () => unwrap(api.GET('/api/requests', { params: { query: { filter, page } } })),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,

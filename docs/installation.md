@@ -46,7 +46,7 @@ The installer shows its plan and asks once before going ahead. Then it:
 3. downloads that release's image for this machine (amd64 or arm64), or builds it with `--build`;
 4. starts dockarr, with its data in `/opt/dockarr`, and prints the address and a one-time **setup code**.
 
-Open `http://<machine>:8484` and create your admin account with the setup code, a username and a password (8 characters or more). Then open **Settings**, which walks you through the rest. Read [Before you start setup](#before-you-start-setup) first. Other people can have their own accounts later, as an admin, operator or viewer ([Users and roles](management.md#users-and-roles)).
+Open `http://<machine>:8484` and create your admin account with the setup code, a username and a password (8 characters or more). dockarr then opens **Settings**, which walks you through the rest. Read [Before you start setup](#before-you-start-setup) first. Other people can have their own accounts later, as an admin, operator or viewer ([Users and roles](management.md#users-and-roles)).
 
 Each step shows a spinner, then a tick and how long it took. If a step fails, the installer shows the end of its log and a hint. The full log is in `~/.local/state/dockarr/install.log`. See [installer options](#installer-options) to change the folders, pick a version or build from source.
 

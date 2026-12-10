@@ -7,6 +7,8 @@ import { Segmented } from '../../components/ui/Segmented'
 import tabStyles from '../../components/ui/Tabs.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
 import { formatDate } from '../../lib/format'
+import { NotRunning } from '../apps/NotRunning'
+import { notRunning, useAppStates } from '../apps/useAppStates'
 import { ActivityPanel } from './ActivityPanel'
 import { HistoryTab } from './HistoryTab'
 import { MediaTab } from './MediaTab'
@@ -41,7 +43,8 @@ export function StatsPage() {
   const range = rangeOf(search)
   const tab = search.tab ?? 'overview'
   const metric: Metric = search.metric ?? 'plays'
-  const summary = usePlexSummary(range)
+  const tautulli = notRunning(useAppStates(['tautulli']))
+  const summary = usePlexSummary(range, '', tautulli.length === 0)
 
   const go = (s: Partial<StatsSearch>) => navigate({ search: (old) => ({ ...old, ...s }) })
   const showTab = (id: StatsTab) => go({ tab: id === 'overview' ? undefined : id, user: undefined })
@@ -69,6 +72,14 @@ export function StatsPage() {
           </Link>
           , then set it up in the Plex step.
         </p>
+      </>
+    )
+
+  if (tautulli.length)
+    return (
+      <>
+        <PageHeader eyebrow="Plex · from Tautulli" title="Statistics" />
+        <NotRunning apps={tautulli} />
       </>
     )
 

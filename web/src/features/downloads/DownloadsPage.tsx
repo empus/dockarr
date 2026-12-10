@@ -1,5 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { isActive, useDownloadApps, useDownloads, type Download } from '../../api/downloads'
+import { NotRunning } from '../apps/NotRunning'
+import { notRunning, useAppStates } from '../apps/useAppStates'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Kbd } from '../../components/ui/Kbd'
 import { Segmented } from '../../components/ui/Segmented'
@@ -28,7 +30,11 @@ export function DownloadsPage() {
   const search = useSearch({ from: '/downloads' })
   const navigate = useNavigate({ from: '/downloads' })
   const apps = useDownloadApps()
-  const clientsOn = apps.qbit || apps.sab
+  // Apps that are on but not running get one explanation, not their errors.
+  const down = notRunning(useAppStates(['qbittorrent', 'sabnzbd', 'sonarr', 'radarr']))
+  const up = (id: string) => !down.some((a) => a.id === id)
+  const clientsOn = (apps.qbit && up('qbittorrent')) || (apps.sab && up('sabnzbd'))
+  const arrs = apps.arrs.filter(up)
   const snap = useDownloads(clientsOn)
   const tab: DownloadsTab = search.tab ?? 'active'
   const only: Protocol = search.only ?? 'all'
@@ -40,14 +46,15 @@ export function DownloadsPage() {
     .filter((d) => only === 'all' || (only === 'torrent') === (d.client === 'qbittorrent'))
   const seeding = items.filter((d) => !isActive(d))
   const vpn = Object.fromEntries((snap?.clients ?? []).map((c) => [c.id, c.vpn]))
-  const down = (snap?.clients ?? []).reduce((n, c) => n + c.down, 0)
-  const up = (snap?.clients ?? []).reduce((n, c) => n + c.up, 0)
+  const rateDown = (snap?.clients ?? []).reduce((n, c) => n + c.down, 0)
+  const rateUp = (snap?.clients ?? []).reduce((n, c) => n + c.up, 0)
 
   const tabs: { id: DownloadsTab; label: string; keys: string; count?: number; show: boolean }[] = [
     { id: 'active', label: 'Active', keys: 'a', count: snap && items.filter(isActive).length, show: clientsOn },
-    { id: 'seeding', label: 'Seeding', keys: 's', count: snap && seeding.length, show: apps.qbit },
-    { id: 'wanted', label: 'Wanted', keys: 'w', show: apps.arrs.length > 0 },
-    { id: 'recent', label: 'Recent', keys: 'r', show: apps.arrs.length > 0 },
+    { id: 'seeding', label: 'Seeding', keys: 's', count: snap && seeding.length, show: apps.qbit && up('qbittorrent') },
+    { id: 'wanted', label: 'Wanted', keys: 'w', show: arrs.length > 0 },
+    // Recent reads every app that's on, so it waits for all of them.
+    { id: 'recent', label: 'Recent', keys: 'r', show: arrs.length > 0 && arrs.length === apps.arrs.length },
   ]
   const shown = tabs.filter((t) => t.show)
   const showTab = (id: DownloadsTab) => go({ tab: id === 'active' ? undefined : id })
@@ -70,8 +77,16 @@ export function DownloadsPage() {
       </>
     )
 
+  if (apps.loaded && shown.length === 0)
+    return (
+      <>
+        <PageHeader title="Downloads" />
+        <NotRunning apps={down} />
+      </>
+    )
+
   const current = shown.find((t) => t.id === tab) ?? shown[0]
-  const wantedApp = search.app && apps.arrs.includes(search.app) ? search.app : apps.arrs[0]
+  const wantedApp = search.app && arrs.includes(search.app) ? search.app : arrs[0]
   return (
     <>
       <PageHeader
@@ -88,25 +103,28 @@ export function DownloadsPage() {
         actions={
           clientsOn && (
             <p className={styles.speed} aria-live="off">
-              <span>↓ {formatRate(down)}</span>
-              <span>↑ {formatRate(up)}</span>
+              <span>↓ {formatRate(rateDown)}</span>
+              <span>↑ {formatRate(rateUp)}</span>
             </p>
           )
         }
       />
 
+      <NotRunning apps={down} />
       {(snap?.clients ?? [])
-        .filter((c) => c.error)
+        .filter((c) => c.error && up(c.id))
         .map((c) => (
           <p key={c.id} role="alert" className="error">
             {c.name}: {c.error}
           </p>
         ))}
-      {(snap?.errors ?? []).map((e) => (
-        <p key={e} role="alert" className="error">
-          {e}
-        </p>
-      ))}
+      {(snap?.errors ?? [])
+        .filter((e) => !down.some((a) => e.startsWith(a.name + ': ')))
+        .map((e) => (
+          <p key={e} role="alert" className="error">
+            {e}
+          </p>
+        ))}
       {snap?.clients.find((c) => c.id === 'sabnzbd' && c.paused) && (
         <p className={styles.note}>SABnzbd's whole queue is paused. Resume it in SABnzbd.</p>
       )}
@@ -130,7 +148,7 @@ export function DownloadsPage() {
       <div className={styles.body} role="tabpanel">
         {current?.id === 'wanted' && wantedApp ? (
           <WantedTab
-            arrs={apps.arrs}
+            arrs={arrs}
             app={wantedApp}
             kind={search.kind ?? 'missing'}
             onChange={(v) => go(v.app ? { app: v.app } : { kind: v.kind === 'cutoff' ? 'cutoff' : undefined })}

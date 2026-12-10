@@ -31,9 +31,10 @@ export function useTautulliOn() {
 }
 
 /** Plays and watch time over a range, of everyone or one user. */
-export function usePlexSummary(range: StatsRange, user = '') {
+export function usePlexSummary(range: StatsRange, user = '', enabled = true) {
   return useQuery({
     queryKey: [...key, 'summary', range, user],
+    enabled,
     queryFn: () => unwrap(api.GET('/api/stats/summary', { params: { query: { ...query(range), user } } })),
     ...charts,
   })
