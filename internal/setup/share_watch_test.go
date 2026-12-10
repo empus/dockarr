@@ -187,3 +187,53 @@ func TestTidy(t *testing.T) {
 		t.Errorf("left %q, want %q", left, want)
 	}
 }
+
+// On Linux, a helper that never starts while Docker answers means the share
+// is holding Docker up: a failed check. If Docker doesn't answer either, the
+// check says nothing.
+func TestProbeNeverStarts(t *testing.T) {
+	shortProbes(t)
+	answers := true
+	s := newService(t, &fakeDocker{
+		// Stuck being created until dockarr gives up and kills docker run.
+		as: func([]string, string) (string, error) {
+			time.Sleep(2 * probeStart)
+			return "", errors.New("signal: killed")
+		},
+		other: func(args []string) (string, error) {
+			switch {
+			case args[0] == "ps", args[0] == "image":
+				return "", nil
+			case args[0] == "version" && answers:
+				return "29.1.0", nil
+			}
+			return "", errors.New("no answer")
+		},
+	})
+	e, err := s.env(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed, known := s.writeFails(context.Background(), e); !failed || !known {
+		t.Fatalf("Docker answers: failed %v, known %v", failed, known)
+	}
+	answers = false
+	if failed, known := s.writeFails(context.Background(), e); failed || known {
+		t.Fatalf("Docker doesn't answer: failed %v, known %v", failed, known)
+	}
+}
+
+// The clean-up removes only dockarr's helpers, and only ones stopped for a
+// while.
+func TestTidyHelpers(t *testing.T) {
+	var got []string
+	s := newService(t, &fakeDocker{other: func(args []string) (string, error) {
+		got = args
+		return "Deleted Containers:\nabc\ndef\n\nTotal reclaimed space: 0B\n", nil
+	}})
+	s.TidyHelpers(context.Background())
+	want := []string{"container", "prune", "--force", "--filter", "label=io.dockarr.helper", "--filter", "until=" + helperAge}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ran %q", got)
+	}
+}

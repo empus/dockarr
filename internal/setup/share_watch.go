@@ -49,8 +49,9 @@ var (
 // until it does.
 var errShareStuck = errors.New("the share isn't answering")
 
-// errProbeStart means Docker didn't start the check's helper in time, which
-// says nothing about the share.
+// errProbeStart means Docker didn't start the check's helper in time. While
+// Docker answers otherwise, the share is what holds it up: creating the
+// container checks the folder it mounts, and that waits for the NAS.
 var errProbeStart = errors.New("the write check's helper container didn't start")
 
 // stuckDetail explains a share or disk that stopped taking writes.
@@ -157,6 +158,9 @@ func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool) {
 		slog.Warn("self-heal: an earlier write check on the share still hasn't finished")
 		return true, true
 	}
+	if !s.mac() && !s.helperImage(ctx) {
+		return false, false
+	}
 	start := time.Now()
 	err := s.probeShare(ctx, nil, e)
 	took := time.Since(start).Round(time.Second)
@@ -165,7 +169,11 @@ func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool) {
 		slog.Warn("self-heal: a write check on the share didn't finish", "err", err)
 		return true, true
 	case errors.Is(err, errProbeStart):
-		slog.Warn("self-heal: skipped a write check on the share", "err", err)
+		if s.dockerAnswers(ctx) {
+			slog.Warn("self-heal: Docker answers but couldn't start the write check, so the share is holding it up", "err", err)
+			return true, true
+		}
+		slog.Warn("self-heal: skipped a write check on the share: Docker isn't answering", "err", err)
 		return false, false
 	case err != nil:
 		return false, false
@@ -173,6 +181,51 @@ func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool) {
 		slog.Info("self-heal: a write check on the share was slow", "took", took)
 	}
 	return false, true
+}
+
+// helperImage makes sure the helper image is here, downloading it if not, so
+// the check's time limits don't count a download.
+func (s *Service) helperImage(ctx context.Context) bool {
+	if _, err := s.docker.Run(ctx, nil, "image", "inspect", "--format", "{{.Id}}", host.HelperImage); err == nil {
+		return true
+	}
+	pctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	if _, err := s.docker.Run(pctx, nil, "pull", host.HelperImage); err != nil {
+		slog.Warn("self-heal: skipped a write check on the share: can't download the helper image", "err", err)
+		return false
+	}
+	return true
+}
+
+// dockerAnswers reports whether Docker replies within 10 seconds.
+func (s *Service) dockerAnswers(ctx context.Context) bool {
+	tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := s.docker.Run(tctx, nil, "version", "--format", "{{.Server.Version}}")
+	return err == nil
+}
+
+// helperAge is how long a stopped helper container stays before TidyHelpers
+// removes it, so one that's only starting is left alone.
+const helperAge = "10m"
+
+// TidyHelpers removes dockarr's helper containers (labelled io.dockarr.helper)
+// that aren't running: ones Docker created but never started, because
+// creating them waited on a stalled share until dockarr gave up (--rm removes
+// only containers that ran), or that exited and weren't removed.
+func (s *Service) TidyHelpers(ctx context.Context) {
+	tctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	out, err := s.docker.Run(tctx, nil, "container", "prune", "--force",
+		"--filter", "label=io.dockarr.helper", "--filter", "until="+helperAge)
+	if err != nil {
+		slog.Warn("self-heal: remove dockarr's stopped helper containers", "err", err)
+		return
+	}
+	if n := strings.Count(strings.TrimSpace(strings.SplitN(out, "Total reclaimed", 2)[0]), "\n"); n > 0 {
+		slog.Info("self-heal: removed dockarr's stopped helper containers", "count", n)
+	}
 }
 
 // WatchShare checks every few minutes that the share takes writes. A NAS can
