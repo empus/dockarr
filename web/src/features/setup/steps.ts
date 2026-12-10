@@ -53,7 +53,7 @@ export const stepConfig: Record<string, StepConfig> = {
         'Media on this machine?',
         'a separate disk is still best, but a folder on the media disk works too, e.g. next to the torrents folder.',
       ],
-      ['Prepare folder', 'creates incomplete/ in it for qBittorrent.'],
+      ['Prepare folder', 'creates incomplete/ in it for qBittorrent, and usenet/ for SABnzbd. Folders already there are left alone.'],
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
     forms: [{ title: 'Your scratch disk', global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'] }],
