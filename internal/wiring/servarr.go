@@ -102,21 +102,25 @@ func (r *run) ifRunning(ctx context.Context, out io.Writer, id string, fn func()
 // adds it: Sonarr and Radarr refuse a client they can't connect to, and
 // wiring often runs just after the client was started or recreated.
 func (r *run) clientUp(ctx context.Context, out io.Writer, id string) error {
+	return r.ready(ctx, out, r.name(id), func() error { return r.answers(ctx, id) })
+}
+
+// answers reports whether an app's web UI answers at all: any response,
+// even a login page or a 403, means it's up.
+func (r *run) answers(ctx context.Context, id string) error {
 	base, err := r.locate(id)
 	if err != nil {
 		return err
 	}
-	return r.ready(ctx, out, r.name(id), func() error {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/", nil)
-		if err != nil {
-			return err
-		}
-		res, err := r.HTTP.Do(req)
-		if err == nil {
-			res.Body.Close() // any answer, even a login page or 403, means it's up
-		}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/", nil)
+	if err != nil {
 		return err
-	})
+	}
+	res, err := r.HTTP.Do(req)
+	if err == nil {
+		res.Body.Close()
+	}
+	return err
 }
 
 func (r *run) rootFolder(ctx context.Context, out io.Writer, a api, root string) error {

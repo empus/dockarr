@@ -140,6 +140,7 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | qBittorrent's port | Not the forwarded port on the VPN's interface | Sets it |
 | Stalled torrents | No working tracker | Re-announces: at once after the VPN recovers, else every 30 minutes |
 | Sonarr, Radarr | A working qBittorrent or indexer is on backoff | Tests it, which clears the backoff |
+| Download clients | After the Apps step is done, qBittorrent or SABnzbd is missing from Sonarr or Radarr (it was down while the apps were connected, or was removed there) and is answering | Adds it back, at most every 10 minutes. To stop it, turn that client off in the stack |
 | Prowlarr | A tracker is on backoff | Tests it every 6 hours; stops after a failed sign-in, so the account isn't locked |
 | Imports that already happened | A finished download Sonarr or Radarr keeps trying to import, though it finds nothing to import (its folder is gone) and every episode (or the film) it was for is in the library: usually one it moved into the library while restarting | Takes it off that app's queue, so it stops logging errors. Nothing is blocklisted or searched for, and the download client and its files are left alone |
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |

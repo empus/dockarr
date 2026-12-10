@@ -24,6 +24,13 @@ func (s *Service) Connect(ctx context.Context, w io.Writer) error {
 	return errors.Join(s.Wire(ctx, w), s.SyncQbit(ctx, w))
 }
 
+// Wired reports whether the Apps step is done, so the apps were connected
+// once and self-heal may restore what wiring set.
+func (s *Service) Wired(ctx context.Context) bool {
+	v, _ := s.stored(ctx, doneKey("apps"))
+	return v == "true"
+}
+
 // Unsent reports whether settings changed since dockarr last sent them to
 // the apps. Before setup first connects them, it reports false; after, an
 // install from before dockarr noted what it sent counts as changed.

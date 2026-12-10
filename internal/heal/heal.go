@@ -100,7 +100,7 @@ func (j *Job) Once(ctx context.Context) bool {
 	j.watchImports(ctx)
 	j.clearImported(ctx)
 	qbitOK := j.setup.Heal(ctx, j.note)
-	j.wirer.Heal(ctx, qbitOK, j.note)
+	j.wirer.Heal(ctx, qbitOK, j.setup.Wired(ctx), j.note)
 	j.housekeep(ctx)
 	j.mu.Lock()
 	j.lastRun = time.Now()

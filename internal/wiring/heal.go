@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -51,9 +52,11 @@ func (h *healState) due(key string, every time.Duration) bool {
 
 // Heal is the apps' part of the self-heal job (see the package comment of
 // heal): it re-tests what Sonarr, Radarr and Prowlarr have put on backoff
-// once its dependency works, turns on new Live TV channels, and has Plex
-// scan for requests already on disk (plex_scan.go). qbitOK says qBittorrent's API answers.
-func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string, ok bool)) {
+// once its dependency works, adds back a download client missing from
+// Sonarr or Radarr once the apps were connected (wired), turns on new Live
+// TV channels, and has Plex scan for requests already on disk
+// (plex_scan.go). qbitOK says qBittorrent's API answers.
+func (w *Wirer) Heal(ctx context.Context, qbitOK, wired bool, note func(app, msg string, ok bool)) {
 	r, err := w.start(ctx, nil)
 	if err != nil {
 		return
@@ -73,6 +76,9 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string
 		var health []struct{ Source, Message string }
 		if err != nil || a.get(ctx, "/health", &health) != nil {
 			continue
+		}
+		if wired {
+			r.healClients(ctx, a, id, qbitOK, note)
 		}
 		tested := false
 		for _, h := range health {
@@ -94,6 +100,41 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string
 	}
 	r.healChannels(ctx, note)
 	r.scanWaiting(ctx, note)
+}
+
+// healClients adds qBittorrent or SABnzbd back to Sonarr or Radarr when it's
+// missing there: never added, because it was down while the apps were
+// connected, or removed by hand. It's tried only while the client answers,
+// at most every 10 minutes.
+func (r *run) healClients(ctx context.Context, a api, app string, qbitOK bool, note func(string, string, bool)) {
+	var list []provider
+	if a.get(ctx, "/downloadclient", &list) != nil {
+		return
+	}
+	cfg := arrs[app]
+	for _, c := range []struct {
+		id, impl string
+		up       func() bool
+		add      func() error
+	}{
+		{"qbittorrent", "QBittorrent", func() bool { return qbitOK }, func() error {
+			return upsert(ctx, io.Discard, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) {
+				r.qbitClient(p, cfg.field, r.cfg.Global[cfg.category])
+			})
+		}},
+		{sabnzbd, "Sabnzbd", func() bool { return r.running(ctx, sabnzbd) && r.answers(ctx, sabnzbd) == nil }, func() error {
+			return r.sabClient(ctx, io.Discard, a, cfg)
+		}},
+	} {
+		if !r.enabled(c.id) || find(list, c.impl) != nil || !c.up() || !r.healed.due(app+"/addclient/"+c.id, clientEvery) {
+			continue
+		}
+		if err := c.add(); err != nil {
+			note(r.name(app), fmt.Sprintf("has no %s download client, and adding it back failed (%s); trying again in %s", r.name(c.id), reason(err), clientEvery), false)
+		} else {
+			note(r.name(app), fmt.Sprintf("had no %s download client, so dockarr added it back", r.name(c.id)), true)
+		}
+	}
 }
 
 // retest tests, once per interval, each provider that a health message names

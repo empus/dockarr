@@ -93,7 +93,7 @@ func TestHeal(t *testing.T) {
 	var notes []string
 	note := func(app, msg string, ok bool) { notes = append(notes, app+": "+msg) }
 
-	w.Heal(ctx, true, note)
+	w.Heal(ctx, true, true, note)
 	// Sonarr re-tests qBittorrent and FileList, but not Other: it's still failing in Prowlarr.
 	if got := strings.Join(sonarr.took(), ","); got != "qBittorrent,FileList.io (Prowlarr)" {
 		t.Errorf("Sonarr tested %q", got)
@@ -105,17 +105,53 @@ func TestHeal(t *testing.T) {
 		t.Errorf("login failure note = %q", first)
 	}
 
-	w.Heal(ctx, true, note) // within the intervals: nothing again
+	w.Heal(ctx, true, true, note) // within the intervals: nothing again
 	if got := append(sonarr.took(), prowlarr.took()...); len(got) > 0 {
 		t.Errorf("tested again too soon: %q", got)
 	}
 
 	w.healed.tried = nil // the intervals have passed
-	w.Heal(ctx, false, note)
+	w.Heal(ctx, false, true, note)
 	if got := strings.Join(sonarr.took(), ","); got != "FileList.io (Prowlarr)" {
 		t.Errorf("with qBittorrent down, Sonarr tested %q (not the download client)", got)
 	}
 	if got := prowlarr.took(); len(got) > 0 {
 		t.Errorf("Prowlarr tested %q again after a failed login", got)
+	}
+}
+
+func TestHealClients(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	cat, _ := catalog.Load()
+	st, _ := sqlite.Open(ctx, filepath.Join(dir, "t.db"))
+	defer st.Close()
+	box, _ := secrets.Open(filepath.Join(dir, "secret.key"))
+	stk := stack.NewManager(st, box, cat, stack.Paths{Dir: dir, AppData: dir}, noRunner{})
+	off := false
+	for _, id := range []string{"radarr", "prowlarr"} {
+		stk.UpdateService(ctx, id, &off, nil)
+	}
+	cfg, _ := stk.Config(ctx)
+	son := newFakeArr(cfg.Services["sonarr"].Values["api_key"])
+	srv := httptest.NewServer(son)
+	defer srv.Close()
+	stk.UpdateService(ctx, "sonarr", nil, map[string]string{"port_8989": srv.URL[strings.LastIndex(srv.URL, ":")+1:]})
+	w := New(stk, fakeDocker{})
+	w.HostAddr = "127.0.0.1"
+	var notes []string
+	note := func(app, msg string, ok bool) { notes = append(notes, app+": "+msg) }
+
+	w.Heal(ctx, true, false, note) // the apps were never connected: leave them
+	w.Heal(ctx, false, true, note) // qBittorrent down: wait for it
+	if dc := son.providers["downloadclient"]; len(dc) != 0 {
+		t.Fatalf("added %v before the apps were connected, or with qBittorrent down", dc)
+	}
+	w.Heal(ctx, true, true, note)
+	if dc := son.providers["downloadclient"]; len(dc) != 1 || dc[0].field("tvCategory") != "tv" {
+		t.Errorf("download clients = %v", dc)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "added it back") {
+		t.Errorf("notes = %q", notes)
 	}
 }
