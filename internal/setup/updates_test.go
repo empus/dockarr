@@ -13,6 +13,7 @@ import (
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/registry"
+	"github.com/empus/dockarr/internal/store"
 )
 
 // An update is found, sent once, applied after a backup, and rolled back to
@@ -53,6 +54,9 @@ func TestUpdateAndRollback(t *testing.T) {
 	s.CheckUpdates(ctx)
 	if posts != 1 {
 		t.Errorf("sent %d notifications for one new version, want 1", posts)
+	}
+	if ev, _ := s.store.Events(ctx, store.EventQuery{Kinds: []string{store.EventUpdate}}); len(ev) != 1 || ev[0].App != "Sonarr" {
+		t.Errorf("update events = %+v, want one for Sonarr", ev)
 	}
 	if _, err := s.PrepareUpdate("sonarr", "5.0.0.1-develop"); err == nil {
 		t.Error("accepted a tag the check didn't find")

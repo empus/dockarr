@@ -17,6 +17,7 @@ Every action has a button, and most have a keyboard shortcut shown on the button
 
 The landing page (`g o`) shows at a glance:
 
+- **Updates available:** a banner when the last check found newer versions of the apps or of dockarr, with **Update all** and **Update dockarr…** for admins.
 - **Headline numbers:** apps running, the apps' and the machine's CPU and memory, and network traffic. Cards turn amber or red when they stay busy.
 - **Status cards:** the VPN (exit IP, location, forwarded port), the media share (how full, and when it'll be full), the NAS's health, downloads, and public access to Seerr.
 - **Needs attention:** the problems and warnings open now (see [Events](#events)); hidden when there are none.
@@ -98,9 +99,9 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 **Apps** (`g a`) lists every container with its status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`.
 
-**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you. Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: the new versions download first while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
+**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: the new versions download first while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
 
-**Updating dockarr:** when a new release is out, **Update dockarr…** installs it (on Linux, installed from the release image). Only dockarr restarts; your apps keep running. Otherwise, run the installer again.
+**Updating dockarr:** when a new release is out, **Update dockarr…** (here or on the Overview) installs it (on Linux, installed from the release image). Only dockarr restarts; your apps keep running. Otherwise, run the installer again.
 
 ![Sonarr's page: live logs, resources and an update waiting](images/app.png)
 
@@ -119,7 +120,7 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 **Events** (`g e`, or the bell) is dockarr's event log, kept for 90 days:
 
 - **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes). Each closes by itself once it's over. Operators can **Dismiss** one, which hides it until it's reported again.
-- **All:** everything reported, open or over, with what self-heal repaired.
+- **All:** everything reported, open or over, with what self-heal repaired and the new versions found.
 - **Changes** (admins): what each person changed in dockarr (an action, its address, and whether it worked), never what they typed.
 
 Pick an app, or click its name on a line, to see only its events. Opening the page clears the bell. Apps with open problems or warnings get a badge on the Overview, Apps and Stack pages.

@@ -6,14 +6,11 @@ import { TaskDialog } from '../tasks/TaskDialog'
 import { useRole } from '../../api/useRole'
 import styles from './AppsPage.module.css'
 
+type Self = NonNullable<Updates['dockarr']>
+
 /** A newer release of dockarr itself, with Update dockarr where it can
  *  update itself (or what to do instead), and how the last update went. */
 export function SelfUpdate({ updates }: { updates?: Updates }) {
-  const update = useUpdateDockarr()
-  const refresh = useRefreshUpdates()
-  const [confirm, setConfirm] = useState(false)
-  const { canAdmin } = useRole()
-  const [task, setTask] = useState<string | null>(null)
   const self = updates?.dockarr
   const log = updates?.selfLog ?? []
   if (!self && log.length === 0) return null
@@ -25,18 +22,7 @@ export function SelfUpdate({ updates }: { updates?: Updates }) {
           <span>
             <strong>dockarr {self.latest}</strong> is out (you have {self.current}).
           </span>
-          {!canAdmin ? null : self.auto ? (
-            <Button size="sm" variant="primary" onClick={() => setConfirm(true)} disabled={update.isPending}>
-              Update dockarr…
-            </Button>
-          ) : (
-            <span className="muted">{self.how}</span>
-          )}
-          {update.error && (
-            <span role="alert" className="error">
-              {update.error.message}
-            </span>
-          )}
+          <UpdateDockarr self={self} />
         </p>
       )}
       {log.length > 0 && (
@@ -45,11 +31,35 @@ export function SelfUpdate({ updates }: { updates?: Updates }) {
           <pre className={`mono ${styles.log}`}>{log.join('\n')}</pre>
         </details>
       )}
+    </div>
+  )
+}
+
+/** Update dockarr… for admins, with its confirmation and progress, or
+ *  what to do instead where dockarr can't update itself. */
+export function UpdateDockarr({ self }: { self: Self }) {
+  const update = useUpdateDockarr()
+  const refresh = useRefreshUpdates()
+  const { canAdmin } = useRole()
+  const [confirm, setConfirm] = useState(false)
+  const [task, setTask] = useState<string | null>(null)
+  if (!canAdmin) return null
+  if (!self.auto) return <span className="muted">{self.how}</span>
+  return (
+    <>
+      <Button size="sm" variant="primary" onClick={() => setConfirm(true)} disabled={update.isPending}>
+        Update dockarr…
+      </Button>
+      {update.error && (
+        <span role="alert" className="error">
+          {update.error.message}
+        </span>
+      )}
       <ConfirmDialog
         open={confirm}
-        title={`Update dockarr to ${self?.latest}?`}
+        title={`Update dockarr to ${self.latest}?`}
         confirmLabel="Update"
-        onConfirm={() => self && update.mutate(self.latest, { onSuccess: setTask })}
+        onConfirm={() => update.mutate(self.latest, { onSuccess: setTask })}
         onClose={() => setConfirm(false)}
       >
         <p className="muted">
@@ -58,6 +68,6 @@ export function SelfUpdate({ updates }: { updates?: Updates }) {
         </p>
       </ConfirmDialog>
       <TaskDialog taskId={task} title="Update dockarr" onClose={() => setTask(null)} onDone={() => refresh()} />
-    </div>
+    </>
   )
 }

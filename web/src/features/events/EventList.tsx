@@ -11,6 +11,7 @@ const kinds: Record<StackEvent['kind'], [Tone, string]> = {
   fixed: ['ok', 'Fixed'],
   repair: ['ok', 'Repaired'],
   action: ['info', 'Change'],
+  update: ['info', 'Update'],
 }
 
 function when(iso: string) {
@@ -30,7 +31,10 @@ export function EventList({ events, onApp }: { events: StackEvent[]; onApp?: (ap
         const app = e.app || 'dockarr'
         return (
           <li key={e.id} className={styles.item}>
-            <Led tone={e.open || e.kind === 'action' ? tone : 'off'} label={e.open ? `${label}, open` : label} />
+            <Led
+              tone={e.open || e.kind === 'action' || e.kind === 'update' ? tone : 'off'}
+              label={e.open ? `${label}, open` : label}
+            />
             <time className={styles.time} dateTime={e.time}>
               {when(e.time)}
             </time>

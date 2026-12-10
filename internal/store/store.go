@@ -99,6 +99,7 @@ const (
 	EventFixed   = "fixed"   // a problem is over
 	EventRepair  = "repair"  // dockarr repaired something by itself
 	EventAction  = "action"  // someone changed something
+	EventUpdate  = "update"  // a newer version of an app or dockarr is out
 )
 
 // Event is something that happened in the stack, or that someone did.

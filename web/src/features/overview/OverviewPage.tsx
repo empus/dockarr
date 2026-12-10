@@ -20,6 +20,7 @@ import { DownloadsSummary } from './DownloadsSummary'
 import { AttentionPanel } from './AttentionPanel'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
+import { UpdatesBanner } from './UpdatesBanner'
 import { StorageSummary } from './StorageSummary'
 import { TunnelSummary } from './TunnelSummary'
 import { VpnSummary } from './VpnSummary'
@@ -103,6 +104,8 @@ export function OverviewPage() {
           </div>
         </section>
       )}
+
+      <UpdatesBanner />
 
       {stepsLeft > 0 && (
         <p className={styles.setup}>

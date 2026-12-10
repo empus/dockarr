@@ -2327,7 +2327,8 @@
               "warning",
               "fixed",
               "repair",
-              "action"
+              "action",
+              "update"
             ],
             "type": "string"
           },
@@ -9638,7 +9639,7 @@
     },
     "/api/events": {
       "get": {
-        "description": "open: problems and warnings not over yet; all: everything the apps and dockarr reported; actions: what people changed (admins only). Events are kept 90 days.",
+        "description": "open: problems and warnings not over yet; all: everything the apps and dockarr reported, and new versions; actions: what people changed (admins only). Events are kept 90 days.",
         "operationId": "list-events",
         "parameters": [
           {

@@ -19,7 +19,7 @@ type eventView struct {
 	ID      int64     `json:"id"`
 	Time    time.Time `json:"time" doc:"When it last happened"`
 	App     string    `json:"app" doc:"The app's name, or empty for dockarr itself"`
-	Kind    string    `json:"kind" enum:"problem,warning,fixed,repair,action"`
+	Kind    string    `json:"kind" enum:"problem,warning,fixed,repair,action,update"`
 	Message string    `json:"message"`
 	Actor   string    `json:"actor,omitempty" doc:"Who did it, for actions"`
 	Count   int       `json:"count" doc:"How many times it happened (repeats within 6 hours are merged)"`
@@ -42,7 +42,7 @@ type eventStatus struct {
 // eventViews are the Events page's lists: each one's kinds.
 var eventViews = map[string][]string{
 	"open":    {store.EventProblem, store.EventWarning},
-	"all":     {store.EventProblem, store.EventWarning, store.EventFixed, store.EventRepair},
+	"all":     {store.EventProblem, store.EventWarning, store.EventFixed, store.EventRepair, store.EventUpdate},
 	"actions": {store.EventAction},
 }
 
@@ -52,7 +52,7 @@ func (s *Server) registerEvents() {
 	register(s, viewer, huma.Operation{
 		OperationID: "list-events", Method: http.MethodGet, Path: "/api/events", Tags: tags,
 		Summary:     "The event log, newest first",
-		Description: "open: problems and warnings not over yet; all: everything the apps and dockarr reported; actions: what people changed (admins only). Events are kept 90 days.",
+		Description: "open: problems and warnings not over yet; all: everything the apps and dockarr reported, and new versions; actions: what people changed (admins only). Events are kept 90 days.",
 	}, func(ctx context.Context, in *struct {
 		View   string `query:"view" enum:"open,all,actions" default:"open"`
 		App    string `query:"app" maxLength:"64"`

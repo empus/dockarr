@@ -11,7 +11,7 @@ import styles from './EventsPage.module.css'
 
 const intro: Record<View, string> = {
   open: "What's wrong now: apps that keep restarting or fail their health check, what dockarr couldn't fix, and the problems and warnings Sonarr, Radarr, Prowlarr and SABnzbd report. Each closes by itself once it's over.",
-  all: 'Everything the apps and dockarr reported in the last 90 days, open or over, with what dockarr repaired by itself.',
+  all: 'Everything the apps and dockarr reported in the last 90 days, open or over, with what dockarr repaired by itself and the new versions it found.',
   actions: 'What people changed in dockarr, and whether it worked, in the last 90 days.',
 }
 

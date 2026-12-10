@@ -699,7 +699,7 @@ export interface paths {
         };
         /**
          * The event log, newest first
-         * @description open: problems and warnings not over yet; all: everything the apps and dockarr reported; actions: what people changed (admins only). Events are kept 90 days.
+         * @description open: problems and warnings not over yet; all: everything the apps and dockarr reported, and new versions; actions: what people changed (admins only). Events are kept 90 days.
          */
         get: operations["list-events"];
         put?: never;
@@ -2605,7 +2605,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "problem" | "warning" | "fixed" | "repair" | "action";
+            kind: "problem" | "warning" | "fixed" | "repair" | "action" | "update";
             message: string;
             /** @description A problem or warning that isn't over yet */
             open: boolean;

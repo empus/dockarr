@@ -114,7 +114,7 @@ Then enter `/scratch` in Settings → Scratch disk. **Prepare folder** creates `
 
 ## Upgrade
 
-On Linux with the release image, use **Update dockarr…** on the Apps page when a new version shows there. Or, on any install, run the installer again:
+On Linux with the release image, use **Update dockarr…** on the Overview or Apps page when a new version shows there. Or, on any install, run the installer again:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash

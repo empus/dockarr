@@ -152,10 +152,18 @@ func (s *Service) notifyUpdates(ctx context.Context, found []Update) {
 		}
 	}
 	var lines []string
+	apps := false
 	for _, u := range found {
-		if sent[u.App] != u.Latest {
-			sent[u.App] = u.Latest
-			lines = append(lines, fmt.Sprintf("%s: %s → %s", s.AppName(u.App), u.Current, u.Latest))
+		if sent[u.App] == u.Latest {
+			continue
+		}
+		sent[u.App] = u.Latest
+		apps = apps || u.App != "dockarr"
+		line := fmt.Sprintf("%s: %s → %s", s.AppName(u.App), u.Current, u.Latest)
+		lines = append(lines, line)
+		e := store.Event{App: s.AppName(u.App), Kind: store.EventUpdate, Source: "updates", Message: "New version: " + u.Current + " → " + u.Latest}
+		if _, _, err := s.store.AddEvent(ctx, e, 0); err != nil {
+			slog.Warn("update not stored in the event log", "err", err)
 		}
 	}
 	if len(lines) == 0 {
@@ -163,7 +171,11 @@ func (s *Service) notifyUpdates(ctx context.Context, found []Update) {
 	}
 	raw, _ := json.Marshal(sent)
 	_ = s.store.SaveSettings(ctx, []store.Setting{{Key: notifiedKey, Value: string(raw)}}, nil)
-	text := strings.Join(lines, "\n") + "\nUpdate them on their app pages; dockarr backs each one up first."
+	how := "\nUpdate dockarr on its Overview or Apps page."
+	if apps {
+		how = "\nUpdate them on dockarr's Overview or Apps page with Update all, or one at a time on each app's page. dockarr backs each app up first."
+	}
+	text := strings.Join(lines, "\n") + how
 	if err := s.Notify(ctx, notify.Message{Kind: notify.Update, Title: "Updates available", Text: text}); err != nil {
 		slog.Warn("notification not sent", "err", err)
 	}

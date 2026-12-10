@@ -90,3 +90,14 @@
 .line {
   flex-basis: 100%;
 }
+
+.banner {
+  margin: -6px 0 18px;
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
