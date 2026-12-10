@@ -43,7 +43,9 @@ export function BackupsPage() {
     v('backup_daily') === 'true'
       ? `Daily at ${v('backup_hour')}:00, keeping ${v('backup_keep')} of each app's.`
       : 'No daily backup: only when you back up now.',
-    v('backup_share') === 'true' ? `Copied to ${v('backup_share_dir')} on the data share.` : 'Not copied to the share.',
+    v('backup_share') === 'true'
+      ? `Copied to ${v('backup_share_dir')} on the data share${v('backup_encrypt') === 'true' ? ', encrypted' : ''}.`
+      : 'Not copied to the share.',
   ].join(' ')
 
   return (
