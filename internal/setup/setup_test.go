@@ -507,3 +507,30 @@ func TestNameClashes(t *testing.T) {
 		t.Errorf("Plex here = %+v", h)
 	}
 }
+
+// The stack's own Plex, on the host's network, listening on 32400 isn't a
+// clash; something else there while it isn't running is.
+func TestPortClashHostNetwork(t *testing.T) {
+	ctx := context.Background()
+	ps := "plex\t\n"
+	s := newService(t, &fakeDocker{
+		shell: func(string) (string, error) {
+			return "  sl  local_address rem_address   st\n   0: 00000000:7E90 00000000:0000 0A 0\n", nil
+		},
+		other: func(args []string) (string, error) {
+			if args[0] == "ps" && args[1] == "--filter" {
+				return ps, nil
+			}
+			return "", nil
+		},
+	})
+	on := true
+	s.stack.UpdateService(ctx, "plex", &on, nil)
+	if cs, err := s.portClashes(ctx, nil, nil); err != nil || len(cs) != 0 {
+		t.Errorf("with the stack's Plex running: %+v %v", cs, err)
+	}
+	ps = ""
+	if cs, _ := s.portClashes(ctx, nil, nil); len(cs) != 1 || cs[0].Port != 32400 || cs[0].Free != 0 {
+		t.Errorf("with something else on 32400: %+v", cs)
+	}
+}

@@ -68,10 +68,16 @@ func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([
 	if err != nil {
 		return nil, err
 	}
-	ours := map[string]bool{} // published by the stack's own containers
-	ps, _ := s.docker.Run(ctx, w, "ps", "--filter", "label=com.docker.compose.project="+stack.Project, "--format", "{{.Ports}}")
-	for _, m := range publishedPort.FindAllStringSubmatch(ps, -1) {
-		ours[m[1]+"/"+m[2]] = true
+	ours := map[string]bool{}    // published by the stack's running containers
+	running := map[string]bool{} // the stack's running services
+	ps, _ := s.docker.Run(ctx, w, "ps", "--filter", "label=com.docker.compose.project="+stack.Project,
+		"--format", `{{.Label "com.docker.compose.service"}}`+"\t{{.Ports}}")
+	for _, line := range strings.Split(ps, "\n") {
+		id, ports, _ := strings.Cut(line, "\t")
+		running[id] = true
+		for _, m := range publishedPort.FindAllStringSubmatch(ports, -1) {
+			ours[m[1]+"/"+m[2]] = true
+		}
 	}
 	taken := map[int]bool{} // every enabled service's host ports
 	var mine []portClash
@@ -81,8 +87,8 @@ func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([
 			continue
 		}
 		for _, p := range mf.Ports {
-			if p.WithoutVPN && stack.Routed(&mf, cfg) {
-				continue
+			if p.WithoutVPN && stack.Routed(&mf, cfg) || mf.HostNetwork && running[mf.ID] {
+				continue // not published, or the stack's own app on the host's network listens there
 			}
 			c := portClash{ID: mf.ID, Key: catalog.PortKey(p), protos: p.Protocols()}
 			c.Port, _ = strconv.Atoi(sc.Values[c.Key])
