@@ -3,6 +3,7 @@ package setup
 import (
 	"context"
 	"strings"
+	"time"
 )
 
 // downAfter is how many heal rounds in a row (a minute apart) an app must
@@ -49,12 +50,12 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 		case why != "":
 			s.appsDown[id]++
 			if s.appsDown[id] == downAfter {
-				note(s.appName(id), why, false)
+				note(s.AppName(id), why, false)
 			}
 		case strings.Contains(status, "(health: starting)"):
 			// not known yet
 		case state == "running" && was >= downAfter:
-			note(s.appName(id), "Working again.", true)
+			note(s.AppName(id), "Working again.", true)
 			delete(s.appsDown, id)
 		default:
 			delete(s.appsDown, id)
@@ -62,8 +63,8 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 	}
 }
 
-// appName is a service's name for people, e.g. "qBittorrent".
-func (s *Service) appName(id string) string {
+// AppName is a service's name for people, e.g. "qBittorrent".
+func (s *Service) AppName(id string) string {
 	if id == gluetun {
 		return "The VPN"
 	}
@@ -71,4 +72,17 @@ func (s *Service) appName(id string) string {
 		return m.Name
 	}
 	return id
+}
+
+// Location is the stack's time zone setting, or UTC.
+func (s *Service) Location(ctx context.Context) *time.Location {
+	e, err := s.env(ctx)
+	if err != nil {
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(e.global("tz"))
+	if err != nil {
+		return time.UTC
+	}
+	return loc
 }

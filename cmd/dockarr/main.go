@@ -30,6 +30,7 @@ import (
 	"github.com/empus/dockarr/internal/api"
 	"github.com/empus/dockarr/internal/auth"
 	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/chat"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
 	"github.com/empus/dockarr/internal/downloads"
@@ -42,12 +43,21 @@ import (
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/store/sqlite"
 	"github.com/empus/dockarr/internal/tasks"
+	"github.com/empus/dockarr/internal/tautulli"
 	"github.com/empus/dockarr/internal/wiring"
 	"github.com/empus/dockarr/web"
 )
 
-// version is set at build time with -ldflags "-X main.version=…".
-var version = "dev"
+// version, commit and committed (the commit's date, RFC 3339) are set at
+// build time with -ldflags "-X main.version=…": by make and by the image build.
+var version, commit, committed = "dev", "", ""
+
+// build is what dockarr was built from, as the IRC bots' version command shows it.
+func build() chat.Build {
+	b := chat.Build{Commit: commit, Started: time.Now()}
+	b.Committed, _ = time.Parse(time.RFC3339, committed)
+	return b
+}
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "openapi" {
@@ -138,6 +148,12 @@ func run() error {
 	stk.Preflight = wizard.Preflight
 	hub := downloads.New(wirer.Access)
 	healer := heal.New(wizard, wirer, hub)
+	seerr := requests.New(wirer.Access)
+	chatSys := &chatSystem{docker: dc, setup: wizard, wirer: wirer, healer: healer,
+		tautulli: tautulli.New(func(ctx context.Context) (string, string, error) { return wirer.Endpoint(ctx, "tautulli") })}
+	bots := chat.New(chat.Deps{Store: st, Box: box, Version: version, Build: build(), Notify: wizard.Notify,
+		Downloads: hub, Seerr: seerr, System: chatSys})
+	wizard.Alerts = bots.Alert
 	go healer.Run(ctx)
 	go wizard.RunBackups(ctx)
 	go wizard.RunUpdateChecks(ctx)
@@ -149,11 +165,25 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	apiSrv := api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
+		Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: seerr, Chat: bots, Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version,
+		SetupCode: setupCode, SetupCodeFile: setupCodeFile})
+	chatSys.restart = apiSrv.RestartApp
+	botsDone := make(chan struct{})
+	go func() {
+		bots.Run(ctx)
+		close(botsDone)
+	}()
+	defer func() {
+		// The bots send QUIT as dockarr stops; give them a moment to.
+		select {
+		case <-botsDone:
+		case <-time.After(3 * time.Second):
+		}
+	}()
 	srv := &http.Server{
-		Addr: cfg.Addr,
-		Handler: api.New(api.Deps{Config: cfg, Store: st, Docker: dc, Stats: stats, Passkeys: passkeys, Web: dist,
-			Stack: stk, Setup: wizard, Wirer: wirer, Heal: healer, Downloads: hub, Requests: requests.New(wirer.Access), Tasks: tasks.New(), Compose: composeStatus(ctx), Version: version,
-			SetupCode: setupCode, SetupCodeFile: setupCodeFile}).Handler(),
+		Addr:              cfg.Addr,
+		Handler:           apiSrv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		// No WriteTimeout: SSE streams are long-lived.

@@ -13,6 +13,7 @@ import { VpnProviderNote } from '../stack/VpnProviderNote'
 import { VpnRouting } from '../stack/VpnRouting'
 import { DomainPanel } from './DomainPanel'
 import { IndexersPanel } from './IndexersPanel'
+import { IrcSummary } from '../irc/IrcSummary'
 import { LiveTvPanel } from './LiveTvPanel'
 import { NasMountForm } from './NasMountForm'
 import { PlexPanel } from './PlexPanel'
@@ -106,7 +107,7 @@ export function StepView({
   }
 
   // Stages in order, each with whether it's done.
-  const panelStage = ['services', 'indexers', 'vpn', 'livetv'].includes(cfg.panel ?? '')
+  const panelStage = ['services', 'indexers', 'vpn', 'livetv', 'irc'].includes(cfg.panel ?? '')
   const panelFirst = panelStage && !cfg.panelLast
   const panelLast = panelStage && !!cfg.panelLast
   const done = [
@@ -282,6 +283,7 @@ export function StepView({
         {panelLast && (
           <Stage title={cfg.panelTitle} state={panelState}>
             {cfg.panel === 'livetv' && <LiveTvPanel stack={stack} onChange={recheck} />}
+            {cfg.panel === 'irc' && <IrcSummary offerSetup />}
           </Stage>
         )}
       </Stages>

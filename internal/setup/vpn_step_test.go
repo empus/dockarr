@@ -97,3 +97,19 @@ func TestSyncQbit(t *testing.T) {
 		t.Fatal("TouchesQbit: gluetun, qbittorrent and a full apply restart qBittorrent; sonarr doesn't")
 	}
 }
+
+// An install set up before dockarr noted what it sent the apps counts as
+// unsent, so Stack offers Connect apps; one still being set up doesn't.
+func TestUnsentWithoutANote(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	ctx := context.Background()
+	if unsent, err := s.Unsent(ctx); err != nil || unsent {
+		t.Fatalf("during setup, Unsent = %v, %v", unsent, err)
+	}
+	if err := s.saveStored(ctx, doneKey("apps"), "true"); err != nil {
+		t.Fatal(err)
+	}
+	if unsent, err := s.Unsent(ctx); err != nil || !unsent {
+		t.Fatalf("after setup with no note, Unsent = %v, %v", unsent, err)
+	}
+}

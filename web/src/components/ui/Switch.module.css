@@ -71,6 +71,21 @@
   color: var(--text-2);
 }
 
+/* With a help line, the track lines up with the label's first line. */
+.withHelp {
+  align-items: flex-start;
+}
+
+.withHelp .track {
+  margin-top: 1px;
+}
+
+.help {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (pointer: coarse) {
   .switch {
     min-height: 40px;

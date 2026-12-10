@@ -46,7 +46,7 @@ export type StepConfig = {
   links?: string[]
   /** A step-specific panel: its own stage before the actions (the Plex
    *  panel brings all its stages, including the actions). */
-  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain' | 'livetv'
+  panel?: 'indexers' | 'vpn' | 'services' | 'plex' | 'domain' | 'livetv' | 'irc'
   panelTitle?: string
   /** Show the panel after the actions, when it needs what they deploy. */
   panelLast?: boolean

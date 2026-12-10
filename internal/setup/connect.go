@@ -25,9 +25,14 @@ func (s *Service) Connect(ctx context.Context, w io.Writer) error {
 }
 
 // Unsent reports whether settings changed since dockarr last sent them to
-// the apps. Before it first has (during setup), it reports false.
+// the apps. Before setup first connects them, it reports false; after, an
+// install from before dockarr noted what it sent counts as changed.
 func (s *Service) Unsent(ctx context.Context) (bool, error) {
 	e, err := s.env(ctx)
+	if err != nil {
+		return false, err
+	}
+	setUp, err := s.stored(ctx, doneKey("apps"))
 	if err != nil {
 		return false, err
 	}
@@ -36,11 +41,24 @@ func (s *Service) Unsent(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if last != "" && last != now {
+		if (last != "" || setUp == "true") && last != now {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// rewire connects the apps when settings they use changed, such as the
+// domain Seerr's address is on. A failure is reported without failing the
+// step: Stack still offers Connect apps.
+func (s *Service) rewire(ctx context.Context, w io.Writer) {
+	if unsent, err := s.Unsent(ctx); err != nil || !unsent {
+		return
+	}
+	fmt.Fprintln(w, "Connecting the apps, so they use the new names")
+	if err := s.Connect(ctx, w); err != nil {
+		fmt.Fprintf(w, "Couldn't connect the apps: %v. Stack → Connect apps tries again.\n", err)
+	}
 }
 
 // wire connects the apps and notes the settings it used.

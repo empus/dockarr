@@ -1,0 +1,316 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.item:hover {
+  border-color: var(--line-hover);
+}
+
+.current {
+  border-color: var(--accent);
+}
+
+.sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.detail,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.botName {
+  margin: 0;
+  font-size: 18px;
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.intro {
+  max-width: 68ch;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.intro p,
+.intro ul {
+  margin: 0;
+}
+
+.intro ul {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.intro strong {
+  color: var(--text);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  margin: 0;
+  padding-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.note {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--warn);
+  font-size: 13px;
+}
+
+.err {
+  color: var(--err);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.raw {
+  max-height: 60vh;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.out {
+  color: var(--accent-text);
+}
+
+.summaryLink {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.summaryLink:hover {
+  text-decoration: underline;
+}
+
+.rawNote {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Tables that wrap their text on narrow screens, and scroll only as a last resort. */
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wrapTable td {
+  height: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The command list, grouped by role. */
+.cmdGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cmdRole {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cmds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--chip);
+}
+
+.cmd {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--chip);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .cmd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.usage {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.args {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-2);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+/* A bot's users, as cards. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--muted);
+}
+
+.cardName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardActions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.cardFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.cardFacts dt {
+  color: var(--muted);
+}
+
+.cardFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

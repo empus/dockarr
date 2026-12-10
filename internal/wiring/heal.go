@@ -51,7 +51,8 @@ func (h *healState) due(key string, every time.Duration) bool {
 
 // Heal is the apps' part of the self-heal job (see the package comment of
 // heal): it re-tests what Sonarr, Radarr and Prowlarr have put on backoff
-// once its dependency works. qbitOK says qBittorrent's API answers.
+// once its dependency works, turns on new Live TV channels, and has Plex
+// scan for requests already on disk (plex_scan.go). qbitOK says qBittorrent's API answers.
 func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string, ok bool)) {
 	r, err := w.start(ctx, nil)
 	if err != nil {
@@ -92,6 +93,7 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK bool, note func(app, msg string
 		}
 	}
 	r.healChannels(ctx, note)
+	r.scanWaiting(ctx, note)
 }
 
 // retest tests, once per interval, each provider that a health message names

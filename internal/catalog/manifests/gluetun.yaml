@@ -53,6 +53,11 @@ env:
     {{ if routed "qbittorrent" }}/bin/sh -c 'wget -qO- -t 3 --waitretry=1 -T 5 --retry-connrefused --post-data
     "json={\"listen_port\":0,\"current_network_interface\":\"lo\"}"
     http://127.0.0.1:8080/api/v2/app/setPreferences || true'{{ end }}
+  # An HTTP proxy for dockarr's IRC bots that connect through the VPN. It's on
+  # the stack's network only, never published, and needs a password.
+  HTTPPROXY: '{{ if eq (setting "http_proxy") "true" }}on{{ end }}'
+  HTTPPROXY_USER: '{{ if eq (setting "http_proxy") "true" }}dockarr{{ end }}'
+  HTTPPROXY_PASSWORD: '{{ if eq (setting "http_proxy") "true" }}{{ secret "http_proxy_password" }}{{ end }}'
 files:
   # Control server access. Port 8000 is never published, so only containers
   # sharing gluetun's network (and dockarr, via docker exec) can reach it; the
@@ -157,4 +162,17 @@ settings:
     help: >-
       The port your provider forwards to you, for incoming torrent connections. dockarr opens it in the VPN's
       firewall and sets qBittorrent to listen on it. Leave empty if you have none.
+  - key: http_proxy
+    label: Proxy for IRC Bots
+    type: bool
+    default: "false"
+    help: >-
+      Runs gluetun's HTTP proxy on the stack's network (never published), so dockarr's IRC bots can connect
+      through the VPN. Only bots set to connect via gluetun use it.
+  - key: http_proxy_password
+    label: Proxy password
+    type: secret
+    generate: true
+    when: {http_proxy: ["true"]}
+    help: Generated for you. Only dockarr's IRC bots use it.
 notes: The control server (port 8000) is not published. dockarr reaches it from inside the container for the VPN checks, and to move the VPN to another server without recreating gluetun.

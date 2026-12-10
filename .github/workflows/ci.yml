@@ -30,4 +30,4 @@ jobs:
       - run: make vuln
       - run: make lint-install
       - name: Build the image
-        run: docker build --build-arg VERSION="$(git describe --tags --always)" -t dockarr:ci .
+        run: docker build --build-arg VERSION="$(git describe --tags --always)" --build-arg COMMIT="$(git rev-parse HEAD)" --build-arg COMMITTED="$(git log -1 --format=%cI)" -t dockarr:ci .

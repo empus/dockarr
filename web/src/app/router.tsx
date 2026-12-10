@@ -7,6 +7,7 @@ import { AppsPage } from '../features/apps/AppsPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { DownloadsPage } from '../features/downloads/DownloadsPage'
 import { validateDownloadsSearch } from '../features/downloads/search'
+import { IrcPage, validateIrcSearch } from '../features/irc/IrcPage'
 import { RequestsPage } from '../features/requests/RequestsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { AccountPage } from '../features/account/AccountPage'
@@ -78,6 +79,7 @@ const routes = [
     component: StackPage,
     validateSearch: (s: Record<string, unknown>): { cat?: string } => (typeof s.cat === 'string' ? { cat: s.cat } : {}),
   }),
+  createRoute({ getParentRoute: () => root, path: '/irc', component: IrcPage, validateSearch: validateIrcSearch }),
   createRoute({ getParentRoute: () => root, path: '/storage', component: StoragePage }),
   createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
   createRoute({ getParentRoute: () => root, path: '/account', component: AccountPage }),

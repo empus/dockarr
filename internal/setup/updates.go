@@ -155,7 +155,7 @@ func (s *Service) notifyUpdates(ctx context.Context, found []Update) {
 	for _, u := range found {
 		if sent[u.App] != u.Latest {
 			sent[u.App] = u.Latest
-			lines = append(lines, fmt.Sprintf("%s: %s → %s", s.appName(u.App), u.Current, u.Latest))
+			lines = append(lines, fmt.Sprintf("%s: %s → %s", s.AppName(u.App), u.Current, u.Latest))
 		}
 	}
 	if len(lines) == 0 {

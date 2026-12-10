@@ -36,27 +36,10 @@ func (s *Server) registerActions() {
 		if in.Action == "stop" && c.Project == selfProject {
 			return nil, huma.Error409Conflict("dockarr can't stop itself; use docker compose on the host")
 		}
-		act := map[string]func(context.Context, string) error{
-			"start": s.Docker.Start, "stop": s.Docker.Stop, "restart": s.Docker.Restart,
-		}[in.Action]
-		starting := in.Action != "stop" && managed(c.Container)
-		if starting && s.Stack.HasSharers(c.Service) {
-			// A restart would leave the services sharing its network (qBittorrent
-			// in gluetun's) with none, so they're recreated together.
-			err = s.recreate(ctx, c.Service)
-		} else if err = act(ctx, c.ID); err != nil && starting {
-			// Docker can't start a container whose network's owner was replaced;
-			// recreating it joins the current one.
-			err = s.recreate(ctx, c.Service)
-		}
-		if errors.Is(err, stack.ErrBusy) {
+		if err := s.containerAction(ctx, c.Container, in.Action); errors.Is(err, stack.ErrBusy) {
 			return nil, huma.Error409Conflict(err.Error())
 		} else if err != nil {
 			return nil, huma.Error502BadGateway(in.Action+" failed", err)
-		}
-		if starting && s.Setup != nil && setup.TouchesQbit([]string{c.Service}) {
-			// Runs as a task, so its output and any failure show up there.
-			s.startTask("Sync qBittorrent's port", s.Setup.SyncQbit)
 		}
 		return &struct{}{}, nil
 	})
@@ -81,6 +64,49 @@ func (s *Server) registerActions() {
 		}
 		return s.startTask("Update "+c.Service, run), nil
 	})
+}
+
+// containerAction starts, stops or restarts a container. A stack service
+// that others share the network of (qBittorrent in gluetun's) is recreated
+// with them, and qBittorrent's port is synced after it starts.
+func (s *Server) containerAction(ctx context.Context, c docker.Container, action string) error {
+	act := map[string]func(context.Context, string) error{
+		"start": s.Docker.Start, "stop": s.Docker.Stop, "restart": s.Docker.Restart,
+	}[action]
+	starting := action != "stop" && managed(c)
+	var err error
+	if starting && s.Stack.HasSharers(c.Service) {
+		// A restart would leave the services sharing its network with none,
+		// so they're recreated together.
+		err = s.recreate(ctx, c.Service)
+	} else if err = act(ctx, c.ID); err != nil && starting {
+		// Docker can't start a container whose network's owner was replaced;
+		// recreating it joins the current one.
+		err = s.recreate(ctx, c.Service)
+	}
+	if err != nil {
+		return err
+	}
+	if starting && s.Setup != nil && setup.TouchesQbit([]string{c.Service}) {
+		// Runs as a task, so its output and any failure show up there.
+		s.startTask("Sync qBittorrent's port", s.Setup.SyncQbit)
+	}
+	return nil
+}
+
+// RestartApp restarts one of the stack's apps, by service ID, as the
+// Restart button does.
+func (s *Server) RestartApp(ctx context.Context, service string) error {
+	list, err := s.Docker.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range list {
+		if c.Project == stack.Project && c.Service == service {
+			return s.containerAction(ctx, c, "restart")
+		}
+	}
+	return fmt.Errorf("%s isn't deployed", service)
 }
 
 // recreate recreates a stack service, with compose's last line on failure.

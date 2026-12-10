@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import styles from './Field.module.css'
@@ -15,6 +15,11 @@ export function Field({ label, children }: { label: ReactNode; children: ReactNo
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={[styles.input, className].filter(Boolean).join(' ')} {...rest} />
+}
+
+/** A multi-line Input, e.g. one entry per line. */
+export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={[styles.input, styles.textarea, className].filter(Boolean).join(' ')} {...rest} />
 }
 
 export type Option = { value: string; label: string }

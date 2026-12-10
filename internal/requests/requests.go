@@ -4,6 +4,7 @@
 package requests
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,18 +25,21 @@ type Locate func(ctx context.Context, id string) (wiring.Access, error)
 
 // Request is one request.
 type Request struct {
-	ID          int       `json:"id"`
-	TmdbID      int       `json:"tmdbId" doc:"The film's or show's TMDB ID"`
-	Type        string    `json:"type" enum:"movie,tv"`
-	Title       string    `json:"title"`
-	Year        string    `json:"year,omitempty"`
-	Poster      string    `json:"poster,omitempty" doc:"TMDB poster path, e.g. /abc.jpg"`
-	Status      string    `json:"status" enum:"pending,approved,declined,failed,completed"`
-	Media       string    `json:"media" enum:"unknown,pending,processing,partial,available,deleted" doc:"Whether it's in the library yet"`
-	Seasons     []int     `json:"seasons" doc:"The seasons asked for (TV)"`
-	Is4K        bool      `json:"is4k"`
-	RequestedBy string    `json:"requestedBy"`
-	Created     time.Time `json:"created"`
+	ID          int    `json:"id"`
+	TmdbID      int    `json:"tmdbId" doc:"The film's or show's TMDB ID"`
+	Type        string `json:"type" enum:"movie,tv"`
+	Title       string `json:"title"`
+	Year        string `json:"year,omitempty"`
+	Poster      string `json:"poster,omitempty" doc:"TMDB poster path, e.g. /abc.jpg"`
+	Status      string `json:"status" enum:"pending,approved,declined,failed,completed"`
+	Media       string `json:"media" enum:"unknown,pending,processing,partial,available,deleted" doc:"Whether it's in the library yet"`
+	Downloading bool   `json:"downloading" doc:"Sonarr or Radarr is downloading it now"`
+	Seasons     []int  `json:"seasons" doc:"The seasons asked for (TV)"`
+	Is4K        bool   `json:"is4k"`
+	RequestedBy string `json:"requestedBy"`
+	// RequestedByID is the Seerr user who asked for it.
+	RequestedByID int       `json:"-"`
+	Created       time.Time `json:"created"`
 }
 
 // Page is one page of requests.
@@ -50,6 +54,7 @@ type Page struct {
 type Client struct {
 	locate Locate
 	hc     *http.Client
+	urlCache
 
 	mu     sync.Mutex
 	titles map[string]title // "movie/603" → its details
@@ -74,6 +79,20 @@ var (
 
 // List returns a page (from 1) of requests, newest first.
 func (c *Client) List(ctx context.Context, filter string, page int) (Page, error) {
+	q := url.Values{"take": {strconv.Itoa(pageSize)}, "skip": {strconv.Itoa((max(page, 1) - 1) * pageSize)}, "filter": {filter}, "sort": {"added"}}
+	out, err := c.list(ctx, q)
+	if err != nil {
+		return Page{}, err
+	}
+	var counts struct{ Pending int }
+	if err := c.call(ctx, http.MethodGet, "/request/count", &counts); err == nil {
+		out.Pending = counts.Pending
+	}
+	return out, nil
+}
+
+// list reads requests with the query q, and their titles.
+func (c *Client) list(ctx context.Context, q url.Values) (Page, error) {
 	var raw struct {
 		PageInfo struct{ Pages, Results int }
 		Results  []struct {
@@ -84,27 +103,28 @@ func (c *Client) List(ctx context.Context, filter string, page int) (Page, error
 				TmdbID    int    `json:"tmdbId"`
 				MediaType string `json:"mediaType"`
 				Status    int
+				// What Sonarr or Radarr is downloading for it, from Seerr's download sync.
+				DownloadStatus   []struct{} `json:"downloadStatus"`
+				DownloadStatus4K []struct{} `json:"downloadStatus4k"`
 			}
 			Seasons     []struct{ SeasonNumber int }
-			RequestedBy struct{ DisplayName string }
-			CreatedAt   time.Time
+			RequestedBy struct {
+				ID          int
+				DisplayName string
+			}
+			CreatedAt time.Time
 		}
 	}
-	q := url.Values{"take": {strconv.Itoa(pageSize)}, "skip": {strconv.Itoa((max(page, 1) - 1) * pageSize)}, "filter": {filter}, "sort": {"added"}}
 	if err := c.call(ctx, http.MethodGet, "/request?"+q.Encode(), &raw); err != nil {
 		return Page{}, err
 	}
 	out := Page{Requests: []Request{}, Pages: raw.PageInfo.Pages, Total: raw.PageInfo.Results}
-	var counts struct{ Pending int }
-	if err := c.call(ctx, http.MethodGet, "/request/count", &counts); err == nil {
-		out.Pending = counts.Pending
-	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
 	out.Requests = make([]Request, len(raw.Results))
 	for i, r := range raw.Results {
 		req := Request{ID: r.ID, TmdbID: r.Media.TmdbID, Type: r.Media.MediaType, Status: statuses[r.Status], Media: media[r.Media.Status],
-			Seasons: []int{}, Is4K: r.Is4K, RequestedBy: r.RequestedBy.DisplayName, Created: r.CreatedAt}
+			Downloading: len(r.Media.DownloadStatus)+len(r.Media.DownloadStatus4K) > 0, Seasons: []int{}, Is4K: r.Is4K, RequestedBy: r.RequestedBy.DisplayName, RequestedByID: r.RequestedBy.ID, Created: r.CreatedAt}
 		if req.Media == "" {
 			req.Media = "unknown"
 		}
@@ -175,15 +195,36 @@ type statusError struct {
 func (e *statusError) Error() string { return fmt.Sprintf("Seerr: HTTP %d %s", e.code, e.msg) }
 
 func (c *Client) call(ctx context.Context, method, path string, out any) error {
+	return c.do(ctx, method, path, 0, nil, out)
+}
+
+// do calls Seerr's API with its API key, as the user asUser when it's set
+// (Seerr's X-Api-User: that user's permissions, auto-approval and quota
+// apply), with body as JSON when it's set.
+func (c *Client) do(ctx context.Context, method, path string, asUser int, body, out any) error {
 	a, err := c.locate(ctx, "seerr")
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, a.Base+"/api/v1"+path, nil)
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, a.Base+"/api/v1"+path, rd)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("X-Api-Key", a.Key)
+	if asUser > 0 {
+		req.Header.Set("X-Api-User", strconv.Itoa(asUser))
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		var ue *url.Error
@@ -199,7 +240,7 @@ func (c *Client) call(ctx context.Context, method, path string, out any) error {
 		_ = json.Unmarshal(raw, &e)
 		return &statusError{resp.StatusCode, e.Message}
 	}
-	if out == nil {
+	if out == nil || resp.StatusCode == http.StatusNoContent || len(raw) == 0 {
 		return nil
 	}
 	return json.Unmarshal(raw, out)

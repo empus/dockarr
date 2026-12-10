@@ -45,6 +45,6 @@ func (j *Job) watchImports(ctx context.Context) {
 			text = append(text, s.Messages[0])
 		}
 		text = append(text, "Open Downloads in dockarr to decide.")
-		go j.send(notify.Message{Kind: notify.Problem, Title: arrName[s.App], Text: strings.Join(text, "\n")})
+		go j.send(notify.Message{Kind: notify.Problem, Title: arrName[s.App], Text: strings.Join(text, "\n"), Topic: notify.TopicDownloads})
 	}
 }

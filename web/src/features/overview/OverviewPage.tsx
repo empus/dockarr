@@ -15,6 +15,7 @@ import { formatBytes, formatPercent, formatRate } from '../../lib/format'
 import { useListNav } from '../../lib/useListNav'
 import { needsAttention } from '../apps/status'
 import { ActivityPanel } from '../stats/ActivityPanel'
+import { IrcSummary } from '../irc/IrcSummary'
 import { DownloadsSummary } from './DownloadsSummary'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
@@ -173,6 +174,7 @@ export function OverviewPage() {
         <VpnSummary vpn={vpnOn} />
         {tunnelOn && <TunnelSummary />}
         <StorageSummary />
+        <IrcSummary />
         {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
       </div>
 

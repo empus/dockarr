@@ -197,6 +197,263 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every IRC bot's settings (secrets only say whether they're set) */
+        get: operations["list-chat-bots"];
+        put?: never;
+        /**
+         * Add an IRC bot
+         * @description Needs Seerr, since every bot user is linked to a Seerr user.
+         */
+        post: operations["create-chat-bot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save an IRC bot's settings
+         * @description The running bot takes the change in place where IRC allows, and reconnects where it doesn't.
+         */
+        put: operations["update-chat-bot"];
+        post?: never;
+        /** Remove an IRC bot, its users and its log */
+        delete: operations["delete-chat-bot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest commands that changed something */
+        get: operations["chat-bot-audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy an IRC bot's settings into a new bot, turned off, without its secrets or users */
+        post: operations["copy-chat-bot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/jump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconnect a bot, to its next server or the one named */
+        post: operations["jump-chat-bot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bot's last 500 IRC lines, with secrets hidden */
+        get: operations["chat-bot-raw-log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A bot's users */
+        get: operations["list-chat-users"];
+        put?: never;
+        /**
+         * Add a bot user
+         * @description Every user is linked to a Seerr user, who their requests are made as.
+         */
+        post: operations["create-chat-user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/bots/{id}/users/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a bot user */
+        put: operations["update-chat-user"];
+        post?: never;
+        /** Remove a bot user */
+        delete: operations["delete-chat-user"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a bot's connection
+         * @description Connects to the first server with these settings (and the saved secrets of bot id, if given), logs in, reports what the server offers and quits, joining no channels. Takes up to 40 seconds.
+         */
+        post: operations["check-chat-bot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bots' commands, with who may use them */
+        get: operations["list-chat-commands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Known IRC networks, to fill in a new bot */
+        get: operations["list-chat-presets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/seerr-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seerr's users, to link bot users to */
+        get: operations["list-chat-seerr-users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every bot's live state
+         * @description The same as /api/stream/chat sends live.
+         */
+        get: operations["chat-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/vpn-proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether bots can connect through Gluetun's proxy, and if not, why */
+        get: operations["get-chat-vpn-proxy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers": {
         parameters: {
             query?: never;
@@ -1426,6 +1683,16 @@ export interface components {
              */
             readonly $schema?: string;
         };
+        AuditEntry: {
+            command: string;
+            /** Format: int64 */
+            id: number;
+            result: string;
+            /** Format: date-time */
+            time: string;
+            /** @description nick (account) */
+            who: string;
+        };
         Backup: {
             /** @description The service, or dockarr for its own database */
             app: string;
@@ -1447,6 +1714,146 @@ export interface components {
             readonly $schema?: string;
             /** @description On this server, newest first */
             backups: components["schemas"]["Backup"][];
+        };
+        BotConfig: {
+            altNick?: string;
+            /** @description Commands people who aren't the bot's users may run */
+            anyoneMay: string[];
+            channels: components["schemas"]["ChannelConfig"][];
+            /** @description PEM client certificate, for CertFP or SASL EXTERNAL (its key is a secret) */
+            clientCert?: string;
+            commandChar: string;
+            /** @enum {string} */
+            connectVia: "direct" | "gluetun" | "socks5";
+            ctcpVersion: string;
+            /** @description SHA-256 of a self-signed server's certificate; verified instead of the usual checks */
+            fingerprint?: string;
+            /**
+             * Format: int64
+             * @description Lines the bot may send at once
+             */
+            floodBurst: number;
+            /**
+             * Format: double
+             * @description Seconds per line after that
+             */
+            floodEvery: number;
+            /** @description Nicks to mention in a channel when there's a problem */
+            highlight: string[];
+            ident: string;
+            /** @description Network preset ID, or custom */
+            network: string;
+            nick: string;
+            /** @description Raw lines sent once connected; {password} is the services password, {nick} the bot's nick */
+            onConnect: string[];
+            quit: string;
+            realname: string;
+            /** @enum {string} */
+            sasl: "none" | "plain" | "external";
+            saslUser?: string;
+            servers: components["schemas"]["ServerConfig"][];
+            /**
+             * @description How to log in to services without SASL, and how to get the nick back
+             * @enum {string}
+             */
+            services: "none" | "nickserv" | "x" | "q";
+            servicesUser?: string;
+            /** @description host:port of the SOCKS5 proxy */
+            socksAddr?: string;
+            socksUser?: string;
+        };
+        BotInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BotInput.json
+             */
+            readonly $schema?: string;
+            config: components["schemas"]["BotConfig"];
+            enabled: boolean;
+            name: string;
+            /** @description Changed secrets: sasl, services, clientKey, socks, pass:<host>:<port>, key:<#channel> */
+            secrets?: {
+                [key: string]: string | null;
+            };
+        };
+        BotSaved: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BotSaved.json
+             */
+            readonly $schema?: string;
+            bot: components["schemas"]["BotView"];
+            /**
+             * @description How the change reached IRC
+             * @enum {string}
+             */
+            outcome: "applied" | "reconnecting" | "started" | "stopped";
+        };
+        BotStats: {
+            /** Format: int64 */
+            alerts: number;
+            /** Format: int64 */
+            commands: number;
+            /** @description Channel → when it last got an alert */
+            lastAlert: {
+                [key: string]: string;
+            };
+        };
+        BotStatus: {
+            connection: components["schemas"]["Status"];
+            enabled: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description What the server's missing features mean for the bot */
+            notes: string[];
+            stats: components["schemas"]["BotStats"];
+        };
+        BotUser: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BotUser.json
+             */
+            readonly $schema?: string;
+            /** @description Services accounts on the bot's network */
+            accounts: string[];
+            /** @description Channels where the bot ops them */
+            autoOp: string[];
+            /** @description Channels where the bot voices them */
+            autoVoice: string[];
+            handle: string;
+            /** Format: int64 */
+            id: number;
+            /** @description nick!ident@host pattern, for networks without services; never grants admin or owner */
+            mask?: string;
+            /** @enum {string} */
+            role: "user" | "operator" | "admin" | "owner";
+            /**
+             * Format: int64
+             * @description The Seerr user requests are made as
+             */
+            seerrId: number;
+            seerrName?: string;
+        };
+        BotView: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BotView.json
+             */
+            readonly $schema?: string;
+            config: components["schemas"]["BotConfig"];
+            enabled: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description Which secrets have a value */
+            secrets: {
+                [key: string]: boolean;
+            };
         };
         Card: {
             rows: components["schemas"]["CardRow"][];
@@ -1497,9 +1904,67 @@ export interface components {
             secrets: boolean;
             service: string;
         };
+        ChannelConfig: {
+            /** @description Alert categories posted here */
+            alerts: string[];
+            /** @description Overrides the bot's command character here */
+            commandChar?: string;
+            /** @enum {string} */
+            commands: "none" | "read" | "all";
+            emoji: boolean;
+            /**
+             * @description Bold and colour: auto turns them off when the channel blocks colour (+c)
+             * @enum {string}
+             */
+            format: "auto" | "on" | "off";
+            /** @description Raw line sent when the channel is invite only */
+            inviteCmd?: string;
+            /** @description Send replies longer than a channel allows privately instead */
+            longToPm: boolean;
+            name: string;
+            /** @description Raw line sent when the bot is banned */
+            unbanCmd?: string;
+        };
+        ChannelStatus: {
+            joined: boolean;
+            /** @description The bot's own prefixes, e.g. @ */
+            modes?: string;
+            name: string;
+            topic?: string;
+            /** Format: int64 */
+            users: number;
+            /** @description Why the bot isn't in it */
+            why?: string;
+        };
         Chart: {
             categories: string[];
             series: components["schemas"]["Series"][];
+        };
+        ChatUserInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChatUserInput.json
+             */
+            readonly $schema?: string;
+            /** @description Services accounts on the bot's network */
+            accounts: string[];
+            /** @description Channels where the bot ops them */
+            autoOp: string[];
+            /** @description Channels where the bot voices them */
+            autoVoice: string[];
+            /** @description A name for them in dockarr and in the bot's commands */
+            handle: string;
+            /** @description nick!ident@host pattern, for networks without services; never grants admin or owner */
+            mask?: string;
+            /** @enum {string} */
+            role: "user" | "operator" | "admin" | "owner";
+            /**
+             * Format: int64
+             * @description The Seerr user requests are made as
+             */
+            seerrId: number;
+            seerrName?: string;
         };
         Check: {
             detail?: string;
@@ -1509,6 +1974,53 @@ export interface components {
             label: string;
             /** @enum {string} */
             status: "ok" | "warn" | "fail" | "skip";
+        };
+        "Check-chat-botRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Check-chat-botRequest.json
+             */
+            readonly $schema?: string;
+            config: components["schemas"]["BotConfig"];
+            /**
+             * Format: int64
+             * @description The bot whose saved secrets to use; 0 for a new bot
+             */
+            id?: number;
+            secrets?: {
+                [key: string]: string | null;
+            };
+        };
+        CheckResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CheckResult.json
+             */
+            readonly $schema?: string;
+            connection: components["schemas"]["Status"];
+            notes: string[];
+            ok: boolean;
+            steps: components["schemas"]["CheckStep"][];
+        };
+        CheckStep: {
+            detail: string;
+            name: string;
+            ok: boolean;
+        };
+        CommandInfo: {
+            aliases: string[];
+            /** @description Changes something, so it's not allowed in read-only channels */
+            changes: boolean;
+            example: string;
+            name: string;
+            /** @description Only in a private message */
+            private: boolean;
+            /** @enum {string} */
+            role: "anyone" | "user" | "operator" | "admin" | "owner";
+            summary: string;
+            usage: string;
         };
         ComposeStatus: {
             available: boolean;
@@ -2179,6 +2691,16 @@ export interface components {
             /** @description Service ID, or 'global' */
             service: string;
         };
+        "Jump-chat-botRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Jump-chat-botRequest.json
+             */
+            readonly $schema?: string;
+            /** @description A configured server's host; empty for the next one */
+            server?: string;
+        };
         Library: {
             /**
              * Format: double
@@ -2602,11 +3124,34 @@ export interface components {
              */
             used: number;
         };
+        Preset: {
+            /** @description What to expect of account tracking there */
+            accounts: string;
+            id: string;
+            login?: string;
+            name: string;
+            notes?: string;
+            regain?: string;
+            /** @description The network supports SASL */
+            sasl: boolean;
+            servers: components["schemas"]["ServerConfig"][];
+            /** @enum {string} */
+            services: "none" | "nickserv" | "x" | "q";
+        };
         Rating: {
             /** @description e.g. IMDb, Rotten Tomatoes */
             source: string;
             /** @description e.g. 8.3 or 93% */
             value: string;
+        };
+        RawLine: {
+            line: string;
+            /** @description dockarr's own note (connecting, a failure), not an IRC line */
+            note?: boolean;
+            /** @description Sent by the bot */
+            out: boolean;
+            /** Format: date-time */
+            time: string;
         };
         Reading: {
             /** @description The NAS's own alerts; empty when it has none, or can't give them */
@@ -2633,6 +3178,8 @@ export interface components {
         Request: {
             /** Format: date-time */
             created: string;
+            /** @description Sonarr or Radarr is downloading it now */
+            downloading: boolean;
             /** Format: int64 */
             id: number;
             is4k: boolean;
@@ -2758,6 +3305,14 @@ export interface components {
              */
             total: number;
         };
+        SeerrUser: {
+            displayName: string;
+            email?: string;
+            /** Format: int64 */
+            id: number;
+            plexUsername?: string;
+            username?: string;
+        };
         SelfUpdate: {
             /** @description dockarr can update itself; otherwise how says what to do */
             auto: boolean;
@@ -2787,6 +3342,12 @@ export interface components {
             size: number;
             /** @description continuing, ended or upcoming */
             status: string;
+        };
+        ServerConfig: {
+            host: string;
+            /** Format: int64 */
+            port: number;
+            tls: boolean;
         };
         ServiceView: {
             category: string;
@@ -3023,6 +3584,40 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Stats"][];
+        };
+        Status: {
+            /** @description Services account the bot is logged in as */
+            account?: string;
+            banned: boolean;
+            caps: string[];
+            channels: components["schemas"]["ChannelStatus"][];
+            /** Format: int64 */
+            lagMs: number;
+            lastError?: string;
+            /** @description Capabilities dockarr wants that the server didn't give */
+            missingCaps: string[];
+            network?: string;
+            nick?: string;
+            /**
+             * Format: int64
+             * @description Lines waiting to be sent
+             */
+            queue: number;
+            /** Format: int64 */
+            received: number;
+            /** Format: date-time */
+            retryAt?: string;
+            route?: string;
+            saslError?: string;
+            /** Format: int64 */
+            sent: number;
+            server?: string;
+            /** Format: date-time */
+            since: string;
+            /** @enum {string} */
+            state: "stopped" | "connecting" | "registering" | "connected" | "waiting";
+            tls: boolean;
+            wantNick?: string;
         };
         StatusOutputBody: {
             /**
@@ -3412,6 +4007,29 @@ export interface components {
              */
             transcodes: number;
         };
+        UserView: {
+            /** @description Services accounts on the bot's network */
+            accounts: string[];
+            /** @description Channels where the bot ops them */
+            autoOp: string[];
+            /** @description Channels where the bot voices them */
+            autoVoice: string[];
+            handle: string;
+            /** Format: int64 */
+            id: number;
+            /** @description nick!ident@host pattern, for networks without services; never grants admin or owner */
+            mask?: string;
+            /** @enum {string} */
+            role: "user" | "operator" | "admin" | "owner";
+            /**
+             * Format: int64
+             * @description The Seerr user requests are made as
+             */
+            seerrId: number;
+            /** @description The linked Seerr user no longer exists: relink it */
+            seerrMissing: boolean;
+            seerrName?: string;
+        };
         UsersOutputBody: {
             /**
              * Format: uri
@@ -3465,6 +4083,17 @@ export interface components {
             server?: string;
             /** @description The tunnel's state from gluetun: running, stopped, … */
             tunnel?: string;
+        };
+        VpnProxy: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/VpnProxy.json
+             */
+            readonly $schema?: string;
+            /** @description Why not */
+            problem?: string;
+            ready: boolean;
         };
         Wanted: {
             /** @enum {string} */
@@ -4035,6 +4664,921 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chat-bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotView"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSaved"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "chat-bot-audit": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "copy-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "jump-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Jump-chat-botRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "chat-bot-raw-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RawLine"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chat-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserView"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-chat-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatUserInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotUser"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-chat-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                user: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatUserInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotUser"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-chat-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                user: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "check-chat-bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Check-chat-botRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chat-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandInfo"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chat-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chat-seerr-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeerrUser"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "chat-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotStatus"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-chat-vpn-proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnProxy"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

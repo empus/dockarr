@@ -8,6 +8,31 @@ import (
 	"database/sql"
 )
 
+type ChatAudit struct {
+	ID      int64
+	BotID   int64
+	At      int64
+	Who     string
+	Command string
+	Result  string
+}
+
+type ChatBot struct {
+	ID        int64
+	Name      string
+	Enabled   bool
+	Config    string
+	Secrets   string
+	UpdatedAt int64
+}
+
+type ChatUser struct {
+	ID     int64
+	BotID  int64
+	Handle string
+	Data   string
+}
+
 type Passkey struct {
 	ID         []byte
 	UserID     int64

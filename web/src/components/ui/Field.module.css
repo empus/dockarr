@@ -32,6 +32,12 @@
   border-color: var(--err);
 }
 
+.textarea {
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
 .select {
   display: flex;
   align-items: center;

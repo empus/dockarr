@@ -14,9 +14,13 @@ func targets(e *env) notify.Targets {
 	return notify.Targets{Discord: e.global("discord_webhook"), PushoverUser: e.global("pushover_user"), PushoverToken: e.global("pushover_token")}
 }
 
-// Notify sends an alert to Discord and Pushover, whichever are set up. A
-// repair is sent only when notify_repairs is on.
+// Notify sends an alert to Discord and Pushover, whichever are set up, and
+// to the IRC bots. A repair goes to Discord and Pushover only when
+// notify_repairs is on (each IRC channel chooses its own categories).
 func (s *Service) Notify(ctx context.Context, m notify.Message) error {
+	if s.Alerts != nil {
+		s.Alerts(m)
+	}
 	e, err := s.env(ctx)
 	if err != nil {
 		return err

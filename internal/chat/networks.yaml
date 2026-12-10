@@ -1,0 +1,108 @@
+# Known IRC networks, to fill in a new bot. Checked against each network's
+# own documentation and a live connection on 2026-12-10. {user}, {password}
+# and {nick} are filled in from the bot's services login.
+- id: libera
+  name: Libera.Chat
+  servers:
+    - {host: irc.libera.chat, port: 6697, tls: true}
+  sasl: true
+  services: nickserv
+  login: "PRIVMSG NickServ :IDENTIFY {user} {password}"
+  regain: "PRIVMSG NickServ :REGAIN {nick} {password}"
+  accounts: Full account tracking. Users are recognised by their services account.
+  notes: >-
+    Connections from VPN and cloud addresses must log in with SASL to an
+    account with a verified email. Bots must be labelled, name a reachable
+    owner, and join channels only with their operators' permission.
+- id: oftc
+  name: OFTC
+  servers:
+    - {host: irc.oftc.net, port: 6697, tls: true}
+  sasl: false
+  services: nickserv
+  login: "PRIVMSG NickServ :IDENTIFY {password} {user}"
+  regain: "PRIVMSG NickServ :REGAIN {nick} {password}"
+  accounts: >-
+    No account tracking. A user identified to NickServ is recognised by
+    their registered nick, so give that as their account.
+  notes: >-
+    No SASL. To log in on connect without a password, add a client
+    certificate and register its fingerprint with NickServ CERT ADD.
+- id: undernet
+  name: Undernet
+  servers:
+    - {host: irc.undernet.org, port: 6667, tls: false}
+  sasl: false
+  services: x
+  login: "PRIVMSG X@channels.undernet.org :LOGIN {user} {password}"
+  accounts: Users logged in to X are recognised by their X username.
+  notes: >-
+    The main servers have no TLS. To log in and hide the bot's address
+    before it joins anything, set the server password to
+    "+x! <username> <password>" (Login on Connect) instead of the X login.
+- id: quakenet
+  name: QuakeNet
+  servers:
+    - {host: irc.quakenet.org, port: 6667, tls: false}
+  sasl: false
+  services: q
+  login: "PRIVMSG Q@CServe.quakenet.org :AUTH {user} {password}"
+  accounts: Users authed with Q are recognised by their Q account.
+  notes: >-
+    No TLS. After logging in, "MODE {nick} +x" as an on-connect command
+    hides the bot's address.
+- id: efnet
+  name: EFnet
+  servers:
+    - {host: irc.efnet.org, port: 6667, tls: false}
+  sasl: false
+  services: none
+  accounts: >-
+    No services or accounts. Users can only be recognised by their host,
+    so nobody can be an admin or owner from IRC.
+  notes: >-
+    TLS on 6697 uses self-signed certificates that differ between servers.
+    Nicks aren't owned.
+- id: ircnet
+  name: IRCnet
+  servers:
+    - {host: irc.ircnet.com, port: 6667, tls: false}
+  sasl: true
+  services: none
+  accounts: >-
+    Accounts are new and not tracked. Most users can only be recognised by
+    their host.
+  notes: >-
+    SASL accounts are made at sasl.ircnet.com and are still in testing;
+    not every server supports them. Many servers accept only users from
+    their own country. Nicks aren't owned.
+- id: rizon
+  name: Rizon
+  servers:
+    - {host: irc.rizon.net, port: 6697, tls: true}
+  sasl: true
+  services: nickserv
+  login: "PRIVMSG NickServ :IDENTIFY {password}"
+  regain: "PRIVMSG NickServ :GHOST {nick} {password}"
+  accounts: >-
+    No account tracking. A user identified to NickServ is recognised by
+    their registered nick, so give that as their account.
+  notes: Everyone's address is hidden on connect.
+- id: dalnet
+  name: DALnet
+  servers:
+    - {host: irc.dal.net, port: 6697, tls: true}
+  sasl: false
+  services: nickserv
+  login: "PRIVMSG NickServ@services.dal.net :IDENTIFY {user} {password}"
+  regain: "PRIVMSG NickServ@services.dal.net :GHOST {nick} {password}"
+  accounts: >-
+    No account tracking. A user identified to NickServ is recognised by
+    their registered nick, so give that as their account.
+  notes: Everyone's address is hidden on connect.
+- id: custom
+  name: Other network
+  servers: []
+  sasl: false
+  services: none
+  accounts: Depends on the network.

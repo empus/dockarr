@@ -65,9 +65,27 @@ export const updates: Schemas['Updates'] = {
 export const heal: Schemas['HealOutputBody'] = {
   lastRun: ago(40),
   events: [
-    { app: 'qbittorrent', message: 'Asked the trackers again for 2 stalled torrents', ok: true, count: 3, time: ago(47 * minute) },
-    { app: 'prowlarr', message: 'Cleared the backoff on Example Tracker once it answered again', ok: true, count: 1, time: ago(3 * hour) },
-    { app: 'gluetun', message: 'Reconnected the VPN to its pinned server NL#212', ok: true, count: 1, time: ago(26 * hour) },
+    {
+      app: 'qbittorrent',
+      message: 'Asked the trackers again for 2 stalled torrents',
+      ok: true,
+      count: 3,
+      time: ago(47 * minute),
+    },
+    {
+      app: 'prowlarr',
+      message: 'Cleared the backoff on Example Tracker once it answered again',
+      ok: true,
+      count: 1,
+      time: ago(3 * hour),
+    },
+    {
+      app: 'gluetun',
+      message: 'Reconnected the VPN to its pinned server NL#212',
+      ok: true,
+      count: 1,
+      time: ago(26 * hour),
+    },
   ],
 }
 
@@ -131,7 +149,9 @@ export const storage: Schemas['Storage'] = {
         netTx: 3_100_000,
         started: ago(41 * day),
       },
-      pools: [{ name: 'tank', level: 'raidz1', state: 'healthy', status: 'Healthy', total: 21.8 * TB, used: 13.4 * TB }],
+      pools: [
+        { name: 'tank', level: 'raidz1', state: 'healthy', status: 'Healthy', total: 21.8 * TB, used: 13.4 * TB },
+      ],
       disks: [1, 2, 3, 4].map((n) => ({
         slot: String(n),
         model: 'WDC WD80EFPX',
@@ -166,6 +186,7 @@ const req = (
   requestedBy: by,
   status,
   media,
+  downloading: media === 'processing',
   created: ago(hoursAgo * hour),
   is4k: false,
   seasons,

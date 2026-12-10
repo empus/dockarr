@@ -36,7 +36,18 @@ type Message struct {
 	Kind  Kind
 	Title string
 	Text  string
+	// Topic says what area it's about, for routing it to IRC channels.
+	// Empty means an app.
+	Topic string
 }
+
+// Topics of messages that aren't about one app.
+const (
+	TopicVPN       = "vpn"
+	TopicStorage   = "storage" // the share, scratch disk and NAS
+	TopicBackups   = "backups"
+	TopicDownloads = "downloads" // downloads waiting for a manual import
+)
 
 // Targets are where messages go; empty fields are off.
 type Targets struct {
