@@ -19,6 +19,7 @@ const base = {
 const media = (m: Partial<Media> & Pick<Media, 'app' | 'title' | 'itemId'>): Media => ({
   detail: '',
   health: 'ok',
+  clearable: false,
   indexer: 'Example Tracker (Prowlarr)',
   messages: [],
   quality: 'WEBDL-1080p',

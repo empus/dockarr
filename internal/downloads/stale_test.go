@@ -2,9 +2,11 @@ package downloads
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/empus/dockarr/internal/wiring"
@@ -27,6 +29,10 @@ func TestClearImported(t *testing.T) {
 		case "/api/v3/queue/bulk":
 			body, _ := io.ReadAll(r.Body)
 			deleted = append(deleted, r.URL.RawQuery+" "+string(body))
+		case "/api/v3/history": // what it imported from S07: one episode, twice
+			if r.URL.Query().Get("downloadId") == "SABnzbd_nzo_b" && r.URL.Query().Get("eventType") == "3" {
+				io.WriteString(w, `{"records":[{"episodeId":71},{"episodeId":71}]}`)
+			}
 		}
 	}))
 	defer srv.Close()
@@ -43,5 +49,25 @@ func TestClearImported(t *testing.T) {
 	want := `blocklist=false&removeFromClient=false&skipRedownload=true {"ids":[1,2]}`
 	if len(deleted) != 1 || deleted[0] != want {
 		t.Errorf("deleted %q, want %q", deleted, want)
+	}
+
+	// S07 is finished but an episode has no file: it stays, says how much was
+	// imported, and can be cleared by hand. S08 is still downloading.
+	ctx := context.Background()
+	a, _ := h.arr(ctx, Sonarr)
+	q, _ := a.queue(ctx)
+	h.explainPartial(ctx, a, q)
+	if m := q["sabnzbd_nzo_b"].media; !m.Clearable || len(m.Messages) != 2 || !strings.HasPrefix(m.Messages[0], "Sonarr imported 1 of its 1 episodes") {
+		t.Errorf("S07: %+v", m)
+	}
+	if err := h.Clear(ctx, "SABnzbd_nzo_c"); !errors.Is(err, ErrNotClearable) {
+		t.Errorf("clear a download in progress: %v", err)
+	}
+	if err := h.Clear(ctx, "SABnzbd_nzo_x"); !errors.Is(err, ErrNotQueued) {
+		t.Errorf("clear one not queued: %v", err)
+	}
+	deleted = nil
+	if err := h.Clear(ctx, "sabnzbd_nzo_b"); err != nil || len(deleted) != 1 || deleted[0] != `blocklist=false&removeFromClient=false&skipRedownload=true {"ids":[3]}` {
+		t.Errorf("clear S07: %v, %q", err, deleted)
 	}
 }

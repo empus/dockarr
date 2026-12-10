@@ -95,6 +95,9 @@ type MediaInfo struct {
 	State    string   `json:"state"`
 	Health   string   `json:"health" enum:"ok,warning,error"`
 	Messages []string `json:"messages"`
+	// Clearable is a finished download the app finds nothing to import
+	// from, which can be taken off its queue.
+	Clearable bool `json:"clearable" doc:"Finished, and the app finds nothing to import from it: it can be cleared from the app's queue"`
 }
 
 // WantedPage is a page of what Sonarr or Radarr still wants.

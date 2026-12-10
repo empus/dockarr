@@ -34,6 +34,7 @@ export function ActiveRow({
   onPause,
   onRemove,
   onDecide,
+  onClear,
 }: {
   d: Download
   vpn?: boolean
@@ -41,6 +42,7 @@ export function ActiveRow({
   onPause: () => void
   onRemove: () => void
   onDecide: (reject: boolean) => void
+  onClear: () => void
 }) {
   const st = stateOf(d)
   const m = d.media
@@ -107,6 +109,11 @@ export function ActiveRow({
                   Wrong release…
                 </Button>
               </>
+            )}
+            {canOperate && m?.clearable && !needsImport(d) && (
+              <Button size="sm" variant="ghost" tip={`Take it off ${appName[m.app]}'s queue`} onClick={onClear}>
+                Clear…
+              </Button>
             )}
             {canOperate && removable(d) && retry(d) && (
               <Button size="sm" variant="primary" tip="Blocklist it and search for another" onClick={onRemove}>

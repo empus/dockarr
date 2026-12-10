@@ -88,6 +88,13 @@ export function useImportDownload() {
   })
 }
 
+/** Takes a finished download the app finds nothing to import from off its queue. */
+export function useClearDownload() {
+  return useMutation({
+    mutationFn: (b: DownloadRef) => unwrap(api.POST('/api/downloads/clear', { body: b })),
+  })
+}
+
 /** Blocklists a release Sonarr or Radarr holds, and searches for another. */
 export function useRejectDownload() {
   return useMutation({

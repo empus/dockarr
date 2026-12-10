@@ -111,6 +111,16 @@ func (s *Server) registerDownloads() {
 	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
 		return &ok{}, downloadsErr(s.Downloads.Reject(ctx, in.Body.ID))
 	})
+
+	register(s, operator, huma.Operation{
+		OperationID: "clear-download", Method: http.MethodPost, Path: "/api/downloads/clear", Tags: tags,
+		Summary: "Clear a finished download from Sonarr's or Radarr's queue",
+		Description: "Only for a finished download the app finds nothing to import from (media.clearable), e.g. a " +
+			"season pack it imported that had fewer episodes than the season. Nothing is deleted, blocklisted or " +
+			"searched for.", Errors: errs,
+	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
+		return &ok{}, downloadsErr(s.Downloads.Clear(ctx, in.Body.ID))
+	})
 }
 
 func downloadsErr(err error) error {
@@ -119,9 +129,9 @@ func downloadsErr(err error) error {
 		return nil
 	case errors.Is(err, wiring.ErrDisabled):
 		return huma.Error404NotFound("that app isn't turned on: turn it on in Settings → Services")
-	case errors.Is(err, downloads.ErrNotFound):
+	case errors.Is(err, downloads.ErrNotFound), errors.Is(err, downloads.ErrNotQueued):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, downloads.ErrFinished), errors.Is(err, downloads.ErrNotBlocked):
+	case errors.Is(err, downloads.ErrFinished), errors.Is(err, downloads.ErrNotBlocked), errors.Is(err, downloads.ErrNotClearable):
 		return huma.Error409Conflict(err.Error())
 	}
 	return huma.Error502BadGateway(err.Error())

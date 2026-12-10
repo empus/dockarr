@@ -135,6 +135,7 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 		}
 	}
 	for _, t := range out {
+		t.media.Clearable = t.clearable()
 		t.media.Detail = episodes(t.episodes)
 		if len(t.episodes) == 1 {
 			t.media.EpisodeID = t.episodes[0].ID

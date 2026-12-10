@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  useClearDownload,
   useImportDownload,
   usePauseDownload,
   useRejectDownload,
@@ -17,7 +18,8 @@ import styles from './DownloadsPage.module.css'
 
 /** Downloads in progress or waiting to be imported, each with its progress,
  *  what it is and where it comes from, and pause, resume and remove. One
- *  Sonarr or Radarr holds for a manual import can be imported or rejected. */
+ *  Sonarr or Radarr holds for a manual import can be imported or rejected,
+ *  and a finished one it finds nothing to import from cleared. */
 export function ActiveList({
   items,
   vpn,
@@ -39,8 +41,10 @@ export function ActiveList({
   const importIt = useImportDownload()
   const reject = useRejectDownload()
   const [deciding, setDeciding] = useState<{ d: Download; reject: boolean }>()
-  const error = pause.error ?? remove.error ?? importIt.error ?? reject.error
-  const reset = () => [pause, remove, importIt, reject].forEach((m) => m.reset())
+  const clear = useClearDownload()
+  const [clearing, setClearing] = useState<Download>()
+  const error = pause.error ?? remove.error ?? importIt.error ?? reject.error ?? clear.error
+  const reset = () => [pause, remove, importIt, reject, clear].forEach((m) => m.reset())
   const { shown, showMore } = useProgressive(items, start)
 
   return (
@@ -83,6 +87,10 @@ export function ActiveList({
               onDecide={(rejectIt) => {
                 reset()
                 setDeciding({ d, reject: rejectIt })
+              }}
+              onClear={() => {
+                reset()
+                setClearing(d)
               }}
             />
           ))}
@@ -139,6 +147,22 @@ export function ActiveList({
         onClose={() => setDeciding(undefined)}
       >
         {deciding?.d.media && <Decision d={deciding.d} reject={deciding.reject} />}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!clearing}
+        title={clearing ? `Clear ${titleOf(clearing)} from ${appName[clearing.media!.app]}'s queue?` : ''}
+        confirmLabel="Clear"
+        onConfirm={() => clearing && clear.mutate({ client: clearing.client, id: clearing.id })}
+        onClose={() => setClearing(undefined)}
+      >
+        {clearing?.media && (
+          <p>
+            {appName[clearing.media.app]} stops trying to import it. Nothing is deleted, blocklisted or searched for:
+            what it imported stays in your library, and {clientName[clearing.client]} keeps the download. Episodes it
+            didn't have stay missing; unmonitor them in {appName[clearing.media.app]} unless you want it to search for
+            them.
+          </p>
+        )}
       </ConfirmDialog>
     </>
   )

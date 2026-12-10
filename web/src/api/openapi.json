@@ -3209,6 +3209,10 @@
             ],
             "type": "string"
           },
+          "clearable": {
+            "description": "Finished, and the app finds nothing to import from it: it can be cleared from the app's queue",
+            "type": "boolean"
+          },
           "detail": {
             "description": "e.g. S04E10 · Title, or S04 · 10 episodes",
             "type": "string"
@@ -3260,7 +3264,8 @@
           "indexer",
           "state",
           "health",
-          "messages"
+          "messages",
+          "clearable"
         ],
         "type": "object"
       },
@@ -8906,6 +8911,93 @@
           }
         ],
         "summary": "Every download in qBittorrent and SABnzbd, labelled by Sonarr and Radarr",
+        "tags": [
+          "downloads"
+        ]
+      }
+    },
+    "/api/downloads/clear": {
+      "post": {
+        "description": "Only for a finished download the app finds nothing to import from (media.clearable), e.g. a season pack it imported that had fewer episodes than the season. Nothing is deleted, blocklisted or searched for.",
+        "operationId": "clear-download",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Clear a finished download from Sonarr's or Radarr's queue",
         "tags": [
           "downloads"
         ]

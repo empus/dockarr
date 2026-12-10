@@ -34,9 +34,12 @@ type Hub struct {
 	// every grabsEvery, to name what's seeding.
 	grabbed   map[string]MediaInfo
 	grabbedAt time.Time
-	last      Snapshot
-	stop      context.CancelFunc
-	poke      chan struct{}
+	// imported is how many episodes Sonarr imported from each finished
+	// season pack it finds nothing more to import from.
+	imported map[string]int
+	last     Snapshot
+	stop     context.CancelFunc
+	poke     chan struct{}
 }
 
 // New returns a hub that finds the apps with locate.
@@ -44,7 +47,7 @@ func New(locate Locate) *Hub {
 	hc := safehttp.Client(10 * time.Second)
 	return &Hub{locate: locate, hc: hc, qbit: &qbit{hc: hc}, sab: sab{hc: hc},
 		Interval: 2 * time.Second, ArrEvery: 10 * time.Second,
-		subs: map[chan Snapshot]struct{}{}, poke: make(chan struct{}, 1)}
+		subs: map[chan Snapshot]struct{}{}, poke: make(chan struct{}, 1), imported: map[string]int{}}
 }
 
 // Subscribe returns a channel of snapshots, starting with the latest, and a
@@ -221,6 +224,9 @@ func (h *Hub) queues(ctx context.Context) *arrQueues {
 			var q map[string]*tracked
 			if err == nil {
 				q, err = a.queue(ctx)
+			}
+			if err == nil {
+				h.explainPartial(ctx, a, q)
 			}
 			var g map[string]MediaInfo
 			if err == nil && stale {

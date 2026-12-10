@@ -3,6 +3,7 @@ package downloads
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,9 +29,9 @@ var gone = []string{"no files found are eligible for import", "path does not exi
 // but doesn't record it (it restarted part way, say), it keeps looking for
 // the folder it emptied and logs an error every minute. A queue entry is
 // cleared only when its download finished, the app finds nothing to import
-// from its folder, and every episode (or the film) it was for has a file. Only the
-// app's queue entry is removed: nothing is blocklisted or searched for, and
-// the download client and its files are left alone.
+// from its folder, and every episode (or the film) it was for has a file.
+// Only the app's queue entry is removed: nothing is blocklisted or searched
+// for, and the download client and its files are left alone.
 func (h *Hub) ClearImported(ctx context.Context) ([]Imported, error) {
 	var out []Imported
 	var errs []error
@@ -48,11 +49,10 @@ func (h *Hub) ClearImported(ctx context.Context) ([]Imported, error) {
 			continue
 		}
 		for _, t := range q {
-			if !t.inLibrary || !strings.EqualFold(t.item.Status, "completed") || !mentions(t.media.Messages, gone...) {
+			if !t.inLibrary || !t.media.Clearable {
 				continue
 			}
-			qp := url.Values{"removeFromClient": {"false"}, "blocklist": {"false"}, "skipRedownload": {"true"}}
-			if err := a.send(ctx, http.MethodDelete, "/queue/bulk?"+qp.Encode(), map[string]any{"ids": t.queueIDs}); err != nil {
+			if err := a.dismiss(ctx, t.queueIDs); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -64,6 +64,98 @@ func (h *Hub) ClearImported(ctx context.Context) ([]Imported, error) {
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// ErrNotQueued means neither Sonarr nor Radarr has the download queued.
+var ErrNotQueued = errors.New("that download isn't in Sonarr's or Radarr's queue any more")
+
+// ErrNotClearable means the download isn't one the app has finished with.
+var ErrNotClearable = errors.New("only a finished download the app finds nothing to import from can be cleared")
+
+// Clear takes a finished download the app finds nothing to import from off
+// Sonarr's or Radarr's queue, e.g. a season pack it imported that had fewer
+// episodes than the season. Nothing is deleted, blocklisted or searched for.
+func (h *Hub) Clear(ctx context.Context, id string) error {
+	for _, app := range []string{Sonarr, Radarr} {
+		a, err := h.arr(ctx, app)
+		if errors.Is(err, wiring.ErrDisabled) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		q, err := a.queue(ctx)
+		if err != nil {
+			return err
+		}
+		if t := q[strings.ToLower(id)]; t != nil {
+			if !t.media.Clearable {
+				return ErrNotClearable
+			}
+			defer h.Poke()
+			return a.dismiss(ctx, t.queueIDs)
+		}
+	}
+	return ErrNotQueued
+}
+
+// clearable says the download finished and the app finds nothing to import
+// from it.
+func (t *tracked) clearable() bool {
+	return strings.EqualFold(t.item.Status, "completed") && mentions(t.media.Messages, gone...)
+}
+
+// dismiss takes entries off the app's queue only.
+func (a arr) dismiss(ctx context.Context, ids []int) error {
+	q := url.Values{"removeFromClient": {"false"}, "blocklist": {"false"}, "skipRedownload": {"true"}}
+	return a.send(ctx, http.MethodDelete, "/queue/bulk?"+q.Encode(), map[string]any{"ids": ids})
+}
+
+// importedFrom counts the episodes Sonarr imported from a download.
+func (a arr) importedFrom(ctx context.Context, downloadID string) (int, error) {
+	q := url.Values{"downloadId": {downloadID}, "eventType": {"3"}, "page": {"1"}, "pageSize": {"1000"}} // downloadFolderImported
+	var res struct {
+		Records []struct {
+			EpisodeID int `json:"episodeId"`
+		} `json:"records"`
+	}
+	if err := a.get(ctx, "/history?"+q.Encode(), &res); err != nil {
+		return 0, err
+	}
+	eps := map[int]bool{}
+	for _, r := range res.Records {
+		eps[r.EpisodeID] = true
+	}
+	return len(eps), nil
+}
+
+// explainPartial says, on a finished season pack Sonarr imported only part
+// of and finds nothing more to import from, how much it imported and what
+// to do. Counts are kept by
+// download ID: they don't change once the download is finished.
+func (h *Hub) explainPartial(ctx context.Context, a arr, q map[string]*tracked) {
+	for key, t := range q {
+		if a.app != Sonarr || !t.media.Clearable || t.inLibrary {
+			continue
+		}
+		h.mu.Lock()
+		n, ok := h.imported[key]
+		h.mu.Unlock()
+		if !ok {
+			var err error
+			if n, err = a.importedFrom(ctx, t.downloadID); err != nil {
+				continue // said next time
+			}
+			h.mu.Lock()
+			h.imported[key] = n
+			h.mu.Unlock()
+		}
+		if n > 0 {
+			t.media.Messages = append([]string{fmt.Sprintf("Sonarr imported %d of its %d episodes, and the rest aren't in the "+
+				"download. Clear it from Sonarr's queue (the files stay), and unmonitor the missing episodes in Sonarr unless "+
+				"you want it to search for them.", n, len(t.episodes))}, t.media.Messages...)
+		}
+	}
 }
 
 // mentions reports whether a message contains any of these lowercase

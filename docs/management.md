@@ -63,6 +63,8 @@ Steps for apps you turned off are skipped. dockarr connects the apps to each oth
 
 **Retry…** on a failed download removes it, blocklists the release and searches for another.
 
+**Clear…** is on a finished download Sonarr or Radarr finds nothing to import from, usually a season pack with fewer episodes than the season: it imported what was there, emptied the folder, and keeps waiting for the rest. The card says how many episodes it imported. Clear takes it off the app's queue; nothing is deleted, blocklisted or searched for. Unmonitor the missing episodes in Sonarr unless you want it to search for them. Self-heal clears such a download by itself once every episode it was for is in the library.
+
 Click any title to see its details: poster, ratings, its file, plays, and buttons to open it in Plex, Sonarr, Radarr or Seerr.
 
 ## Requests
