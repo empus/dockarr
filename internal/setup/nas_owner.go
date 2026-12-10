@@ -39,7 +39,7 @@ func ownerFixes(owner string, fs []folder) bool {
 }
 
 // matchOwner sets PUID/PGID to what the NAS stores new files as, hands the
-// scratch disk's incomplete/ to that user if dockarr created it, and re-runs
+// scratch disk's folders to that user if dockarr created them, and re-runs
 // the scratch disk's checks. The media share's checks run after it.
 func (s *Service) matchOwner(ctx context.Context, w io.Writer, e *env, _ Input) error {
 	s.mu.Lock()
@@ -59,12 +59,14 @@ func (s *Service) matchOwner(ctx context.Context, w io.Writer, e *env, _ Input) 
 		return err
 	}
 	dir := fresh.global("scratch_dir")
-	if s.scratchMade(ctx, dir) {
-		if err := s.prepareScratch(ctx, w, fresh, Input{}); err != nil {
+	for _, name := range scratchFolders(fresh) {
+		if !s.scratchMade(ctx, dir, name) {
+			fmt.Fprintf(w, "dockarr didn't create %s/%s, so it leaves its owner alone; the scratch checks below say whether the stack can write to it.\n", dir, name)
+			continue
+		}
+		if err := s.prepareFolder(ctx, w, fresh, name); err != nil {
 			return fmt.Errorf("hand the scratch folder to %s: %w", owner, err)
 		}
-	} else {
-		fmt.Fprintf(w, "dockarr didn't create %s/incomplete, so it leaves its owner alone; the scratch checks below say whether the stack can write to it.\n", dir)
 	}
 	fmt.Fprintln(w, "Checking the scratch disk…")
 	checks := s.checkScratch(ctx, w, fresh)

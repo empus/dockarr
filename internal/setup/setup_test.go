@@ -407,3 +407,47 @@ func TestMacParsing(t *testing.T) {
 		t.Fatalf("macMount = %q %q %v", src, fs, ok)
 	}
 }
+
+// With SABnzbd on, the scratch step also needs usenet/: the check says it's
+// missing, and Prepare folder creates only that, leaving incomplete/ alone.
+func TestScratchUsenetFolder(t *testing.T) {
+	ctx := context.Background()
+	var made []string
+	d := &fakeDocker{
+		shell: func(script string) (string, error) {
+			if strings.Contains(script, "mkdir \"$d/") {
+				if strings.Contains(script, `mkdir "$d/usenet"`) {
+					made = append(made, "usenet")
+					return "created\n", nil
+				}
+				return "", nil // incomplete/ exists: left as is
+			}
+			return "dir yes\nsrc /dev/sdb1 /dev/sda1\ndf /dev/sdb1 157286400 1024 157285376 1% /scratch\n", nil
+		},
+		as: func(_ []string, script string) (string, error) {
+			assertSafe(t, script)
+			if strings.Contains(script, "[ ! -d usenet ]") && len(made) == 0 {
+				return "missing\n", nil
+			}
+			return "268435456 bytes (256.0MB) copied, 0.5 seconds, 512.0MB/s\n", nil
+		},
+	}
+	s := newService(t, d)
+	on := true
+	if err := s.stack.UpdateService(ctx, "sabnzbd", &on, nil); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, "scratch", "check", Input{})
+	if c := checks(t, s, "scratch")["write"]; c.Status != Fail || c.Fix != "prepare" || !strings.Contains(c.Detail, "usenet/ doesn't exist") {
+		t.Fatalf("before: %+v", c)
+	}
+	if err := run(t, s, "scratch", "prepare", Input{}); err != nil {
+		t.Fatal(err)
+	}
+	if c := checks(t, s, "scratch")["write"]; c.Status != OK || c.Detail != "incomplete/ and usenet/ are writable, writes at 512.0MB/s" {
+		t.Fatalf("after: %+v", c)
+	}
+	if !slices.Equal(made, []string{"usenet"}) || !s.scratchMade(ctx, "/scratch", "usenet") || s.scratchMade(ctx, "/scratch", "incomplete") {
+		t.Fatalf("made %q", made)
+	}
+}

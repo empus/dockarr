@@ -3,17 +3,22 @@ package setup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 )
 
-// deployUsenet deploys SABnzbd, gives it the Usenet server, folders and
-// categories, and adds it to Sonarr and Radarr.
+// deployUsenet creates usenet/ on the scratch disk if it's missing, deploys
+// SABnzbd, gives it the Usenet server, folders and categories, and adds it
+// to Sonarr and Radarr.
 func (s *Service) deployUsenet(ctx context.Context, w io.Writer, e *env, _ Input) error {
 	if e.service(sab, "server_host") == "" {
 		return &InputError{"enter your Usenet server above"}
 	}
 	if s.routed(e, sab) && !s.vpnUp(ctx) {
 		return errors.New("connect the VPN first (Settings → VPN), or turn off Route through the VPN in SABnzbd's settings")
+	}
+	if err := s.prepareFolder(ctx, w, e, "usenet"); err != nil {
+		return fmt.Errorf("SABnzbd's folder on the scratch disk: %w", err)
 	}
 	if err := s.deploy(ctx, w, e, sab); err != nil {
 		return err

@@ -100,81 +100,128 @@ func (s *Service) checkScratch(ctx context.Context, w io.Writer, e *env) []Check
 		size.Status, size.Detail = Warn, "couldn't read disk usage"
 	}
 
-	// Test inside incomplete/ (what qBittorrent uses) in a fresh folder, removing only our own file.
-	t := "incomplete/" + testName("check")
-	out, err := host.As(ctx, s.docker, w, "test", e.user, []string{dir + ":/scratch"}, `cd /scratch || exit 1
-if [ ! -d incomplete ]; then echo "missing"; exit 0; fi
+	s.testScratch(ctx, w, e, &write)
+	return []Check{where, size, write, guard}
+}
+
+// scratchFolders are the folders the stack writes downloads in progress to:
+// incomplete/ for qBittorrent and, with SABnzbd, usenet/.
+func scratchFolders(e *env) []string {
+	if e.on(sab) {
+		return []string{"incomplete", "usenet"}
+	}
+	return []string{"incomplete"}
+}
+
+// testScratch writes a test file in each scratch folder, in a fresh folder,
+// removing only its own file. incomplete/ also gets a speed test.
+func (s *Service) testScratch(ctx context.Context, w io.Writer, e *env, write *Check) {
+	dir := e.global("scratch_dir")
+	var ok []string
+	rate := ""
+	for _, name := range scratchFolders(e) {
+		t := name + "/" + testName("check")
+		fill := `echo > ` + t + `/a`
+		if name == "incomplete" {
+			fill = `echo "› Writing a 256 MB test file in ` + t + `/" >&2
+dd if=/dev/zero of=` + t + `/a bs=1M count=256 conv=fsync`
+		}
+		out, err := host.As(ctx, s.docker, w, "test", e.user, []string{dir + ":/scratch"}, `cd /scratch || exit 1
+if [ ! -d `+name+` ]; then echo "missing"; exit 0; fi
 mkdir `+t+` || exit 1
-echo "› Writing a 256 MB test file in `+t+`/" >&2
-if out=$(dd if=/dev/zero of=`+t+`/a bs=1M count=256 conv=fsync 2>&1); then ok=1; else ok=0; fi
+if out=$(`+fill+` 2>&1); then ok=1; else ok=0; fi
 echo "$out" | tail -1
 rm -f `+t+`/a
 rmdir `+t+`
 [ $ok = 1 ]`)
-	switch {
-	case strings.TrimSpace(out) == "missing":
-		write.Detail = "incomplete/ doesn't exist yet"
-	case err != nil:
-		reason := strings.TrimSpace(out)
-		if reason == "" {
-			reason = err.Error()
+		switch {
+		case strings.TrimSpace(out) == "missing":
+			write.Status, write.Detail, write.Fix = Fail, name+"/ doesn't exist yet. Prepare folder creates it.", "prepare"
+			return
+		case err != nil:
+			reason := strings.TrimSpace(out)
+			if reason == "" {
+				reason = err.Error()
+			}
+			write.Status, write.Fix = Fail, ""
+			write.Detail = "can't write to " + name + "/: " + reason + ". dockarr never changes existing folders; fix its ownership or set PUID/PGID to match."
+			if s.scratchMade(ctx, dir, name) {
+				write.Detail = "can't write to " + name + "/: " + reason + ". dockarr made it for another user; Prepare folder hands it to " + e.user + "."
+				write.Fix = "prepare"
+			}
+			return
 		}
-		write.Detail = "can't write to incomplete/: " + reason + ". dockarr never changes existing folders; fix its ownership or set PUID/PGID to match."
-		write.Fix = ""
-		if s.scratchMade(ctx, dir) {
-			write.Detail = "can't write to incomplete/: " + reason + ". dockarr made it for another user; Prepare folder hands it to " + e.user + "."
-			write.Fix = "prepare"
-		}
-	default:
-		write.Status, write.Detail, write.Fix = OK, "incomplete/ is writable", ""
-		if m := ddRate(out); m != "" {
-			write.Detail += ", writes at " + m
+		ok = append(ok, name+"/")
+		if name == "incomplete" {
+			rate = ddRate(out)
 		}
 	}
-	if write.Status == "" {
-		write.Status = Fail
+	write.Status, write.Fix = OK, ""
+	write.Detail = strings.Join(ok, " and ") + " is writable"
+	if len(ok) > 1 {
+		write.Detail = strings.Join(ok, " and ") + " are writable"
 	}
-	return []Check{where, size, write, guard}
+	if rate != "" {
+		write.Detail += ", writes at " + rate
+	}
 }
 
 // scratchMadeKey records the incomplete/ folder dockarr created on the
-// scratch disk, so a later PUID/PGID change may hand it to the new user.
+// scratch disk, so a later PUID/PGID change may hand it to the new user;
+// other folders get the key with their name added.
 const scratchMadeKey = "setup.scratch.created"
 
-// scratchMade reports whether dockarr created incomplete/ in dir.
-func (s *Service) scratchMade(ctx context.Context, dir string) bool {
-	v, _ := s.stored(ctx, scratchMadeKey)
-	return v != "" && v == path.Join(dir, "incomplete")
+func madeKey(name string) string {
+	if name == "incomplete" {
+		return scratchMadeKey
+	}
+	return scratchMadeKey + "." + name
 }
 
-// prepareScratch creates incomplete/ owned by the stack user if it doesn't
-// exist, or hands it to the stack user if dockarr created it. The scratch
-// folder itself and anything else in it are left alone.
+// scratchMade reports whether dockarr created the folder name in dir.
+func (s *Service) scratchMade(ctx context.Context, dir, name string) bool {
+	v, _ := s.stored(ctx, madeKey(name))
+	return v != "" && v == path.Join(dir, name)
+}
+
+// prepareScratch creates each scratch folder the stack needs, owned by the
+// stack user, if it doesn't exist, or hands it to the stack user if dockarr
+// created it. The scratch folder itself and anything else in it are left
+// alone.
 func (s *Service) prepareScratch(ctx context.Context, w io.Writer, e *env, _ Input) error {
+	for _, name := range scratchFolders(e) {
+		if err := s.prepareFolder(ctx, w, e, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) prepareFolder(ctx context.Context, w io.Writer, e *env, name string) error {
 	dir := e.global("scratch_dir")
 	d := host.Quote(dir)
-	chown := `chown ` + e.user + ` "$d/incomplete"`
+	chown := `chown ` + e.user + ` "$d/` + name + `"`
 	missing := `echo "$d doesn't exist. Mount the scratch disk there first." >&2; exit 1`
 	if s.mac() {
 		chown = "" // Docker Desktop maps file ownership itself
 		// No separate disk to mount on a Mac: create the folder (its parent must exist).
 		missing = `mkdir "$d" || exit 1; echo "Created $d" >&2`
 	}
-	existing := `echo "$d/incomplete already exists; left as is." >&2; exit 0`
-	if s.scratchMade(ctx, dir) {
+	existing := `echo "$d/` + name + ` already exists; left as is." >&2; exit 0`
+	if s.scratchMade(ctx, dir, name) {
 		existing = chown + `
-echo "$d/incomplete (made by dockarr) is now owned by ` + e.user + `" >&2; exit 0`
+echo "$d/` + name + ` (made by dockarr) is now owned by ` + e.user + `" >&2; exit 0`
 	}
 	out, err := s.machine.Shell(ctx, w, `d=`+d+`
 if [ ! -d "$d" ]; then `+missing+`; fi
-if [ -e "$d/incomplete" ]; then `+existing+`; fi
-mkdir "$d/incomplete" || exit 1
+if [ -e "$d/`+name+`" ]; then `+existing+`; fi
+mkdir "$d/`+name+`" || exit 1
 echo created
 `+chown+`
-chmod 775 "$d/incomplete"
-echo "Created $d/incomplete for `+e.user+`" >&2`)
+chmod 775 "$d/`+name+`"
+echo "Created $d/`+name+` for `+e.user+`" >&2`)
 	if strings.Contains(out, "created") {
-		if err := s.saveStored(ctx, scratchMadeKey, path.Join(dir, "incomplete")); err != nil {
+		if err := s.saveStored(ctx, madeKey(name), path.Join(dir, name)); err != nil {
 			return fmt.Errorf("record the scratch folder: %w", err)
 		}
 	}

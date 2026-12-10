@@ -339,6 +339,8 @@ func TestWireSab(t *testing.T) {
 	w, stk, dir := newTestWirer(t, &recDocker{})
 	ctx := context.Background()
 	set := map[string]string{}
+	misc := map[string]any{"host_whitelist": []string{"sabnzbd"}}
+	refuse := false // SABnzbd can't create /scratch/usenet
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if q.Get("apikey") != "sabkey" {
@@ -348,8 +350,11 @@ func TestWireSab(t *testing.T) {
 		switch q.Get("mode") {
 		case "set_config":
 			set[q.Get("section")+"/"+q.Get("keyword")+q.Get("name")] = q.Encode()
+			if k := q.Get("keyword"); strings.HasSuffix(k, "_dir") && !(refuse && k == "download_dir") {
+				misc[k] = q.Get("value")
+			}
 		case "get_config":
-			rw.Write([]byte(`{"config":{"misc":{"host_whitelist":["sabnzbd"]}}}`))
+			json.NewEncoder(rw).Encode(map[string]any{"config": map[string]any{"misc": misc}})
 			return
 		}
 		rw.Write([]byte(`{"version":"5.1.3"}`))
@@ -377,5 +382,9 @@ func TestWireSab(t *testing.T) {
 	}
 	if _, ok := set["categories/tv"]; !ok {
 		t.Errorf("categories: %v", set)
+	}
+	refuse, misc["download_dir"] = true, "Downloads/incomplete"
+	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "go to Downloads/incomplete, not /scratch/usenet") {
+		t.Errorf("a folder SABnzbd didn't take: %v", err)
 	}
 }

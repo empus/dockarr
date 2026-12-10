@@ -3,6 +3,7 @@ package wiring
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -105,11 +106,19 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	done := r.share(ctx, "usenet_dir")
-	fmt.Fprintf(out, "  downloads in /scratch/usenet, finished in %s\n", done)
-	if err := s.set(ctx, "misc", "keyword", "download_dir", "value", "/scratch/usenet"); err != nil {
+	fmt.Fprintf(out, "  downloads in %s, finished in %s\n", sabIncomplete, done)
+	if err := s.set(ctx, "misc", "keyword", "download_dir", "value", sabIncomplete); err != nil {
 		return err
 	}
 	if err := s.set(ctx, "misc", "keyword", "complete_dir", "value", done); err != nil {
+		return err
+	}
+	// SABnzbd keeps its old folder if it can't create or write the new one.
+	var cfg sabConfig
+	if err := s.call(ctx, url.Values{"mode": {"get_config"}, "section": {"misc"}}, &cfg); err != nil {
+		return fmt.Errorf("read back SABnzbd's folders: %w", err)
+	}
+	if err := cfg.Config.Misc.dirs(done); err != nil {
 		return err
 	}
 	for _, k := range []string{"tv_category", "movies_category"} {
@@ -225,23 +234,16 @@ func (w *Wirer) CheckSab(ctx context.Context, folders Folders) Finding {
 		f.Detail = errors.Join(err, kerr).Error()
 		return f
 	}
-	var cfg struct {
-		Config struct {
-			Misc struct {
-				CompleteDir string `json:"complete_dir"`
-			} `json:"misc"`
-			Servers []sabServer `json:"servers"`
-		} `json:"config"`
-	}
+	var cfg sabConfig
 	if err := (sabAPI{r.HTTP, base, key}).call(ctx, url.Values{"mode": {"get_config"}}, &cfg); err != nil {
 		f.Detail = "its API doesn't answer: " + err.Error()
 		return f
 	}
 	var c checker
-	if done := r.share(ctx, "usenet_dir"); cfg.Config.Misc.CompleteDir != done {
-		c.fail("finished downloads go to %s, not %s", cfg.Config.Misc.CompleteDir, done)
+	if done := r.share(ctx, "usenet_dir"); cfg.Config.Misc.dirs(done) != nil {
+		c.fail("%v", cfg.Config.Misc.dirs(done))
 	} else {
-		c.good("finished downloads in " + done)
+		c.good("downloads in " + sabIncomplete + ", finished in " + done)
 	}
 	switch list, err := sabWhitelist(ctx, sabAPI{r.HTTP, base, key}); {
 	case err != nil:
@@ -262,6 +264,33 @@ func (w *Wirer) CheckSab(ctx context.Context, folders Folders) Finding {
 	}
 	f.Status, f.Detail = c.result()
 	return f
+}
+
+// sabIncomplete is where SABnzbd keeps downloads in progress: usenet/ on the
+// scratch disk, which the Usenet step creates.
+const sabIncomplete = "/scratch/usenet"
+
+type sabConfig struct {
+	Config struct {
+		Misc    sabMisc     `json:"misc"`
+		Servers []sabServer `json:"servers"`
+	} `json:"config"`
+}
+
+type sabMisc struct {
+	DownloadDir string `json:"download_dir"`
+	CompleteDir string `json:"complete_dir"`
+}
+
+// dirs says what's wrong with SABnzbd's folders, or nil.
+func (m sabMisc) dirs(done string) error {
+	if m.DownloadDir != sabIncomplete {
+		return fmt.Errorf("downloads in progress go to %s, not %s on the scratch disk (SABnzbd keeps its old folder when it can't write the new one: the Scratch disk step's Prepare folder creates it)", cmp.Or(m.DownloadDir, "its default"), sabIncomplete)
+	}
+	if m.CompleteDir != done {
+		return fmt.Errorf("finished downloads go to %s, not %s", m.CompleteDir, done)
+	}
+	return nil
 }
 
 type sabServer struct {

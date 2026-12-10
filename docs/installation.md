@@ -110,7 +110,7 @@ findmnt /scratch                         # shows the new disk on /scratch
 
 With `nofail`, the machine still boots if the disk is missing, and Docker waits for the disk, so downloads never land on the system disk. Leave out `discard` on a spinning disk. To keep a disk that's already formatted, skip `mkfs` and use `UUID=<uuid>` and the filesystem type from `lsblk -f`.
 
-Then enter `/scratch` in Settings → Scratch disk. **Prepare folder** creates `incomplete/` in it, owned by the stack's user.
+Then enter `/scratch` in Settings → Scratch disk. **Prepare folder** creates `incomplete/` in it (and `usenet/` for SABnzbd), owned by the stack's user. Existing folders are left as they are.
 
 ## Upgrade
 
