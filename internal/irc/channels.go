@@ -84,7 +84,7 @@ func (c *Client) join(m *ircmsg.Message) {
 	}
 	u.ident, u.host = nuh.User, nuh.Host
 	if len(m.Params) >= 2 && c.enabled["extended-join"] {
-		u.account = m.Params[1]
+		u.account, u.checked = m.Params[1], time.Now()
 	}
 	ch := c.chans[c.is.fold(name)]
 	whox := c.is.whox
@@ -306,7 +306,7 @@ func (c *Client) whox(m *ircmsg.Message) {
 		u = &user{nick: nick}
 		c.users[f] = u
 	}
-	u.ident, u.host, u.account = ident, host, account
+	u.ident, u.host, u.account, u.checked = ident, host, account, time.Now()
 	if f == c.is.fold(c.nick) {
 		c.me.ident, c.me.host = ident, host
 	}
@@ -360,7 +360,7 @@ func (c *Client) setAccount(nick, account string) {
 	u := c.users[c.is.fold(nick)]
 	changed := u != nil && u.account != account
 	if u != nil {
-		u.account = account
+		u.account, u.checked = account, time.Now()
 	}
 	c.mu.Unlock()
 	c.answerLookup(nick, account)

@@ -11,6 +11,9 @@ type user struct {
 	// account is the services account: "" while unknown, "*" when the
 	// user isn't logged in.
 	account string
+	// checked is when account was learnt. Without account-notify the
+	// server doesn't say when it changes, so it's asked again after a while.
+	checked time.Time
 }
 
 // channel is a configured channel and what the bot knows about it.

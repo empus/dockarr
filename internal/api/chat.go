@@ -27,6 +27,12 @@ type botSaved struct {
 	Outcome string       `json:"outcome" enum:"applied,reconnecting,started,stopped" doc:"How the change reached IRC"`
 }
 
+// vpnProxy is whether bots can connect through Gluetun's proxy.
+type vpnProxy struct {
+	Ready   bool   `json:"ready"`
+	Problem string `json:"problem,omitempty" doc:"Why not"`
+}
+
 type botID struct {
 	ID int64 `path:"id"`
 }
@@ -106,6 +112,17 @@ func (s *Server) registerChat() {
 	}, func(ctx context.Context, in *botID) (*struct{ Body chat.BotView }, error) {
 		v, err := s.Chat.Copy(ctx, in.ID)
 		return &struct{ Body chat.BotView }{v}, chatErr(err)
+	})
+
+	register(s, admin, huma.Operation{
+		OperationID: "get-chat-vpn-proxy", Method: http.MethodGet, Path: "/api/chat/vpn-proxy", Tags: tags,
+		Summary: "Whether bots can connect through Gluetun's proxy, and if not, why",
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body vpnProxy }, error) {
+		out := vpnProxy{Ready: true}
+		if err := s.Chat.VPNProxy(ctx); err != nil {
+			out = vpnProxy{Problem: err.Error()}
+		}
+		return &struct{ Body vpnProxy }{out}, nil
 	})
 
 	register(s, admin, huma.Operation{

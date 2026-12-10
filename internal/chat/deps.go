@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"net"
 	"time"
 
 	"github.com/empus/dockarr/internal/downloads"
@@ -17,12 +18,21 @@ type Deps struct {
 	Store   store.Store
 	Box     *secrets.Box
 	Version string
+	Build   Build
 	// Notify sends to Discord and Pushover only, for the bots' own
 	// problems (a bot that can't connect can't report it on IRC).
 	Notify    func(context.Context, notify.Message) error
 	Downloads Downloads
 	Seerr     Seerr
 	System    System
+}
+
+// Build is what dockarr was built from, for the version command. Empty
+// fields weren't recorded (a build outside make or the release workflow).
+type Build struct {
+	Commit    string    // the full commit hash
+	Committed time.Time // when that commit was made
+	Started   time.Time // when this dockarr started
 }
 
 // Downloads reads the download clients and Sonarr's and Radarr's queues.
@@ -80,9 +90,9 @@ type System interface {
 	Recheck(ctx context.Context) bool
 	Streams(ctx context.Context) ([]Stream, error)
 	RecentlyAdded(ctx context.Context, n int) ([]Added, error)
-	// GluetunProxy is the address and login of gluetun's HTTP proxy, or an
-	// error saying why the bots can't use it.
-	GluetunProxy(ctx context.Context) (addr, user, pass string, err error)
+	// GluetunProxy opens connections to gluetun's HTTP proxy and gives its
+	// login, or says why the bots can't use it.
+	GluetunProxy(ctx context.Context) (open func(context.Context) (net.Conn, error), user, pass string, err error)
 	// Location is dockarr's time zone setting.
 	Location(ctx context.Context) *time.Location
 }

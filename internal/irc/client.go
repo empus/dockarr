@@ -215,6 +215,9 @@ func (c *Client) Run(ctx context.Context) {
 		}
 		idx %= len(servers)
 		registered, err := c.safeSession(ctx, servers[idx])
+		if err != nil && ctx.Err() == nil {
+			c.raw.note("disconnected: " + err.Error())
+		}
 		c.event(Event{Kind: EvDisconnected, Err: err})
 		if ctx.Err() != nil {
 			c.setState(Stopped, nil)

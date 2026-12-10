@@ -137,6 +137,7 @@ func TestRequestsAnnouncedAndAskerTold(t *testing.T) {
 	}
 	h.m.mu.Unlock()
 	h.srv.send(":srv 354 dockarr 152 u alice.test alice H alice")
+	h.waitAccount("alice")
 	req := requests.Request{ID: 5, Type: "movie", Title: "Dune", Year: "1984", Status: "approved", Media: "processing", RequestedBy: "Alice", RequestedByID: 7}
 	h.seerr.set([]requests.Request{req})
 	h.m.pollRequests(t.Context())

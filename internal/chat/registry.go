@@ -37,7 +37,7 @@ var registry []*Command
 func init() {
 	registry = []*Command{
 		{Name: "help", Usage: "[command]", Example: "help downloads", Summary: "What you can ask, or how to use one command", Role: Anyone, run: cmdHelp},
-		{Name: "version", Summary: "dockarr's version", Role: Anyone, run: cmdVersion},
+		{Name: "version", Summary: "dockarr's version, build and uptime", Role: Anyone, run: cmdVersion},
 		{Name: "whoami", Summary: "Who the bot thinks you are, your role and Seerr user", Role: Anyone, run: cmdWhoami},
 		{Name: "more", Summary: "The next page of the last long reply", Role: Anyone, run: cmdMore},
 		{Name: "status", Aliases: []string{"st"}, Summary: "A summary of the stack: apps, downloads, storage, VPN", Role: RoleUser, run: cmdStatus},
@@ -45,7 +45,8 @@ func init() {
 		{Name: "downloads", Aliases: []string{"dl"}, Usage: "[list [state]|find <pattern>|show <id>] [key:value…]", Example: "downloads find dune* state:stalled",
 			Summary: "A summary of the downloads; list, search (with * and ?) or show them", Role: RoleUser, run: cmdDownloads},
 		{Name: "storage", Summary: "How full the share and scratch disk are, and the NAS's health", Role: RoleUser, run: cmdStorage},
-		{Name: "search", Usage: "<title> [year] | tmdb:<id> | tvdb:<id> | imdb:<id>", Example: "search severance", Summary: "Find a film or show to request", Role: RoleUser, run: cmdSearch},
+		{Name: "search", Usage: "<title> [year] | tmdb:<id> | tvdb:<id> | imdb:<id>", Example: "search severance", Summary: "Find a film or show to request or watch, what's in Plex first", Role: RoleUser, run: cmdSearch},
+		{Name: "watch", Aliases: []string{"play", "plex"}, Usage: "<number from search|movie|tv> [title] [year]", Example: "watch finding nemo", Summary: "A link to play a film or show in Plex", Role: RoleUser, run: cmdWatch},
 		{Name: "request", Aliases: []string{"req"}, Usage: "<number from search|movie|tv> [title] [seasons]", Example: "request tv severance s1-2",
 			Summary: "Request a film, or a show's seasons (s1, 1-3, s1,3,5, all, latest), as your Seerr user", Role: RoleUser, Changes: true, run: cmdRequest},
 		{Name: "requests", Usage: "[mine|pending|find <pattern>]", Example: "requests mine", Summary: "Recent requests, yours, the pending ones, or a search", Role: RoleUser, run: cmdRequests},
@@ -72,8 +73,8 @@ func init() {
 		{Name: "jump", Usage: "[server]", Example: "jump irc.libera.chat", Summary: "Reconnect to another of the bot's servers", Role: RoleAdmin, Changes: true, run: cmdJump},
 		{Name: "reconnect", Summary: "Reconnect to the same server", Role: RoleAdmin, Changes: true, run: cmdReconnect},
 		{Name: "user", Usage: "add <nick|account> <role> <seerr user> | del <handle> | role <handle> <role> | list | info <handle> | find <pattern>",
-			Example: "user add Alice user alice@example.com", Summary: "Manage the bot's users (roles below your own)", Role: RoleAdmin, Private: true, Changes: true, run: cmdUser},
-		{Name: "seerr", Usage: "<handle> <seerr user>", Example: "seerr alice alice@example.com", Summary: "Link a user to another Seerr user", Role: RoleAdmin, Private: true, Changes: true, run: cmdSeerr},
+			Example: "user add Alice user alice@example.com", Summary: "Manage the bot's users (roles below your own)", Role: RoleAdmin, Changes: true, run: cmdUser},
+		{Name: "seerr", Usage: "<handle> <seerr user>", Example: "seerr alice alice@example.com", Summary: "Link a user to another Seerr user", Role: RoleAdmin, Changes: true, run: cmdSeerr},
 	}
 }
 

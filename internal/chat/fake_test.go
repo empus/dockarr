@@ -32,7 +32,7 @@ func (f *fakeSeerr) Users(context.Context) ([]requests.SeerrUser, error) {
 func (f *fakeSeerr) Search(_ context.Context, q string) ([]requests.Result, error) {
 	all := []requests.Result{
 		{TmdbID: 1, Type: "tv", Title: "Severance", Year: "2022"},
-		{TmdbID: 2, Type: "movie", Title: "Dune", Year: "2021", Status: requests.StatusAvailable},
+		{TmdbID: 2, Type: "movie", Title: "Dune", Year: "2021", Status: requests.StatusAvailable, Plex: "https://plex.test/dune"},
 		{TmdbID: 3, Type: "movie", Title: "Dune", Year: "1984"},
 	}
 	var out []requests.Result
@@ -91,6 +91,7 @@ func (f *fakeDownloads) Upcoming(context.Context, int) ([]downloads.Episode, err
 type fakeSystem struct {
 	mu        sync.Mutex
 	restarted []string
+	proxyErr  error // why Gluetun's proxy can't be used
 }
 
 func (f *fakeSystem) Health(context.Context) ([]AppHealth, error) {
@@ -110,8 +111,8 @@ func (f *fakeSystem) Restart(_ context.Context, app string) error {
 func (f *fakeSystem) Recheck(context.Context) bool                        { return true }
 func (f *fakeSystem) Streams(context.Context) ([]Stream, error)           { return nil, nil }
 func (f *fakeSystem) RecentlyAdded(context.Context, int) ([]Added, error) { return nil, nil }
-func (f *fakeSystem) GluetunProxy(context.Context) (string, string, string, error) {
-	return "", "", "", nil
+func (f *fakeSystem) GluetunProxy(context.Context) (func(context.Context) (net.Conn, error), string, string, error) {
+	return nil, "", "", f.proxyErr
 }
 func (f *fakeSystem) Location(context.Context) *time.Location { return time.UTC }
 
@@ -253,6 +254,22 @@ func newHarness(t *testing.T) *harness {
 		":srv 366 dockarr #media :End of NAMES")
 	time.Sleep(200 * time.Millisecond)
 	return h
+}
+
+// waitAccount waits until the bot knows who's logged in as account.
+func (h *harness) waitAccount(account string) {
+	h.m.mu.Lock()
+	b := h.m.bots[h.botID]
+	h.m.mu.Unlock()
+	for i := 0; i < 200; i++ {
+		if c := b.irc(); c != nil {
+			if _, ok := c.NickOfAccount(account); ok {
+				return
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	h.srv.t.Fatalf("the bot never learnt who %s is", account)
 }
 
 // say sends a channel message from nick, logged in as account ("" for none).

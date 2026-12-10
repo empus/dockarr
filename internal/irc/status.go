@@ -1,10 +1,13 @@
 package irc
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/empus/dockarr/internal/irctext"
 )
 
 // status is what Status reports; guarded by Client.mu.
@@ -123,6 +126,7 @@ func (c *Client) wait(d time.Duration, err error) {
 	if err != nil {
 		c.st.LastError = err.Error()
 	}
+	c.raw.note(fmt.Sprintf("trying again in %s", d.Round(time.Second)))
 	for _, ch := range c.chans {
 		ch.joined = false
 	}
@@ -130,10 +134,11 @@ func (c *Client) wait(d time.Duration, err error) {
 
 const rawKept = 500
 
-// RawLine is one line sent or received.
+// RawLine is one line sent or received, or a note of what the connection did.
 type RawLine struct {
 	Time time.Time `json:"time"`
 	Out  bool      `json:"out" doc:"Sent by the bot"`
+	Note bool      `json:"note,omitempty" doc:"dockarr's own note (connecting, a failure), not an IRC line"`
 	Line string    `json:"line"`
 }
 
@@ -154,10 +159,16 @@ func (r *rawLog) setSecrets(s []string) {
 	r.mu.Unlock()
 }
 
-func (r *rawLog) add(out bool, line string) {
+func (r *rawLog) add(out bool, line string) { r.put(RawLine{Out: out, Line: line}) }
+
+// note records what the connection did, between the IRC lines.
+func (r *rawLog) note(line string) { r.put(RawLine{Note: true, Line: line}) }
+
+func (r *rawLog) put(l RawLine) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.lines[r.next] = RawLine{Time: time.Now(), Out: out, Line: redact(line, r.secrets)}
+	l.Time, l.Line = time.Now(), irctext.Strip(redact(l.Line, r.secrets))
+	r.lines[r.next] = l
 	r.next = (r.next + 1) % len(r.lines)
 	r.full = r.full || r.next == 0
 }

@@ -192,11 +192,15 @@ func (c *Client) BanMask(nick string) (string, error) {
 // LookupAccount asks the server which account nick is logged in to, for a
 // message whose sender's account the client couldn't tell. It returns ""
 // when they aren't logged in, and false when it couldn't find out.
+// accountFresh is how long a looked-up account is trusted on a server
+// without account-notify, which doesn't say when someone logs in or out.
+const accountFresh = time.Minute
+
 func (c *Client) LookupAccount(ctx context.Context, nick string) (string, bool) {
 	ch := make(chan string, 1)
 	c.mu.Lock()
 	f := c.is.fold(nick)
-	if u := c.users[f]; u != nil && u.account != "" {
+	if u := c.users[f]; u != nil && u.account != "" && (c.enabled["account-notify"] || time.Since(u.checked) < accountFresh) {
 		c.mu.Unlock()
 		return strings.TrimPrefix(u.account, "*"), true
 	}

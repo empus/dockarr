@@ -49,7 +49,7 @@ func statusWord(status int) string {
 	case requests.StatusPending:
 		return t.C(t.Orange, "requested")
 	case requests.StatusProcessing:
-		return t.C(t.Orange, "downloading")
+		return t.C(t.Orange, "not in Plex yet")
 	case requests.StatusBlocked:
 		return t.C(t.Red, "blocked")
 	}
@@ -97,7 +97,17 @@ func search(c *call, kind string, words []string) ([]requests.Result, error) {
 			out = append(out, r)
 		}
 	}
+	// What's in Plex comes first, otherwise in Seerr's order.
+	slices.SortStableFunc(out, func(a, b requests.Result) int { return inPlex(b) - inPlex(a) })
 	return out, nil
+}
+
+// inPlex is 1 for a result Plex has, at least in part, else 0.
+func inPlex(r requests.Result) int {
+	if r.Plex != "" {
+		return 1
+	}
+	return 0
 }
 
 func cmdSearch(c *call) error {
@@ -119,6 +129,9 @@ func showResults(c *call, res []requests.Result) {
 	rows := make([][]string, len(res))
 	for i, r := range res {
 		rows[i] = []string{t.B(strconv.Itoa(i + 1)), kindEmoji(r.Type) + " " + titleYear(r.Title, r.Year), statusWord(r.Status)}
+		if r.Plex != "" {
+			rows[i][2] += t.C(t.Grey, " · watch "+strconv.Itoa(i+1))
+		}
 	}
 	c.say(t.Rule(t.Search + " Results"))
 	c.list("results", "request <number> [seasons]", t.Table([]t.Col{{Right: true}, {Max: 50}, {}}, rows))
@@ -132,29 +145,17 @@ func cmdRequest(c *call) error {
 	if users, err := c.b.m.SeerrUsers(c.ctx); err == nil && !slices.ContainsFunc(users, func(u requests.SeerrUser) bool { return u.ID == c.user.SeerrID }) {
 		return errorf("your Seerr user (%s) no longer exists; ask an admin to link you again", t.Clean(c.user.SeerrName, 40))
 	}
-	if len(c.args) == 0 {
-		return errorf("request <number from search> [seasons], or request movie|tv <title> [seasons]")
-	}
 	args := slices.Clone(c.args)
 	seasons := ""
 	if n := len(args); n > 1 && looksLikeSeasons(args[n-1]) {
 		seasons, args = args[n-1], args[:n-1]
 	}
-	var pick requests.Result
-	if n, err := strconv.Atoi(args[0]); err == nil && len(args) == 1 {
-		last := c.b.lastSearch(c.msg.Nick)
-		if n < 1 || n > len(last) {
-			return errorf("search first, then request a number from its results")
-		}
-		pick = last[n-1]
-	} else {
-		kind := ""
-		switch strings.ToLower(args[0]) {
-		case "movie", "film":
-			kind, args = "movie", args[1:]
-		case "tv", "show", "series":
-			kind, args = "tv", args[1:]
-		}
+	pick, ok, err := picked(c, args, "request")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		kind, args := kindArg(args)
 		res, err := search(c, kind, args)
 		if err != nil {
 			return err
@@ -337,8 +338,12 @@ func requestState(r requests.Request) string {
 		return t.C(t.Orange, "pending")
 	case r.Status == "declined" || r.Status == "failed":
 		return t.C(t.Red, r.Status)
-	case r.Media == "processing" || r.Media == "partial":
+	case r.Downloading:
 		return "downloading"
+	case r.Media == "processing":
+		return "not in Plex yet"
+	case r.Media == "partial":
+		return "partly available"
 	}
 	return r.Status
 }

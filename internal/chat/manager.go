@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
 	"time"
@@ -271,9 +272,9 @@ func (m *Manager) Jump(id int64, server string) error {
 	if err != nil {
 		return err
 	}
-	c := b.irc()
+	c, err := b.running(m)
 	if c == nil {
-		return inputErr("the bot is turned off")
+		return err
 	}
 	return c.Jump(server)
 }
@@ -283,12 +284,53 @@ func (m *Manager) Reconnect(id int64) error {
 	if err != nil {
 		return err
 	}
-	c := b.irc()
-	if c == nil {
-		return inputErr("the bot is turned off")
+	c, err := b.running(m)
+	if c != nil {
+		c.Reconnect()
 	}
-	c.Reconnect()
-	return nil
+	return err
+}
+
+// running is the bot's client. A bot that's turned on but not running is
+// started, and then there's nothing more to do.
+func (b *bot) running(m *Manager) (*irc.Client, error) {
+	if c := b.irc(); c != nil {
+		return c, nil
+	}
+	b.mu.Lock()
+	on := b.enabled
+	b.mu.Unlock()
+	m.mu.Lock()
+	run := m.ctx
+	m.mu.Unlock()
+	if !on {
+		return nil, inputErr("the bot is turned off: turn it on first")
+	}
+	if run == nil {
+		return nil, inputErr("dockarr is still starting")
+	}
+	b.start(run)
+	return nil, nil
+}
+
+// VPNProxy says why bots can't connect through Gluetun's proxy, or nil when they can.
+func (m *Manager) VPNProxy(ctx context.Context) error {
+	_, _, _, err := m.d.System.GluetunProxy(ctx)
+	return err
+}
+
+// gluetunDial connects through Gluetun's HTTP proxy, looked up on every
+// attempt so the bot picks the proxy up once it's turned on and applied.
+func (m *Manager) gluetunDial(ctx context.Context, network, addr string) (net.Conn, error) {
+	open, user, pass, err := m.d.System.GluetunProxy(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("through the VPN: %w", err)
+	}
+	conn, err := irc.HTTPProxyVia(open, user, pass, 300*time.Millisecond)(ctx, network, addr)
+	if err != nil {
+		return nil, fmt.Errorf("through the VPN: %w", err)
+	}
+	return conn, nil
 }
 
 // RawLog is a bot's last lines sent and received, with secrets hidden.

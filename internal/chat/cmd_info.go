@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -20,20 +21,7 @@ func cmdHelp(c *call) error {
 			}
 			return errorf("no command %q", t.Clean(c.args[0], 30))
 		}
-		c.say(t.Info + " " + t.B(c.cfg.CommandChar+cmd.Name) + " " + cmd.Usage)
-		c.say("   " + cmd.Summary + ".")
-		var notes []string
-		if cmd.Example != "" {
-			notes = append(notes, "e.g. "+c.cfg.CommandChar+cmd.Example)
-		}
-		if len(cmd.Aliases) > 0 {
-			notes = append(notes, "also "+strings.Join(cmd.Aliases, ", "))
-		}
-		notes = append(notes, "needs "+cmd.Role.String())
-		if cmd.Private {
-			notes = append(notes, "private message only")
-		}
-		c.say("   " + t.C(t.Grey, t.Join(notes...)))
+		explain(c, cmd)
 		return nil
 	}
 	var names []string
@@ -47,8 +35,43 @@ func cmdHelp(c *call) error {
 	return nil
 }
 
+// explain says how to use cmd: for help, and for a command given without the
+// arguments it needs.
+func explain(c *call, cmd *Command) {
+	c.say(t.Info + " " + t.B(c.cfg.CommandChar+cmd.Name) + " " + cmd.Usage)
+	c.say("   " + cmd.Summary + ".")
+	var notes []string
+	if cmd.Example != "" {
+		notes = append(notes, "e.g. "+c.cfg.CommandChar+cmd.Example)
+	}
+	if len(cmd.Aliases) > 0 {
+		notes = append(notes, "also "+strings.Join(cmd.Aliases, ", "))
+	}
+	notes = append(notes, "needs "+cmd.Role.String())
+	if cmd.Private {
+		notes = append(notes, "private message only")
+	}
+	c.say("   " + t.C(t.Grey, t.Join(notes...)))
+}
+
 func cmdVersion(c *call) error {
-	c.say(t.Info + " dockarr " + t.B(c.b.m.d.Version))
+	d := c.b.m.d
+	parts := []string{t.Info + " dockarr " + t.B(d.Version)}
+	if b := d.Build; b.Commit != "" {
+		commit := "commit " + b.Commit[:min(len(b.Commit), 7)]
+		if strings.HasSuffix(d.Version, "-dirty") {
+			commit += " with uncommitted changes"
+		}
+		parts = append(parts, commit)
+	}
+	if !d.Build.Committed.IsZero() {
+		parts = append(parts, "from "+d.Build.Committed.In(d.System.Location(c.ctx)).Format("2 Jan 2006 15:04"))
+	}
+	parts = append(parts, runtime.Version()+" "+runtime.GOOS+"/"+runtime.GOARCH)
+	if !d.Build.Started.IsZero() {
+		parts = append(parts, "up "+t.Duration(time.Since(d.Build.Started)))
+	}
+	c.say(t.Join(parts...))
 	return nil
 }
 

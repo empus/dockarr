@@ -13,9 +13,6 @@ import (
 // cmdUser manages the bot's users from IRC. Callers manage only roles
 // below their own, and owners are made in the web UI only.
 func cmdUser(c *call) error {
-	if len(c.args) == 0 {
-		return errorf("user add|del|role|list|info|find — help user")
-	}
 	sub, args := strings.ToLower(c.args[0]), c.args[1:]
 	switch sub {
 	case "list", "ls":

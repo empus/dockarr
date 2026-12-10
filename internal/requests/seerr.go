@@ -58,6 +58,7 @@ type Result struct {
 	Title  string `json:"title"`
 	Year   string `json:"year"`
 	Status int    `json:"status" doc:"Seerr's media status; 0 when Seerr doesn't know it yet"`
+	Plex   string `json:"plex,omitempty" doc:"A link to it in Plex's web app, when it's in the library"`
 }
 
 // Search finds films and shows. Seerr also understands "tmdb:603",
@@ -70,7 +71,10 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, error) {
 			Title, Name  string
 			ReleaseDate  string
 			FirstAirDate string
-			MediaInfo    *struct{ Status int }
+			MediaInfo    *struct {
+				Status   int
+				MediaURL string `json:"mediaUrl"`
+			}
 		}
 	}
 	if err := c.call(ctx, http.MethodGet, "/search?page=1&query="+url.PathEscape(query), &raw); err != nil {
@@ -86,7 +90,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, error) {
 			res.Year = d[:4]
 		}
 		if r.MediaInfo != nil {
-			res.Status = r.MediaInfo.Status
+			res.Status, res.Plex = r.MediaInfo.Status, r.MediaInfo.MediaURL
 		}
 		out = append(out, res)
 	}

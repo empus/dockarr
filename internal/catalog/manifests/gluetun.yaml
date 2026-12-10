@@ -163,7 +163,7 @@ settings:
       The port your provider forwards to you, for incoming torrent connections. dockarr opens it in the VPN's
       firewall and sets qBittorrent to listen on it. Leave empty if you have none.
   - key: http_proxy
-    label: Proxy for IRC bots
+    label: Proxy for IRC Bots
     type: bool
     default: "false"
     help: >-

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -64,7 +65,7 @@ func (s *chatSystem) VPN(ctx context.Context) setup.VPNStatus            { retur
 func (s *chatSystem) Recheck(ctx context.Context) bool                   { return s.healer.Once(ctx) }
 func (s *chatSystem) Location(ctx context.Context) *time.Location        { return s.setup.Location(ctx) }
 
-func (s *chatSystem) GluetunProxy(ctx context.Context) (string, string, string, error) {
+func (s *chatSystem) GluetunProxy(ctx context.Context) (func(context.Context) (net.Conn, error), string, string, error) {
 	return s.wirer.GluetunProxy(ctx)
 }
 

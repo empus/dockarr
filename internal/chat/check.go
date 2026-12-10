@@ -47,10 +47,12 @@ func (m *Manager) Check(ctx context.Context, id int64, cfg BotConfig, changes ma
 	}
 	cfg.Channels = nil
 	tb := newBot(m, 0, "test", true, cfg, sec)
-	ic, err := tb.ircConfig(ctx)
-	if err != nil {
-		return CheckResult{Steps: []CheckStep{{Name: "Route", Detail: err.Error()}}, Notes: []string{}}, nil
+	if cfg.ConnectVia == "gluetun" {
+		if _, _, _, err := m.d.System.GluetunProxy(ctx); err != nil {
+			return CheckResult{Steps: []CheckStep{{Name: "Route", Detail: err.Error()}}, Notes: []string{}}, nil
+		}
 	}
+	ic := tb.ircConfig()
 	ic.Servers = ic.Servers[:1]
 	ic.Quit = "connection test"
 

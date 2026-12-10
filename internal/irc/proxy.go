@@ -19,11 +19,23 @@ import (
 // connection is used: gluetun up to v3.41.3 can lose the first bytes a
 // client sends straight after CONNECT (the start of a TLS handshake).
 func HTTPProxy(proxyAddr, user, pass string, settle time.Duration) DialFunc {
-	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return HTTPProxyVia(func(ctx context.Context) (net.Conn, error) {
 		var d net.Dialer
-		conn, err := d.DialContext(ctx, network, proxyAddr)
+		conn, err := d.DialContext(ctx, "tcp", proxyAddr)
 		if err != nil {
 			return nil, fmt.Errorf("proxy %s: %w", proxyAddr, unwrapOp(err))
+		}
+		return conn, nil
+	}, user, pass, settle)
+}
+
+// HTTPProxyVia is HTTPProxy over a connection to the proxy that open makes,
+// e.g. through docker exec when the proxy's port can't be reached directly.
+func HTTPProxyVia(open func(ctx context.Context) (net.Conn, error), user, pass string, settle time.Duration) DialFunc {
+	return func(ctx context.Context, _, addr string) (net.Conn, error) {
+		conn, err := open(ctx)
+		if err != nil {
+			return nil, err
 		}
 		if dl, ok := ctx.Deadline(); ok {
 			conn.SetDeadline(dl)

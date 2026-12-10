@@ -18,9 +18,11 @@ const (
 	Alert
 )
 
-// Flood is the token bucket that paces output: each line costs
-// 1 + bytes/120 tokens, the bucket holds Burst tokens, and one comes back
-// every Every. The defaults stay under common ircd limits.
+// Flood is the token bucket that paces output: the bucket holds Burst
+// tokens, one comes back every Every, and each line costs one plus one per
+// 240 bytes. With the defaults that's ircu's limit (2 seconds a line plus 1
+// per 120 bytes, up to 10 seconds ahead), which is stricter than other
+// common ircds'; a faster Every shortens both.
 type Flood struct {
 	Burst float64       `json:"burst"`
 	Every time.Duration `json:"every"`
@@ -100,7 +102,7 @@ func (q *queue) clear() {
 	q.mu.Unlock()
 }
 
-func cost(line string) float64 { return 1 + float64(len(line))/120 }
+func cost(line string) float64 { return 1 + float64(len(line))/240 }
 
 // next returns the line to send now, or how long to wait before asking
 // again (0 when nothing is waiting).

@@ -260,3 +260,49 @@ func TestRedact(t *testing.T) {
 		}
 	}
 }
+
+// A line costs 2 seconds plus 1 per 120 bytes at the default pace, as
+// ircu counts it.
+func TestFloodCost(t *testing.T) {
+	if got := cost(strings.Repeat("x", 240)) * DefaultFlood.Every.Seconds(); got != 4 {
+		t.Fatalf("240 bytes cost %vs, want 4s", got)
+	}
+}
+
+// Without account-notify, a looked-up account is asked for again once it's
+// a minute old, since the server doesn't say when someone logs in.
+func TestAccountAskedAgainWithoutNotify(t *testing.T) {
+	f, dial := newFake(t)
+	cfg := testConfig(dial)
+	cfg.SASL, cfg.Channels, cfg.OnConnect = SASL{}, nil, nil
+	c := New(cfg, Handler{Message: func(Msg) {}, Event: func(Event) {}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go c.Run(ctx)
+	f.expect("CAP LS 302")
+	f.send(":srv CAP * LS :multi-prefix")
+	f.expect("CAP REQ")
+	f.send(":srv CAP * ACK :multi-prefix")
+	f.expect("CAP END")
+	f.send(":srv 001 dockarr :Welcome", ":srv 005 dockarr NETWORK=Test WHOX :are supported", ":srv 376 dockarr :End of MOTD")
+	time.Sleep(100 * time.Millisecond)
+
+	answer := func(account string) {
+		f.expect("WHO alice %tnuhaf,152")
+		f.send(":srv 354 dockarr 152 u alice.test alice H " + account)
+	}
+	go answer("0")
+	if a, ok := c.LookupAccount(ctx, "alice"); !ok || a != "" {
+		t.Fatalf("first lookup: %q %v", a, ok)
+	}
+	if a, ok := c.LookupAccount(ctx, "alice"); !ok || a != "" { // fresh: no WHO
+		t.Fatalf("cached lookup: %q %v", a, ok)
+	}
+	c.mu.Lock()
+	c.users[c.is.fold("alice")].checked = time.Now().Add(-2 * accountFresh)
+	c.mu.Unlock()
+	go answer("alice") // she logged in meanwhile
+	if a, ok := c.LookupAccount(ctx, "alice"); !ok || a != "alice" {
+		t.Fatalf("stale lookup: %q %v", a, ok)
+	}
+}

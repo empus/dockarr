@@ -33,10 +33,16 @@ func (c *Client) session(ctx context.Context, srv Server) (time.Duration, error)
 	c.mu.Unlock()
 	c.q.clear()
 
+	via := ""
+	if cfg.Route != "" && cfg.Route != "direct" {
+		via = " through " + cfg.Route
+	}
+	c.raw.note(fmt.Sprintf("connecting to %s%s", srv.Addr(), via))
 	conn, secure, err := c.dial(ctx, cfg, srv)
 	if err != nil {
 		return 0, err
 	}
+	c.raw.note("connected; registering")
 	c.mu.Lock()
 	c.conn, c.since = conn, time.Now()
 	c.st.State, c.st.TLS = Registering, secure

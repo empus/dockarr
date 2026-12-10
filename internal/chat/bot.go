@@ -101,12 +101,7 @@ func (b *bot) start(ctx context.Context) {
 	if b.client != nil {
 		return
 	}
-	cfg, err := b.ircConfig(ctx)
-	if err != nil {
-		slog.Warn("chat: bot can't start", "bot", b.name, "err", err)
-		b.failing++
-		return
-	}
+	cfg := b.ircConfig()
 	b.route = cfg.Route
 	b.client = irc.New(cfg, irc.Handler{Message: b.onMessage, Event: b.onEvent})
 	cctx, cancel := context.WithCancel(ctx)
@@ -151,12 +146,8 @@ func (b *bot) apply(ctx context.Context, name string, enabled bool, cfg BotConfi
 		}
 		return Started
 	}
-	icfg, err := b.ircConfig(ctx)
-	if err != nil {
-		slog.Warn("chat: bot settings not applied", "bot", name, "err", err)
-		return Applied
-	}
 	b.mu.Lock()
+	icfg := b.ircConfig()
 	routeChanged := icfg.Route != b.route
 	b.route = icfg.Route
 	b.mu.Unlock()
@@ -193,7 +184,7 @@ func needsReconnect(old, cfg BotConfig, oldSec, sec map[string]string, current s
 }
 
 // ircConfig turns the bot's settings into the client's. Call with mu held.
-func (b *bot) ircConfig(ctx context.Context) (irc.Config, error) {
+func (b *bot) ircConfig() irc.Config {
 	c, sec := b.cfg, b.secrets
 	fill := strings.NewReplacer("{password}", sec[SecretServices], "{nick}", c.Nick, "{user}", c.ServicesUser)
 	out := irc.Config{Nick: c.Nick, AltNick: c.AltNick, Ident: c.Ident, Realname: c.Realname,
@@ -225,22 +216,14 @@ func (b *bot) ircConfig(ctx context.Context) (irc.Config, error) {
 	}
 	switch c.ConnectVia {
 	case "gluetun":
-		if ctx == nil {
-			return out, fmt.Errorf("not running")
-		}
-		addr, user, pass, err := b.m.d.System.GluetunProxy(ctx)
-		if err != nil {
-			return out, err
-		}
-		out.Dial = irc.HTTPProxy(addr, user, pass, 300*time.Millisecond)
-		out.Secrets = append(out.Secrets, pass)
+		out.Dial = b.m.gluetunDial
 	case "socks5":
 		out.Dial = irc.SOCKS5Proxy(c.SOCKSAddr, c.SOCKSUser, sec[SecretSOCKS])
 	}
 	if b.m.dial != nil {
 		out.Dial = b.m.dial
 	}
-	return out, nil
+	return out
 }
 
 // onEvent reacts to the connection: auto-op and auto-voice, and the bot's

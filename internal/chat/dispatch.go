@@ -118,7 +118,13 @@ func (b *bot) dispatch(msg irc.Msg) {
 	}
 	c := &call{ctx: ctx, b: b, client: client, msg: msg, user: user, role: role, cmd: cmd, args: strings.Fields(rest),
 		rest: rest, channel: channel, chcfg: chcfg, cfg: cfg}
-	err := cmd.run(c)
+	var err error
+	ran := len(c.args) > 0 || !needsArgs(cmd)
+	if ran {
+		err = cmd.run(c)
+	} else {
+		explain(c, cmd)
+	}
 	if err != nil {
 		c.head, c.items = []string{t.Problem + " " + friendly(err)}, nil
 	}
@@ -126,9 +132,15 @@ func (b *bot) dispatch(msg irc.Msg) {
 	b.mu.Lock()
 	b.stats.Commands++
 	b.mu.Unlock()
-	if cmd.Changes {
+	if cmd.Changes && ran {
 		b.audit(c, line, err)
 	}
+}
+
+// needsArgs reports whether cmd does nothing without arguments: its usage
+// starts with a required one, or it's the user command's subcommands.
+func needsArgs(cmd *Command) bool {
+	return strings.HasPrefix(cmd.Usage, "<") || cmd.Name == "user"
 }
 
 // permitted reports whether role may run cmd on this bot.
