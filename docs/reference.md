@@ -141,7 +141,7 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | Stalled torrents | No working tracker | Re-announces: at once after the VPN recovers, else every 30 minutes |
 | Sonarr, Radarr | A working qBittorrent or indexer is on backoff | Tests it, which clears the backoff |
 | Prowlarr | A tracker is on backoff | Tests it every 6 hours; stops after a failed sign-in, so the account isn't locked |
-| Imports that already happened | A finished download Sonarr or Radarr keeps trying to import, though its folder is gone and every episode (or the film) it was for is in the library: usually one it moved into the library while restarting | Takes it off that app's queue, so it stops logging errors. Nothing is blocklisted or searched for, and the download client and its files are left alone |
+| Imports that already happened | A finished download Sonarr or Radarr keeps trying to import, though it finds nothing to import (its folder is gone) and every episode (or the film) it was for is in the library: usually one it moved into the library while restarting | Takes it off that app's queue, so it stops logging errors. Nothing is blocklisted or searched for, and the download client and its files are left alone |
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |
 | Requests not in Plex | An approved Seerr request that Sonarr or Radarr already has on disk, but Plex doesn't show (usually a film or show that was on the share before it was requested, so it was never imported) | Asks Plex to scan just that folder, checked every 5 minutes and at most every 6 hours per folder |
 | Scratch disk | At the pause level (85%) | Pauses unfinished downloads; below 70% resumes exactly those |

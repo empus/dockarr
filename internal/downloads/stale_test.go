@@ -18,7 +18,7 @@ func TestClearImported(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v3/queue":
-			gone := `"statusMessages":[{"title":"x","messages":["Import failed, path does not exist or is not accessible by Sonarr: /data/usenet/tv/X"]}]`
+			gone := `"statusMessages":[{"title":"x","messages":["No files found are eligible for import in /data/usenet/tv/X"]}]`
 			io.WriteString(w, `{"records":[
 				{"id":1,"downloadId":"SABnzbd_nzo_a","protocol":"usenet","status":"completed","title":"Show.S06","trackedDownloadStatus":"warning",`+gone+`,"series":{"title":"Show"},"episode":{"id":61,"seasonNumber":6,"episodeNumber":1,"hasFile":true}},
 				{"id":2,"downloadId":"SABnzbd_nzo_a","protocol":"usenet","status":"completed","title":"Show.S06","trackedDownloadStatus":"warning",`+gone+`,"series":{"title":"Show"},"episode":{"id":62,"seasonNumber":6,"episodeNumber":2,"hasFile":true}},
