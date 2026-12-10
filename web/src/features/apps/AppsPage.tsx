@@ -18,6 +18,7 @@ import { appsViewPref } from '../../lib/prefs'
 import { useListNav } from '../../lib/useListNav'
 import { ServiceTile } from '../overview/ServiceTile'
 import { SelfUpdate } from './SelfUpdate'
+import { UpdateAll } from './UpdateAll'
 import { containerStatus } from './status'
 import { useRole } from '../../api/useRole'
 import styles from './AppsPage.module.css'
@@ -87,9 +88,10 @@ export function AppsPage() {
             {check.isPending ? 'Checking…' : 'Check for updates'}
           </Button>
         )}
+        <UpdateAll />
         <span className="muted">
           {updates?.updates.length
-            ? `${updates.updates.length} with a newer version: open one to update it. dockarr backs it up first.`
+            ? `${updates.updates.length} with a newer version: update them all, or open one to update it. dockarr backs each up first.`
             : updates?.checkedAt
               ? 'Every app is on its newest version.'
               : 'dockarr checks every 12 hours.'}

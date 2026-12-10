@@ -15,6 +15,7 @@ import { TaskDialog } from '../tasks/TaskDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ServiceRow } from './ServiceRow'
 import { UnsentNotice } from './UnsentNotice'
+import { UpdateAll } from '../apps/UpdateAll'
 import { CategorySwitch } from './CategorySwitch'
 import { categoryLabels, groupedCategories } from './categories'
 import { useRole } from '../../api/useRole'
@@ -88,10 +89,13 @@ export function StackPage() {
         eyebrow={`Compose project · ${stack.project}`}
         title="Stack"
         actions={
-          <Button variant="primary" shortcut="a" onClick={() => setReviewing(true)}>
-            {canAdmin ? 'Review & apply' : 'Review'}
-            {changes.size + dns.length > 0 && ` (${changes.size + dns.length})`}
-          </Button>
+          <>
+            <UpdateAll />
+            <Button variant="primary" shortcut="a" onClick={() => setReviewing(true)}>
+              {canAdmin ? 'Review & apply' : 'Review'}
+              {changes.size + dns.length > 0 && ` (${changes.size + dns.length})`}
+            </Button>
+          </>
         }
       />
 

@@ -49,6 +49,22 @@ func (s *Server) registerUpdates() {
 	})
 
 	register(s, admin, huma.Operation{
+		OperationID: "update-all-apps", Method: http.MethodPost, Path: "/api/updates/all", Tags: tags,
+		Summary: "Update every app the last check found newer",
+		Description: "Downloads all the new images first while the apps keep running, then updates the apps one at a time " +
+			"(the VPN first), backing each up and waiting for it to run again. Stops at the first that fails.",
+		DefaultStatus: http.StatusAccepted, Errors: []int{409, 422},
+	}, func(ctx context.Context, _ *struct{}) (*taskOutput, error) {
+		run, err := s.Setup.PrepareUpdateAll()
+		if err != nil {
+			return nil, setupErr(err)
+		}
+		out := s.startTask("Update all apps", run)
+		s.Setup.SetTaskID(out.Body.TaskID)
+		return out, nil
+	})
+
+	register(s, admin, huma.Operation{
 		OperationID: "update-dockarr", Method: http.MethodPost, Path: "/api/updates/self", Tags: tags,
 		Summary: "Update dockarr itself to the newer release the last check found",
 		Description: "A helper container on the host pulls the release image, points deploy/.env at it and recreates " +

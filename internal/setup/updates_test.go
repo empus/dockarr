@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,5 +88,57 @@ func TestUpdateAndRollback(t *testing.T) {
 	}
 	if len(runs) != 2 || !strings.Contains(runs[0], "tar -czf") || !strings.Contains(runs[1], "tar -xzf /b/'"+u.Rollbacks[0].Backup+"'") {
 		t.Errorf("rollback scripts = %q", runs)
+	}
+}
+
+// Update all downloads every image before touching an app, then updates the
+// VPN first, the apps on its network next and the rest by name.
+func TestUpdateAll(t *testing.T) {
+	var calls []string
+	s := newService(t, &fakeDocker{other: func(args []string) (string, error) {
+		switch args[0] {
+		case "pull":
+			calls = append(calls, "pull "+args[1])
+		case "inspect":
+			calls = append(calls, "inspect "+args[len(args)-1])
+			return "running \n", nil
+		}
+		return "", nil
+	}})
+	ctx := context.Background()
+	on := true
+	for _, id := range []string{"sonarr", "radarr"} {
+		s.stack.UpdateService(ctx, id, &on, nil)
+	}
+	s.stack.UpdateGlobal(ctx, map[string]string{"app_password": "pw"})
+	if _, err := s.PrepareUpdateAll(); err == nil {
+		t.Fatal("accepted with nothing to update")
+	}
+	s.upd.updates = []Update{{App: "sonarr", Current: "4.0.20.3014-ls8", Latest: "4.0.21.3020-ls9"}, {App: "radarr", Current: "5.1.0.1-ls1", Latest: "5.2.0.1-ls2"}}
+	run, err := s.PrepareUpdateAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := run(ctx, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	slices.Sort(calls[:2]) // pulled side by side
+	want := []string{"pull lscr.io/linuxserver/radarr:5.2.0.1-ls2", "pull lscr.io/linuxserver/sonarr:4.0.21.3020-ls9", "inspect radarr", "inspect sonarr"}
+	if !slices.Equal(calls, want) {
+		t.Errorf("calls = %q\n%s", calls, out.String())
+	}
+	if cfg, _ := s.stack.Config(ctx); cfg.Services["sonarr"].Tag != "4.0.21.3020-ls9" || cfg.Services["radarr"].Tag != "5.2.0.1-ls2" {
+		t.Errorf("tags: %q %q", cfg.Services["sonarr"].Tag, cfg.Services["radarr"].Tag)
+	}
+
+	list := []Update{{App: "sonarr"}, {App: "qbittorrent"}, {App: "gluetun"}, {App: "bazarr"}}
+	s.updateOrder(list)
+	var order []string
+	for _, u := range list {
+		order = append(order, u.App)
+	}
+	if !slices.Equal(order, []string{"gluetun", "qbittorrent", "bazarr", "sonarr"}) {
+		t.Errorf("order = %q", order)
 	}
 }

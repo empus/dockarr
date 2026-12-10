@@ -201,31 +201,37 @@ func (s *Service) PrepareUpdate(id, tag string) (func(context.Context, io.Writer
 	}
 	return func(ctx context.Context, w io.Writer) error {
 		defer release()
-		e, err := s.env(ctx)
-		if err != nil {
-			return err
-		}
-		mf, _ := s.stack.Catalog().Get(id)
-		sc := e.cfg.Services[id]
-		rb := Rollback{App: id, From: stack.TagOf(mf, sc, s.stack.Paths().Arch), To: tag, Prev: sc.Tag, At: time.Now()}
-		if slices.Contains(s.backupApps(e), id) {
-			fmt.Fprintln(w, "Backing up its data first, so the update can be rolled back")
-			if rb.Backup, err = s.backupApp(ctx, w, id, time.Now().Format(backupStamp)); err != nil {
-				return fmt.Errorf("back up first: %w", err)
-			}
-		}
-		fmt.Fprintf(w, "Updating %s from %s to %s\n", mf.Name, rb.From, tag)
-		if err := s.switchTag(ctx, w, id, tag); err != nil {
-			_ = s.stack.SetTag(ctx, id, sc.Tag)
-			return err
-		}
-		raw, _ := json.Marshal(rb)
-		_ = s.store.SaveSettings(ctx, []store.Setting{{Key: rollbackKey(id), Value: string(raw)}}, nil)
-		s.upd.mu.Lock()
-		s.upd.updates = slices.DeleteFunc(s.upd.updates, func(u Update) bool { return u.App == id })
-		s.upd.mu.Unlock()
-		return nil
+		return s.updateApp(ctx, w, id, tag)
 	}, nil
+}
+
+// updateApp backs up an app's data, moves it to tag and applies it, and
+// records how to roll it back.
+func (s *Service) updateApp(ctx context.Context, w io.Writer, id, tag string) error {
+	e, err := s.env(ctx)
+	if err != nil {
+		return err
+	}
+	mf, _ := s.stack.Catalog().Get(id)
+	sc := e.cfg.Services[id]
+	rb := Rollback{App: id, From: stack.TagOf(mf, sc, s.stack.Paths().Arch), To: tag, Prev: sc.Tag, At: time.Now()}
+	if slices.Contains(s.backupApps(e), id) {
+		fmt.Fprintln(w, "Backing up its data first, so the update can be rolled back")
+		if rb.Backup, err = s.backupApp(ctx, w, id, time.Now().Format(backupStamp)); err != nil {
+			return fmt.Errorf("back up first: %w", err)
+		}
+	}
+	fmt.Fprintf(w, "Updating %s from %s to %s\n", mf.Name, rb.From, tag)
+	if err := s.switchTag(ctx, w, id, tag); err != nil {
+		_ = s.stack.SetTag(ctx, id, sc.Tag)
+		return err
+	}
+	raw, _ := json.Marshal(rb)
+	_ = s.store.SaveSettings(ctx, []store.Setting{{Key: rollbackKey(id), Value: string(raw)}}, nil)
+	s.upd.mu.Lock()
+	s.upd.updates = slices.DeleteFunc(s.upd.updates, func(u Update) bool { return u.App == id })
+	s.upd.mu.Unlock()
+	return nil
 }
 
 // switchTag saves an app's tag and applies the app with it.

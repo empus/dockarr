@@ -329,7 +329,7 @@ All of these find apps like the wiring does (`wiring.Wirer.Access` or `Endpoint`
 
 - `internal/registry` lists an image's tags; `internal/version` compares tags of the same shape, so a tag only moves to a newer one like it (never `latest`). `setup/updates.go` checks 5 minutes after start and every 12 hours, and notifies each new version once (`updates.notified`).
 - The running tag is `stack.TagOf`: the catalog's, or the setting `image.<id>` while that's newer, so a dockarr release that pins a later version wins.
-- **Update** backs the app up, sets the tag and applies it; the old tag, setting and backup are saved as `rollback.<id>`. **Rollback** restores that backup with the app stopped, so the newer version never starts on old data.
+- **Update** backs the app up, sets the tag and applies it; the old tag, setting and backup are saved as `rollback.<id>`. **Rollback** restores that backup with the app stopped, so the newer version never starts on old data. **Update all** (`setup/update_all.go`) pulls every image first (three at a time), then runs the same update per app in order (services others share the network of, then those sharing one, then the rest), waiting up to 3 minutes for each to be running (and healthy if it has a check) before the next.
 - **dockarr itself** (`setup/self_update.go`): only for a release image with `DOCKARR_DEPLOY_DIR` set, on Linux. A detached helper pulls the image, rewrites `DOCKARR_IMAGE` in `deploy/.env` and runs `docker compose up -d --no-build dockarr`, logging to `update.log`. A failed pull changes nothing; the stack isn't touched.
 
 ## Self-heal

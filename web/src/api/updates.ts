@@ -51,3 +51,10 @@ export function useUpdateDockarr() {
     mutationFn: (tag: string) => unwrap(api.POST('/api/updates/self', { body: { tag } })).then((r) => r.taskId),
   })
 }
+
+/** Starts updating every app the check found newer; resolves to the task ID. */
+export function useUpdateAll() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/updates/all')).then((r) => r.taskId),
+  })
+}
