@@ -32,9 +32,9 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 - gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
 - Settings treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#install-on-a-mac).
 
-### IRC bots
+### IRC Bots
 
-`make irc-dev` starts a local [ergo](https://ergo.chat) IRC server on 127.0.0.1:6667 (no TLS). Add a bot on the IRC bots page with **Other network**, server `127.0.0.1`, port 6667, TLS off. Connect with any IRC client and register with `/msg NickServ REGISTER <password>`, so the bot can recognise your account. `make irc-test` runs the IRC client's live test against it, and `docker rm -f dockarr-ergo` stops it. Requests from IRC need Seerr set up.
+`make irc-dev` starts a local [ergo](https://ergo.chat) IRC server on 127.0.0.1:6667 (no TLS). Add a bot on the IRC Bots page with **Other network**, server `127.0.0.1`, port 6667, TLS off. Connect with any IRC client and register with `/msg NickServ REGISTER <password>`, so the bot can recognise your account. `make irc-test` runs the IRC client's live test against it, and `docker rm -f dockarr-ergo` stops it. The page needs Seerr running before it offers setup. **Through the VPN** works in `make dev` too: off the stack's network, dockarr reaches Gluetun's proxy with `nc` inside the gluetun container, through `docker exec`.
 
 ## Settings steps
 
@@ -135,7 +135,7 @@ Run it under `script` to see the terminal output, and without a terminal (or wit
 
 ## Releases
 
-A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/release.yml`, which builds `ghcr.io/empus/dockarr:vX.Y.Z` for linux/amd64 and linux/arm64 with `VERSION=vX.Y.Z`, pushes it, and pushes a build provenance attestation next to it. There is no `latest` tag: `install.sh` installs the newest `vX.Y.Z` tag and pins it in `deploy/.env`.
+A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/release.yml`, which builds `ghcr.io/empus/dockarr:vX.Y.Z` for linux/amd64 and linux/arm64 with `VERSION=vX.Y.Z`, `COMMIT` (the tag's commit) and `COMMITTED` (that commit's date, from git), pushes it, and pushes a build provenance attestation next to it. There is no `latest` tag: `install.sh` installs the newest `vX.Y.Z` tag and pins it in `deploy/.env`.
 
 1. Check that `main` is up to date and `make check` and `make vuln` pass:
    ```sh
@@ -156,4 +156,4 @@ A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/releas
    ```
    The summary should show the old and new versions.
 
-Never move, delete or reuse a published tag: fix a bad release with a new patch release. `make build` and source builds embed `git describe` as the version. CI is described [above](#ci-and-dependencies).
+Never move, delete or reuse a published tag: fix a bad release with a new patch release. `make build`, `make dev` and source builds embed `git describe` as the version, with the commit and its date; the IRC bots' `version` command shows them. CI is described [above](#ci-and-dependencies).

@@ -65,7 +65,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ![Requests waiting for approval](images/requests.png)
 
-**Requests** (`g r`, with Seerr on) lists what your Plex users asked for. **Approve** sends a request to Sonarr or Radarr; **Decline** asks first. It's on the phone's bottom bar, so you can approve from anywhere on your network.
+**Requests** (`g r`, with Seerr on) lists what your Plex users asked for. **Approve** sends a request to Sonarr or Radarr; **Decline** asks first. An approved request shows **Downloading** while Seerr sees it downloading, and **Not in Plex yet** while it waits for Plex, for example when Radarr found the film already on the share and so never told Plex; [self-heal](reference.md#self-heal) asks Plex to scan that folder. It's on the phone's bottom bar, so you can approve from anywhere on your network.
 
 ## Statistics
 
@@ -125,15 +125,16 @@ dockarr tells you on **Discord**, **Pushover** or both (Settings → Notificatio
 - failed backups;
 - new versions.
 
-Each is sent once, and again when it's over. With Seerr on, new requests go to the same places. [IRC bots](#irc-bots) can post them to IRC channels too.
+Each is sent once, and again when it's over. With Seerr on, new requests go to the same places. [IRC Bots](#irc-bots) can post them to IRC channels too.
 
-## IRC bots
+## IRC Bots
 
-**IRC bots** (`g i`, in the sidebar, and linked from Settings → Notifications) runs optional bots that post dockarr's alerts to IRC channels and answer commands there. Set up Seerr first: every bot user is linked to a Seerr user.
+**IRC Bots** (`g i`, in the sidebar, and linked from Settings → Notifications) runs optional bots that post dockarr's alerts to IRC channels and answer commands there. Set up Seerr first: every bot user is linked to a Seerr user. Until Seerr is on, running and answering, the page says what to do instead of showing the setup.
 
-- **Add bot** walks through the network (with presets for the big networks), the bot's nick, its login (SASL, or NickServ, X or Q), how it connects (directly, through the VPN, or a SOCKS5 proxy), and its channels with the alerts each one gets. **Test connection** connects with what you've entered, logs in and reports what the server offers, without joining anything.
-- **Users:** add yourself as owner first, then anyone else, each with their account on that network, a role, and the Seerr user their requests are made as. Owners are only added here; admins can add users below them from IRC.
-- **Status** shows the connection live: server, nick, login, lag, each channel (and why the bot isn't in one), what the server's missing features mean, and when it retries. **Log** has the commands that changed something and the raw IRC lines, with passwords hidden. It's read only.
+- **Add bot** walks through six steps: the network (Undernet to start with, and presets for the other big networks), the bot's name and nick, its login (SASL where the network has it, or NickServ, X or Q), how it connects (directly, through the VPN, or a SOCKS5 proxy), its channels with the alerts each one gets, and its commands. The steps along the top jump to any step, and a step with something missing is marked, with what to fix. Less common settings (certificates, on-connect commands, sending speed, channel keys) are folded away under **More**. **Test connection** (`t`) connects with what you've entered, logs in and reports what the server offers, without joining anything.
+- **Through the VPN** shows Gluetun's **Proxy for IRC Bots** switch, so you can turn it on from the bot's settings. Turning it on is a stack change: **Apply Gluetun** applies just Gluetun, which recreates its container, so downloads through the VPN pause for a moment. Then the page says whether the proxy is ready, or why not.
+- **Users:** add yourself as owner first, then anyone else, each with their account on that network, a role, and the Seerr user their requests are made as. Each user is a card with their role, accounts, Seerr user and channel modes, and buttons to edit or remove them. Owners are only added here; admins can add users below them from IRC.
+- **Status** shows the connection live: server, nick, login, lag, each channel (and why the bot isn't in one), what the server's missing features mean, and when it retries. When it can't connect, the reason (the same one **Test connection** gives) is at the top, with when it tries again. **Enabled** connects or disconnects the bot (its note says whether it's connected, connecting or waiting to try again), and **Connect now** or **Reconnect to the next server** doesn't wait for the next try. **Log** has the commands that changed something and the raw IRC lines, with passwords hidden, and notes of what the connection did (connecting, a failure, the next try), without IRC's colours and formatting. **Follow live** keeps the newest line in view; scrolling up pauses it and scrolling back to the end resumes it. It's read only.
 - **Changes apply at once:** most in place (channels, alerts, flood limits, nick), and the rest by reconnecting; the page says which. **Copy** makes a turned-off copy without its passwords or users, for another network.
 
 Commands, roles and alert categories are in the [reference](reference.md#irc-bots).
@@ -179,7 +180,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, IRC bots, Settings, Account |
+| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, IRC Bots, Settings, Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

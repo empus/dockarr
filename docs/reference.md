@@ -55,6 +55,7 @@ Enter your Cloudflare domain, then an API token. **Create the token in Cloudflar
 - **Names on your network:** **Set up names** creates a record for each app's name (its *Subdomain*, e.g. `sonarr.example.com`) pointing at this server's LAN IP, and starts Traefik with one wildcard Let's Encrypt certificate.
 - **Public access to Seerr (optional):** **Publish Seerr on the internet**, then **Set up public access** creates or reuses the tunnel (**Tunnel name**, `dockarr` by default; a second dockarr in the same account needs its own), points Seerr's names at it and starts cloudflared. Seerr stays published until **Stop public access**.
 - Both remove dockarr's own records for names no app uses any more ([Names and DNS](#names-and-dns)).
+- **Changing the domain:** either button then also connects the apps again, so Seerr's address and its links to Sonarr and Radarr move to the new names. If that fails, **Stack → Connect apps** tries again.
 - **dockarr by name:** dockarr is also at `https://dockarr.example.com` (empty its subdomain to turn this off), where passkeys work ([installation](installation.md#https-and-passkeys)).
 
 **DNS records you made yourself are safe.** dockarr marks its records *managed by dockarr* and changes only those. A name with someone else's record is *in the way* and left alone, unless you tick it and choose **Replace records**: after a confirmation listing every change, dockarr replaces that name's `A`, `AAAA` and `CNAME` records (others, like `TXT` and `MX`, stay), and the output keeps the old values.
@@ -141,6 +142,7 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | Sonarr, Radarr | A working qBittorrent or indexer is on backoff | Tests it, which clears the backoff |
 | Prowlarr | A tracker is on backoff | Tests it every 6 hours; stops after a failed sign-in, so the account isn't locked |
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |
+| Requests not in Plex | An approved Seerr request that Sonarr or Radarr already has on disk, but Plex doesn't show (usually a film or show that was on the share before it was requested, so it was never imported) | Asks Plex to scan just that folder, checked every 5 minutes and at most every 6 hours per folder |
 | Scratch disk | At the pause level (85%) | Pauses unfinished downloads; below 70% resumes exactly those |
 | Share writes | Writing an empty test file takes over 30 seconds, twice in a row (checked every 5 minutes, then every minute after a failure) | Pauses unfinished downloads, marks the share stuck, checks every minute and resumes once a write works |
 | Media share, NAS, apps' health | Share at 85% or 95%; a NAS pool or disk problem; an app unhealthy or restarting for 2 minutes | Only [tells you](#notifications), and again when it's over |
@@ -149,11 +151,11 @@ A failed test makes Sonarr, Radarr and Prowlarr back off longer, which is why do
 
 ## Notifications
 
-dockarr sends to Discord, Pushover or both: problems self-heal can't fix, unhealthy apps and the VPN going down, the share filling, NAS problems, downloads held for [import](management.md#downloads), failed backups, new versions, and when each is over. Each problem is sent once while it lasts. **Also tell me what dockarr fixes by itself** adds repairs (quiet on Pushover). With Seerr on, its new, failed and automatically approved requests go to the same places, and so do requests that are ready to watch unless you turn off **Tell me when a request is ready to watch**; other request types you change in Seerr are kept. The webhook and keys are encrypted and never shown again, and the webhook must be Discord's. [IRC bots](#irc-bots) can post the same alerts, chosen per channel.
+dockarr sends to Discord, Pushover or both: problems self-heal can't fix, unhealthy apps and the VPN going down, the share filling, NAS problems, downloads held for [import](management.md#downloads), failed backups, new versions, and when each is over. Each problem is sent once while it lasts. **Also tell me what dockarr fixes by itself** adds repairs (quiet on Pushover). With Seerr on, its new, failed and automatically approved requests go to the same places, and so do requests that are ready to watch unless you turn off **Tell me when a request is ready to watch**; other request types you change in Seerr are kept. The webhook and keys are encrypted and never shown again, and the webhook must be Discord's. [IRC Bots](#irc-bots) can post the same alerts, chosen per channel.
 
-## IRC bots
+## IRC Bots
 
-Optional bots that join your IRC channels, post dockarr's alerts there and answer commands. They run inside dockarr: stopping or updating dockarr takes them off IRC (they send QUIT) and the stack keeps running. Set them up on the **IRC bots** page ([management](management.md#irc-bots)); a bot needs [Seerr](#settings-steps) set up first.
+Optional bots that join your IRC channels, post dockarr's alerts there and answer commands. They run inside dockarr: stopping or updating dockarr takes them off IRC (they send QUIT) and the stack keeps running. Set them up on the **IRC Bots** page ([management](management.md#irc-bots)); a bot needs [Seerr](#settings-steps) set up first.
 
 ### Networks
 
@@ -173,7 +175,7 @@ Optional bots that join your IRC channels, post dockarr's alerts there and answe
 ### Connecting
 
 - **Directly:** from this machine's address, or its own VPN if the host has one.
-- **Through the VPN:** through Gluetun's HTTP proxy, turned on with Gluetun's **Proxy for IRC bots** setting (applied with the stack, like any change). The proxy is on the stack's network only, never published, with a password dockarr generates. When the VPN reconnects, so do the bots. Some networks (Libera.Chat) refuse VPN addresses without SASL.
+- **Through the VPN:** through Gluetun's HTTP proxy, turned on with Gluetun's **Proxy for IRC Bots** setting, in Settings or in the bot's own settings, and applied with Gluetun. The bot looks the proxy up on every try, so it connects once the proxy is applied, and until then the status and log say why it can't. The proxy is on the stack's network only, never published, with a password dockarr generates; on a Mac, where dockarr runs outside Docker, it reaches the proxy from inside Gluetun's container. When the VPN reconnects, so do the bots. Some networks (Libera.Chat) refuse VPN addresses without SASL.
 - **A SOCKS5 proxy** of your own.
 
 ### Users and roles
@@ -186,25 +188,26 @@ Each bot has its own users: the same person can have different accounts on diffe
 | user | Status, health, downloads, storage, search, requests, upcoming, recent |
 | operator | Also approve and decline requests, restart apps, run the self-heal checks, see the VPN and streams, and voice, kick, invite and set topics |
 | admin | Also op, ban, make the bot speak, reconnect it, and manage users below admin |
-| owner | Everything. Owners are added only on the IRC bots page |
+| owner | Everything. Owners are added only on the IRC Bots page |
 
-Every user is linked to a Seerr user, and their requests are made as that Seerr user, with its permissions, auto-approval and limits. If the Seerr user is deleted, the bot refuses their requests and the IRC bots page asks you to link another.
+Every user is linked to a Seerr user, and their requests are made as that Seerr user, with its permissions, auto-approval and limits. If the Seerr user is deleted, the bot refuses their requests and the IRC Bots page asks you to link another.
 
 ### Commands
 
-The command character is `!` unless you change it (per bot or per channel). In a channel, `dockarr: status` works too; in a private message, the character is optional. Mistyped commands get a suggestion.
+The command character is `!` unless you change it (per bot or per channel). In a channel, `dockarr: status` works too; in a private message, the character is optional. Mistyped commands get a suggestion, and a command that needs more says how to use it.
 
 | Command | Who | What it does |
 |---|---|---|
 | `help [command]` | anyone | What you can ask, or how to use one command |
-| `version` | anyone | dockarr's version |
+| `version` | anyone | dockarr's version, build and uptime |
 | `whoami` | anyone | Who the bot thinks you are, your role and Seerr user |
 | `more` | anyone | The next page of the last long reply |
 | `status` (st) | user | A summary of the stack: apps, downloads, storage, VPN |
 | `health [app\|all]` (h) | user | Apps with problems, every app, or one app |
 | `downloads [list [state]\|find <pattern>\|show <id>] [key:value…]` (dl) | user | A summary of the downloads; list, search (with * and ?) or show them |
 | `storage` | user | How full the share and scratch disk are, and the NAS's health |
-| `search <title> [year] \| tmdb:<id> \| tvdb:<id> \| imdb:<id>` | user | Find a film or show to request |
+| `search <title> [year] \| tmdb:<id> \| tvdb:<id> \| imdb:<id>` | user | Find a film or show to request or watch, what's in Plex first |
+| `watch <number from search\|movie\|tv> [title] [year]` (play, plex) | user | A link to play a film or show in Plex |
 | `request <number from search\|movie\|tv> [title] [seasons]` (req) | user | Request a film, or a show's seasons (s1, 1-3, s1,3,5, all, latest), as your Seerr user |
 | `requests [mine\|pending\|find <pattern>]` | user | Recent requests, yours, the pending ones, or a search |
 | `upcoming [days]` | user | Episodes airing soon |
@@ -229,14 +232,14 @@ The command character is `!` unless you change it (per bot or per channel). In a
 | `act <#channel> <text>` | admin, in private | Do an action (/me) as the bot |
 | `jump [server]` | admin | Reconnect to another of the bot's servers |
 | `reconnect` | admin | Reconnect to the same server |
-| `user add <nick\|account> <role> <seerr user> \| del <handle> \| role <handle> <role> \| list \| info <handle> \| find <pattern>` | admin, in private | Manage the bot's users (roles below your own) |
-| `seerr <handle> <seerr user>` | admin, in private | Link a user to another Seerr user |
+| `user add <nick\|account> <role> <seerr user> \| del <handle> \| role <handle> <role> \| list \| info <handle> \| find <pattern>` | admin | Manage the bot's users (roles below your own) |
+| `seerr <handle> <seerr user>` | admin | Link a user to another Seerr user |
 
 - **Long lists are short in IRC.** A channel reply is at most 5 lines and a private one 15; the rest waits for `more` for 5 minutes. `downloads` shows a summary; `downloads list` groups episodes by series and season.
 - **Searching:** `downloads find` and `requests find` take `*` and `?` wildcards; a plain word matches anywhere in the name. `downloads` also takes `key:value` filters: `state:` (downloading, stalled, queued, paused, checking, processing, seeding, done, failed or active), `app:` (sonarr, radarr, none), `client:` (qbit, sab), `cat:` (tv, movies, other) and `sort:` (eta, size, speed, added, progress, name). For example, `downloads find *severance* state:stalled`.
 - **Seasons:** `s1`, `1-3`, `s1,3,5`, `all` or `latest`. Seasons already available or requested are left out and named. A request for more than 5 seasons, `restart` and `user del` wait for you to say `yes` within 30 seconds.
 - **Limits:** 3 commands at once and then one every 2 seconds per person, 20 a minute per bot. Commands that change something are kept in the bot's log.
-- **Channel rules:** each channel allows all commands, read-only ones, or none. `say`, `act`, `user` and `seerr` work only in a private message.
+- **Channel rules:** each channel allows all commands, read-only ones, or none. `say` and `act` work only in a private message.
 
 ### Alerts
 
