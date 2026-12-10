@@ -350,7 +350,7 @@ func funcs(cat *catalog.Catalog, mf *catalog.Manifest, cfg *Config, p Paths) fun
 			},
 			"enabled": func(id string) bool { s, ok := cfg.Services[id]; return ok && s.Enabled },
 			"routes":  func() []Route { return Routes(cat, cfg, p) },
-			"pbkdf2":  pbkdf2Hash,
+			"pbkdf2":  func(password string) (string, error) { return pbkdf2Hash(cfg.SaltKey, password) },
 			// Whether a service is enabled and routed through its VPN.
 			"routed": func(id string) bool {
 				om, ok := cat.Get(id)

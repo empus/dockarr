@@ -25,6 +25,9 @@ const Project = "dockarr-stack"
 type Config struct {
 	Global   map[string]string
 	Services map[string]*ServiceConfig
+	// SaltKey keys the salts of password hashes dockarr renders (pbkdf2), so
+	// they stay the same between renders without revealing the password.
+	SaltKey []byte
 }
 
 // ServiceConfig is one service's desired state.
@@ -69,7 +72,7 @@ func (m *Manager) Config(ctx context.Context) (*Config, error) {
 	if err := m.generate(ctx, stored); err != nil {
 		return nil, err
 	}
-	cfg := &Config{Global: map[string]string{}, Services: map[string]*ServiceConfig{}}
+	cfg := &Config{Global: map[string]string{}, Services: map[string]*ServiceConfig{}, SaltKey: m.box.Derive("password-salt")}
 	for _, s := range m.cat.Global {
 		cfg.Global[s.Key] = valueOr(stored, globalKey(s.Key), s.Default)
 	}
