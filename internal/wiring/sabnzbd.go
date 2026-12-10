@@ -113,14 +113,13 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 	if err := s.set(ctx, "misc", "keyword", "complete_dir", "value", done); err != nil {
 		return err
 	}
-	// SABnzbd keeps its old folder if it can't create or write the new one.
+	// SABnzbd answers OK but keeps its old folders when it won't change
+	// them, so they're read back. The rest is set up either way.
 	var cfg sabConfig
 	if err := s.call(ctx, url.Values{"mode": {"get_config"}, "section": {"misc"}}, &cfg); err != nil {
 		return fmt.Errorf("read back SABnzbd's folders: %w", err)
 	}
-	if err := cfg.Config.Misc.dirs(done); err != nil {
-		return err
-	}
+	dirsErr := sabDirs(ctx, s, cfg.Config.Misc, done)
 	for _, k := range []string{"tv_category", "movies_category"} {
 		cat := r.cfg.Global[k]
 		if err := s.set(ctx, "categories", "name", cat, "dir", cat); err != nil {
@@ -133,12 +132,60 @@ func (r *run) wireSab(ctx context.Context, out io.Writer) error {
 	v := r.cfg.Services[sabnzbd].Values
 	if v["server_host"] == "" {
 		fmt.Fprintln(out, "  no Usenet server yet; enter yours in Settings → Usenet")
-		return nil
+		return dirsErr
 	}
 	fmt.Fprintf(out, "  Usenet server %s:%s, %s connections, SSL\n", v["server_host"], v["server_port"], v["server_connections"])
-	return s.set(ctx, "servers", "name", v["server_host"], "displayname", v["server_host"], "host", v["server_host"],
+	return errors.Join(dirsErr, s.set(ctx, "servers", "name", v["server_host"], "displayname", v["server_host"], "host", v["server_host"],
 		"port", v["server_port"], "username", v["server_username"], "password", v["server_password"],
-		"connections", v["server_connections"], "ssl", "1", "enable", "1")
+		"connections", v["server_connections"], "ssl", "1", "enable", "1"))
+}
+
+// sabBusy counts the jobs that stop SABnzbd changing its download folder:
+// downloads in its queue, and finished ones still being checked, repaired,
+// unpacked or moved.
+func sabBusy(ctx context.Context, s sabAPI) (int, error) {
+	var q struct {
+		Queue struct {
+			Total json.Number `json:"noofslots_total"`
+		} `json:"queue"`
+	}
+	if err := s.call(ctx, url.Values{"mode": {"queue"}, "limit": {"1"}}, &q); err != nil {
+		return 0, err
+	}
+	var h struct {
+		History struct {
+			Slots []struct {
+				Status string `json:"status"`
+			} `json:"slots"`
+		} `json:"history"`
+	}
+	if err := s.call(ctx, url.Values{"mode": {"history"}, "limit": {"20"}}, &h); err != nil {
+		return 0, err
+	}
+	n, _ := q.Queue.Total.Int64()
+	for _, j := range h.History.Slots {
+		if j.Status != "Completed" && j.Status != "Failed" {
+			n++
+		}
+	}
+	return int(n), nil
+}
+
+// sabDirs is dirs' error, saying when SABnzbd's jobs are why it kept its
+// old download folder.
+func sabDirs(ctx context.Context, s sabAPI, m sabMisc, done string) error {
+	err := m.dirs(done)
+	if err == nil || m.DownloadDir == sabIncomplete {
+		return err
+	}
+	if n, berr := sabBusy(ctx, s); berr == nil && n > 0 {
+		jobs := "1 job"
+		if n > 1 {
+			jobs = fmt.Sprintf("%d jobs", n)
+		}
+		return fmt.Errorf("downloads in progress still go to %s, not %s on the scratch disk: SABnzbd changes that folder only when nothing is queued or being unpacked, and it has %s. Run Deploy and connect again once they've finished; until then SABnzbd downloads as before", cmp.Or(m.DownloadDir, "its default"), sabIncomplete, jobs)
+	}
+	return err
 }
 
 // SABnzbd answers only to names in its host_whitelist (unless it has a web
@@ -241,7 +288,7 @@ func (w *Wirer) CheckSab(ctx context.Context, folders Folders) Finding {
 	}
 	var c checker
 	if done := r.share(ctx, "usenet_dir"); cfg.Config.Misc.dirs(done) != nil {
-		c.fail("%v", cfg.Config.Misc.dirs(done))
+		c.fail("%v", sabDirs(ctx, sabAPI{r.HTTP, base, key}, cfg.Config.Misc, done))
 	} else {
 		c.good("downloads in " + sabIncomplete + ", finished in " + done)
 	}
@@ -285,7 +332,7 @@ type sabMisc struct {
 // dirs says what's wrong with SABnzbd's folders, or nil.
 func (m sabMisc) dirs(done string) error {
 	if m.DownloadDir != sabIncomplete {
-		return fmt.Errorf("downloads in progress go to %s, not %s on the scratch disk (SABnzbd keeps its old folder when it can't write the new one: the Scratch disk step's Prepare folder creates it)", cmp.Or(m.DownloadDir, "its default"), sabIncomplete)
+		return fmt.Errorf("downloads in progress go to %s, not %s on the scratch disk (SABnzbd keeps its old folder when it can't write the new one: the Scratch disk step's Prepare folder creates it, and its checks test it)", cmp.Or(m.DownloadDir, "its default"), sabIncomplete)
 	}
 	if m.CompleteDir != done {
 		return fmt.Errorf("finished downloads go to %s, not %s", m.CompleteDir, done)

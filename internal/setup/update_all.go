@@ -12,35 +12,12 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/catalog"
+	"github.com/empus/dockarr/internal/progress"
 )
 
 // upWithin is how long an updated app has to be running again before the
 // next one is updated.
 var upWithin = 3 * time.Minute
-
-// tellEvery is how often a long step says it's still going.
-var tellEvery = 10 * time.Second
-
-// still writes status() to w every tellEvery until stop is called, so a long
-// step doesn't look stuck. status returns "" to skip a line.
-func still(w io.Writer, status func(elapsed time.Duration) string) (stop func()) {
-	start, done := time.Now(), make(chan struct{})
-	go func() {
-		t := time.NewTicker(tellEvery)
-		defer t.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-t.C:
-				if line := status(time.Since(start).Round(time.Second)); line != "" {
-					fmt.Fprintln(w, line)
-				}
-			}
-		}
-	}()
-	return sync.OnceFunc(func() { close(done) })
-}
 
 // PrepareUpdateAll reserves updating every app the last check found newer.
 // The new images are downloaded first, a few at a time, while the apps keep
@@ -110,7 +87,7 @@ func (s *Service) pullAll(ctx context.Context, w io.Writer, list []Update) error
 	finished := 0
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 3)
-	stop := still(w, func(d time.Duration) string {
+	stop := progress.Still(w, func(d time.Duration) string {
 		mu.Lock()
 		defer mu.Unlock()
 		if len(active) == 0 {
@@ -153,7 +130,7 @@ func (s *Service) waitUp(ctx context.Context, w io.Writer, id string) error {
 	var mu sync.Mutex
 	var st, health string
 	fmt.Fprintf(w, "Waiting for %s to start\n", s.AppName(id))
-	stop := still(w, func(d time.Duration) string {
+	stop := progress.Still(w, func(d time.Duration) string {
 		mu.Lock()
 		defer mu.Unlock()
 		state := strings.TrimSpace(st + " " + health)

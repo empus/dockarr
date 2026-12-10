@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/progress"
 	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/stack"
 )
@@ -145,7 +146,10 @@ func (w *Wirer) Wire(ctx context.Context, out io.Writer, folders Folders) error 
 			continue
 		}
 		fmt.Fprintf(out, "› %s\n", r.name(id))
-		if err := r.wireOne(ctx, out, id); err != nil {
+		stop := progress.Still(out, func(d time.Duration) string { return fmt.Sprintf("  … still working on %s (%s)", r.name(id), d) })
+		err := r.wireOne(ctx, out, id)
+		stop()
+		if err != nil {
 			fmt.Fprintf(out, "  ✗ %v\n", err)
 			errs = append(errs, fmt.Errorf("%s: %w", r.name(id), err))
 		}

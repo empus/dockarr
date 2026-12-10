@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/notify"
+	"github.com/empus/dockarr/internal/progress"
 	"github.com/empus/dockarr/internal/registry"
 	"github.com/empus/dockarr/internal/store"
 )
@@ -169,8 +170,8 @@ func (w *lockedWriter) String() string {
 
 // A slow download says what's still downloading, so the task doesn't look stuck.
 func TestPullProgress(t *testing.T) {
-	defer func(d time.Duration) { tellEvery = d }(tellEvery)
-	tellEvery = 20 * time.Millisecond
+	defer func(d time.Duration) { progress.Every = d }(progress.Every)
+	progress.Every = 20 * time.Millisecond
 	s := newService(t, &fakeDocker{other: func(args []string) (string, error) {
 		if args[0] == "pull" {
 			time.Sleep(100 * time.Millisecond)

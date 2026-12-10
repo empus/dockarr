@@ -88,12 +88,14 @@ func (r *run) qbitManageFile(ctx context.Context) (file, content, summary string
 // beside it (lastWritten), so the next change can be shown as a diff
 // against it, not against qbit_manage's own additions.
 func (r *run) wireQbitManage(ctx context.Context, out io.Writer) error {
+	fmt.Fprintln(out, "  finding the torrent folders on the share")
 	file, content, summary, err := r.qbitManageFile(ctx)
 	if err != nil {
 		return err
 	}
 	mark, _, _ := strings.Cut(content, "\n")
 	if old, err := os.ReadFile(file); err == nil && bytes.Contains(old, []byte(mark)) {
+		fmt.Fprintln(out, "  config.yml is up to date")
 		return nil
 	}
 	fmt.Fprintf(out, "  writing config.yml: %s\n", summary)

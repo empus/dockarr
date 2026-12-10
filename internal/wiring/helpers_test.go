@@ -340,7 +340,8 @@ func TestWireSab(t *testing.T) {
 	ctx := context.Background()
 	set := map[string]string{}
 	misc := map[string]any{"host_whitelist": []string{"sabnzbd"}}
-	refuse := false // SABnzbd can't create /scratch/usenet
+	refuse := false                // SABnzbd won't change its download folder
+	queued, last := 0, "Completed" // jobs in the queue; the newest finished job's status
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if q.Get("apikey") != "sabkey" {
@@ -355,6 +356,12 @@ func TestWireSab(t *testing.T) {
 			}
 		case "get_config":
 			json.NewEncoder(rw).Encode(map[string]any{"config": map[string]any{"misc": misc}})
+			return
+		case "queue":
+			fmt.Fprintf(rw, `{"queue":{"noofslots_total":%d}}`, queued)
+			return
+		case "history":
+			fmt.Fprintf(rw, `{"history":{"slots":[{"status":%q},{"status":"Completed"},{"status":"Failed"}]}}`, last)
 			return
 		}
 		rw.Write([]byte(`{"version":"5.1.3"}`))
@@ -384,7 +391,17 @@ func TestWireSab(t *testing.T) {
 		t.Errorf("categories: %v", set)
 	}
 	refuse, misc["download_dir"] = true, "Downloads/incomplete"
-	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "go to Downloads/incomplete, not /scratch/usenet") {
+	delete(set, "servers/news.example.com")
+	err := r.wireSab(ctx, &out)
+	if err == nil || !strings.Contains(err.Error(), "go to Downloads/incomplete, not /scratch/usenet") || !strings.Contains(err.Error(), "Prepare folder") {
 		t.Errorf("a folder SABnzbd didn't take: %v", err)
+	}
+	if _, ok := set["servers/news.example.com"]; !ok {
+		t.Errorf("the rest wasn't set up after the folder failed: %v", set)
+	}
+	// It won't change it while jobs are queued or unpacking, and says so.
+	queued, last = 2, "Extracting"
+	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "it has 3 jobs. Run Deploy and connect again") {
+		t.Errorf("busy SABnzbd: %v", err)
 	}
 }
