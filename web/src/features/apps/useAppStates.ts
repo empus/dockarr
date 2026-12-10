@@ -1,3 +1,4 @@
+import { stackProject } from '../../api/client'
 import { useContainers } from '../../api/queries'
 import { useStack } from '../../api/stack'
 
@@ -9,8 +10,6 @@ import { useStack } from '../../api/stack'
 export type AppState = 'off' | 'pending' | 'stopped' | 'running'
 
 export type AppStatus = { id: string; name: string; state: AppState }
-
-const stackProject = 'dockarr-stack'
 
 /** Each app's state, from the stack settings and the containers; undefined
  *  until both have loaded. */

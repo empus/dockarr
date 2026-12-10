@@ -9,6 +9,14 @@ export type PasskeyInfo = components['schemas']['PasskeyInfo']
 
 export const api = createClient<paths>({ baseUrl: '' })
 
+/** The compose project of the media stack. */
+export const stackProject = 'dockarr-stack'
+
+/** The app a container is: its stack service (the container may have been
+ *  renamed), else its name. */
+export const appOf = (c: Pick<Container, 'project' | 'service' | 'name'>) =>
+  (c.project === stackProject && c.service) || c.name
+
 export class ApiError extends Error {
   constructor(
     public status: number,

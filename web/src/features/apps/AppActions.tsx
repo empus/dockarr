@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Container } from '../../api/client'
+import { appOf, stackProject, type Container } from '../../api/client'
 import { useContainerAction, useRefreshStack, useUpdateContainer } from '../../api/stack'
 import { useRefreshUpdates, useRollbackApp, useUpdateApp, useUpdates } from '../../api/updates'
 import { Button } from '../../components/ui/Button'
@@ -8,8 +8,6 @@ import { useHotkeys } from '../../lib/hotkeys'
 import { TaskDialog } from '../tasks/TaskDialog'
 import { useRole } from '../../api/useRole'
 import { RoleNote } from '../../components/ui/RoleNote'
-
-const stackProject = 'dockarr-stack'
 
 type Pending = 'stop' | 'restart' | 'update' | 'rollback' | null
 
@@ -31,8 +29,8 @@ export function AppActions({ c }: { c: Container }) {
   const { canOperate, canAdmin } = useRole()
   const running = c.state === 'running' || c.state === 'restarting'
   const inStack = c.project === stackProject
-  const newer = inStack && canAdmin ? updates?.updates.find((u) => u.app === c.name) : undefined
-  const rollback = inStack && canAdmin ? updates?.rollbacks.find((r) => r.app === c.name) : undefined
+  const newer = inStack && canAdmin ? updates?.updates.find((u) => u.app === appOf(c)) : undefined
+  const rollback = inStack && canAdmin ? updates?.rollbacks.find((r) => r.app === appOf(c)) : undefined
   const busy = action.isPending || pull.isPending || updateApp.isPending || rollbackApp.isPending
 
   const toggle = () => (running ? setConfirm('stop') : action.mutate({ id: c.id, action: 'start' }))
@@ -52,9 +50,9 @@ export function AppActions({ c }: { c: Container }) {
   const show = (title: string) => (id: string) => setTask({ id, title })
   const run = (p: Pending) => {
     if (p === 'update' && newer)
-      updateApp.mutate({ app: c.name, tag: newer.latest }, { onSuccess: show(`Updating ${c.name}`) })
+      updateApp.mutate({ app: appOf(c), tag: newer.latest }, { onSuccess: show(`Updating ${c.name}`) })
     else if (p === 'update') pull.mutate(c.id, { onSuccess: show(`Pulling ${c.name}`) })
-    else if (p === 'rollback') rollbackApp.mutate(c.name, { onSuccess: show(`Rolling back ${c.name}`) })
+    else if (p === 'rollback') rollbackApp.mutate(appOf(c), { onSuccess: show(`Rolling back ${c.name}`) })
     else if (p) action.mutate({ id: c.id, action: p })
   }
   const error = action.error ?? pull.error ?? updateApp.error ?? rollbackApp.error

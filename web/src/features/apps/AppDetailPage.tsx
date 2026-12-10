@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { appOf } from '../../api/client'
 import { useEffect, useState } from 'react'
 import { useContainer } from '../../api/queries'
 import { useRole } from '../../api/useRole'
@@ -40,8 +41,9 @@ export function AppDetailPage() {
   const { canOperate } = useRole()
   const live = useStats()[c?.id ?? '']
   // The stack's port for its web UI (qBittorrent's is published by gluetun), else its first published port.
-  const webPort = useAppPorts()[name] ?? c?.ports[0]?.split(':')[0]
-  const routes = useAppRoutes()[name] ?? []
+  const app = c ? appOf(c) : name
+  const webPort = useAppPorts()[app] ?? c?.ports[0]?.split(':')[0]
+  const routes = useAppRoutes()[app] ?? []
   const lan = routes.find((r) => !r.public)
   const pub = routes.find((r) => r.public)
   const [wide, setWide] = useWide()

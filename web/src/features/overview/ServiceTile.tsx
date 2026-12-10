@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { Container } from '../../api/client'
+import { appOf, type Container } from '../../api/client'
 import type { AppRoute } from '../../api/stack'
 import type { LiveStats } from '../../api/useStats'
 import { Led } from '../../components/ui/Led'
@@ -50,7 +50,7 @@ export function ServiceTile({
               {pill}
             </span>
           )}
-          <ProblemBadge id={c.name} />
+          <ProblemBadge id={appOf(c)} />
           <Led tone={status.tone} label={status.label} />
         </span>
         {stats ? (

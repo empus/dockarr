@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { appOf } from '../../api/client'
 import { useRef, useState } from 'react'
 import { useContainers } from '../../api/queries'
 import { useAppPorts, useAppRoutes } from '../../api/stack'
@@ -134,8 +135,8 @@ export function AppsPage() {
                     key={c.id}
                     container={c}
                     stats={stats[c.id]}
-                    port={ports[c.name]}
-                    routes={routes[c.name]}
+                    port={ports[appOf(c)]}
+                    routes={routes[appOf(c)]}
                     details
                   />
                 ))}
@@ -164,7 +165,7 @@ export function AppsPage() {
                             <Led tone={s.tone} label={s.label} />
                             {c.name}
                             {newer.has(c.name) && <Badge tone="accent">update</Badge>}
-                            <ProblemBadge id={c.name} />
+                            <ProblemBadge id={appOf(c)} />
                           </Link>
                         </td>
                         <td className={`muted ${styles.status}`}>{c.status}</td>
@@ -176,8 +177,8 @@ export function AppsPage() {
                           {c.state === 'running' && (
                             <OpenApp
                               name={c.name}
-                              port={ports[c.name]}
-                              routes={routes[c.name]}
+                              port={ports[appOf(c)]}
+                              routes={routes[appOf(c)]}
                               className={styles.openApp}
                             />
                           )}

@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { appOf } from '../../api/client'
 import { useContainers } from '../../api/queries'
 import { useSetup } from '../../api/setup'
 import { useTautulliOn } from '../../api/plexStats'
@@ -109,8 +110,7 @@ export function OverviewPage() {
 
       {stepsLeft > 0 && (
         <p className={styles.setup}>
-          Setup isn't finished: {stepsLeft} of {steps.length} steps to go.{' '}
-          <Link to="/settings">Continue setup</Link>
+          Setup isn't finished: {stepsLeft} of {steps.length} steps to go. <Link to="/settings">Continue setup</Link>
         </p>
       )}
 
@@ -192,7 +192,13 @@ export function OverviewPage() {
         ) : (
           <div ref={listRef} className={styles.tiles}>
             {containers.map((c) => (
-              <ServiceTile key={c.id} container={c} stats={stats[c.id]} port={ports[c.name]} routes={routes[c.name]} />
+              <ServiceTile
+                key={c.id}
+                container={c}
+                stats={stats[c.id]}
+                port={ports[appOf(c)]}
+                routes={routes[appOf(c)]}
+              />
             ))}
           </div>
         )}
