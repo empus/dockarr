@@ -99,11 +99,11 @@ Some settings only reach the apps this way and change nothing in `compose.yaml`:
 | **Bazarr** | The app login. Connections to Sonarr and Radarr. English subtitles: English turned on, an *English* language profile, used by default for new series and movies, and subtitle sources that need no account (subtitles inside the media file, Gestdown and TVsubtitles for TV, YIFY Subtitles for movies), plus OpenSubtitles.com when you give it a login. Languages, profiles and sources you add yourself are kept, and so are your own default profiles |
 | **SABnzbd** | Your Usenet server over SSL. Downloads in progress in `/scratch/usenet`, finished ones in the share's usenet folder, in `tv` and `movies` folders (your categories) |
 | **Unpackerr** | Sonarr's and Radarr's addresses, keys and download folder, through its environment. It keeps the downloaded archives (they may still be seeding) |
-| **Recyclarr** | The [quality profile](#quality-profile) and its file sizes in Sonarr and Radarr, synced on every wiring pass and every night. It never deletes custom formats or profiles |
+| **Recyclarr** | The [quality profile](#quality-profile) and its file sizes in Sonarr and Radarr, and the optional [4K and anime profiles](#4k-and-anime-profiles), synced on every wiring pass and every night. It never deletes custom formats or profiles |
 | **qbit_manage** | A `config.yml` that tags torrents (by tracker, private, tracker errors, no hardlinks) and applies your [seeding limits](#seeding-limits). Orphan and unregistered clean-up, the recycle bin, share-limit clean-up and category moves are all off, so it never deletes or moves anything. Its web UI uses the app login |
 | **Cleanuparr** | Its login (the app login), created on its first start, and Sonarr, Radarr and qBittorrent. Its cleaners keep their defaults, off: they remove downloads, so turn on only what you want in Cleanuparr itself. The one exception is its **Replace stalled downloads** setting (see [Seeding limits](#seeding-limits)) |
 | **Tautulli** | Your Plex server and token, the app login, and an API key dockarr generates for the [Statistics](#statistics) page, through its environment |
-| **Seerr** | Set up in step 13: your Plex account as admin, the Plex server and libraries, Sonarr and Radarr with the quality profile, its public address. Until Recyclarr has added the profile, Seerr keeps the one it has. Once it's set up, every wiring pass keeps its Plex server, Sonarr, Radarr and public address current. It never turns libraries back on that you turned off in Seerr |
+| **Seerr** | Set up in step 13: your Plex account as admin, the Plex server and libraries, Sonarr and Radarr with the quality profile (anime series with the anime profile while it's on), its public address. Until Recyclarr has added the profile, Seerr keeps the one it has. Once it's set up, every wiring pass keeps its Plex server, Sonarr, Radarr and public address current. It never turns libraries back on that you turned off in Seerr |
 
 - **The one thing left to you is choosing indexers,** in step 9. Your tracker logins go straight to Prowlarr; dockarr doesn't store them. Trackers that sign in with a captcha must be added in Prowlarr itself.
 - Each app gets an API key that dockarr generates (in its settings on the [Stack](#stack) page). It's fixed in the app's environment, so the apps and dockarr always agree on it.
@@ -129,7 +129,7 @@ A changed setting reaches the apps with **Connect apps** (the Stack page offers 
 
 ### Quality profile
 
-Recyclarr's **Quality profile** setting (in step 8, and on Recyclarr's page and the Stack page) picks the 1080p profile Sonarr and Radarr download with. Seerr requests with it too. Neither profile allows CAMs, telesyncs, screeners, Remux, 4K or disc images.
+Recyclarr's **Quality profile** setting (in step 8, and on Recyclarr's page and the Stack page) picks the 1080p profile Sonarr and Radarr download with. Seerr requests with it too. Neither profile allows CAMs, telesyncs, screeners, Remux, 4K or disc images. [4K and anime profiles](#4k-and-anime-profiles) are optional, for the titles you put on them.
 
 | Profile | What it gets |
 |---|---|
@@ -138,7 +138,25 @@ Recyclarr's **Quality profile** setting (in step 8, and on Recyclarr's page and 
 
 - **File sizes** (Compact 1080p): **Largest movie** is in GB for a 2-hour film (6 by default) and **Largest episode** in GB per hour (2). Radarr and Sonarr store sizes per minute of running time, so a 3-hour film may be half as big again. They skip bigger releases, prefer ones about half the size, and skip ones under a sixth of it. These sizes apply to every profile in the app, so they also cap the built-in ones.
 - **Changing the profile or sizes** changes `recyclarr.yml`, so it's a pending change on the Stack page. Applying it (or **Deploy and connect**) syncs it to the apps, and Seerr switches to it. The other profile stays in Sonarr and Radarr, no longer updated. Recyclarr never deletes profiles or custom formats.
-- **Your existing shows and movies** keep their profile (often *Any*, which allows everything, from Library Import). Step 8's checks, and Sonarr's and Radarr's pages, say how many use another profile and offer to move them. Moving changes no files: the app replaces those below the profile's cutoff (CAMs, 720p, blocked formats, WEB releases for movies) when it finds a better release, and lists them under **Wanted → Cutoff Unmet**. Replaced files go to the recycle bin.
+- **Your existing shows and movies** keep their profile (often *Any*, which allows everything, from Library Import). Step 8's checks, and Sonarr's and Radarr's pages, say how many use another profile and offer to move them. Moving changes no files: the app replaces those below the profile's cutoff (CAMs, 720p, blocked formats, WEB releases for movies) when it finds a better release, and lists them under **Wanted → Cutoff Unmet**. Replaced files go to the recycle bin. Titles on the 4K or anime profile stay there while that profile is on (see below).
+
+#### 4K and anime profiles
+
+Two more Recyclarr settings, **4K profile** and **Anime profiles** (both off by default, next to the quality profile in step 8), add TRaSH Guides profiles to the same Sonarr and Radarr, alongside whichever 1080p profile you chose. New titles still get the 1080p profile; you put a title on one of these yourself.
+
+| Setting | Sonarr | Radarr |
+|---|---|---|
+| **4K profile** | *WEB-2160p* | *UHD Bluray + WEB* (no Remux) |
+| **Anime profiles** | *[Anime] Remux-1080p* | *[Anime] Remux-1080p* |
+
+Recyclarr adds each with the guide's custom formats and scores, and the format groups the guide turns on for it (HDR formats, unwanted formats and streaming services; for 4K, the guide's UHD x265 rule).
+
+- **One file per title.** There's no second 4K Sonarr or Radarr, so a show or movie is either 1080p or 4K, not both. Putting a title on the 4K profile replaces its 1080p file once a 4K release arrives (the old file goes to the recycle bin). Moving it back changes no files.
+- **Making a title 4K in Seerr:** when requesting, open the request's advanced options and pick the *WEB-2160p* or *UHD Bluray + WEB* quality profile. Admins, and users with Seerr's *Advanced Requests* permission, see these options. dockarr doesn't add Sonarr or Radarr to Seerr a second time as a 4K server: Seerr counts a title as available in 4K whenever that server has a file for it, so every 1080p title would show as available in 4K. Seerr's own **Request 4K** button therefore stays off.
+- **Making a title 4K in Sonarr or Radarr:** open it, **Edit**, choose the 4K profile and search; the mass editor (Sonarr's *Series* → *Select Series*, Radarr's *Movies* → *Select Movies*) changes several at once. dockarr doesn't do this per title.
+- **Anime series:** Seerr recognises them by TMDB's *anime* keyword and adds them to Sonarr as the *Anime* series type (absolute episode numbering), in the TV folder like other shows. With **Anime profiles** on, they get *[Anime] Remux-1080p*; otherwise the 1080p profile. Seerr has no anime choice for movies: pick the anime profile in a movie request's advanced options, or on the movie in Radarr.
+- **Sizes:** Sonarr and Radarr keep one size per quality for all their profiles. The 2160p sizes are always the guide's. Compact 1080p sets only the 1080p and 720p ones, so with it, **Largest episode** caps anime episodes too; raise it if anime Bluray releases are skipped as too big.
+- **Turning one off** leaves its profile in Sonarr and Radarr, no longer updated, and its titles on it; Recyclarr never deletes profiles. Seerr goes back to requesting anime with the 1080p profile. Step 8's checks then count those titles as on another profile, and moving the library moves them too.
 
 ### Live TV
 

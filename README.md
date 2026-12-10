@@ -31,7 +31,7 @@ Pick the ones you want in **Settings**; dockarr deploys them and connects them t
 | [Radarr](https://radarr.video) | Finds, downloads and organises movies |
 | [Prowlarr](https://prowlarr.com) | Manages indexers and syncs them to Sonarr and Radarr |
 | [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) | Gets Prowlarr past Cloudflare challenges |
-| [Recyclarr](https://recyclarr.dev) | Keeps the 1080p quality profile and file sizes in line |
+| [Recyclarr](https://recyclarr.dev) | Keeps the 1080p quality profile and file sizes in line, plus optional 4K and anime profiles |
 | [Bazarr](https://www.bazarr.media) | Downloads subtitles |
 | **Upkeep** | |
 | [qbit_manage](https://github.com/StuffAnThings/qbit_manage) | Tags torrents and applies seeding limits |

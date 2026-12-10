@@ -13,13 +13,31 @@ import (
 
 // The quality profile: Recyclarr adds the one its "quality" setting picks
 // to Sonarr and Radarr (see its manifest), Seerr requests with it, and the
-// library can be moved to it.
+// library can be moved to it. Its "uhd" and "anime" settings add TRaSH's 4K
+// and anime profiles too, which titles are put on one by one; moving the
+// library leaves those titles where they are.
 
 // qualityProfiles are the profiles' names in Sonarr and Radarr, by
 // Recyclarr's quality setting.
 var qualityProfiles = map[string]map[string]string{
 	"compact": {"sonarr": "Compact 1080p", "radarr": "Compact 1080p"},
 	"trash":   {"sonarr": "WEB-1080p", "radarr": "HD Bluray + WEB"},
+}
+
+// extraProfiles are the 4K and anime profiles' names, by Recyclarr's
+// setting that adds them.
+var extraProfiles = map[string]map[string]string{
+	"uhd":   {"sonarr": "WEB-2160p", "radarr": "UHD Bluray + WEB"},
+	"anime": {"sonarr": "[Anime] Remux-1080p", "radarr": "[Anime] Remux-1080p"},
+}
+
+// extraProfile is the 4K ("uhd") or anime profile in Sonarr or Radarr, or ""
+// while its setting or Recyclarr is off.
+func (r *run) extraProfile(setting, id string) string {
+	if !r.enabled("recyclarr") || r.cfg.Services["recyclarr"].Values[setting] != "true" {
+		return ""
+	}
+	return extraProfiles[setting][id]
 }
 
 // profileName is the quality profile dockarr uses in Sonarr or Radarr, or
@@ -89,11 +107,24 @@ func (l *library) profile(name string) int {
 	return -1
 }
 
-// others counts the items not on profile want, by their profile's name.
-func (l *library) others(want int) (n int, by map[string]int) {
+// kept are the IDs and names of the profiles a library may stay on: the
+// quality profile want, then the 4K and anime profiles that are on, each
+// only if the app has it.
+func (r *run) kept(l *library, want string) (ids []int, names []string) {
+	for _, name := range []string{want, r.extraProfile("uhd", l.id), r.extraProfile("anime", l.id)} {
+		if pid := l.profile(name); name != "" && pid >= 0 {
+			ids, names = append(ids, pid), append(names, name)
+		}
+	}
+	return ids, names
+}
+
+// others counts the items on none of the profiles keep, by their profile's
+// name.
+func (l *library) others(keep []int) (n int, by map[string]int) {
 	by = map[string]int{}
 	for _, pid := range l.items {
-		if pid == want {
+		if slices.Contains(keep, pid) {
 			continue
 		}
 		name := fmt.Sprintf("profile %d", pid)
@@ -136,17 +167,17 @@ func (r *run) checkQuality(ctx context.Context, id string) Finding {
 		f.Detail = err.Error()
 		return f
 	}
-	pid := l.profile(want)
-	if pid < 0 {
+	if l.profile(want) < 0 {
 		f.Detail, f.Fix = fmt.Sprintf("%s isn't in %s yet. Deploy and connect has Recyclarr add it.", want, r.name(id)), "deploy"
 		return f
 	}
-	n, by := l.others(pid)
+	keep, names := r.kept(l, want)
+	n, by := l.others(keep)
 	switch {
 	case len(l.items) == 0:
 		f.Status, f.Detail = OK, fmt.Sprintf("no %s yet; new ones use %s", l.kind, want)
 	case n == 0:
-		f.Status, f.Detail = OK, fmt.Sprintf("all %d %s use %s", len(l.items), l.kind, want)
+		f.Status, f.Detail = OK, fmt.Sprintf("all %d %s use %s", len(l.items), l.kind, strings.Join(names, " or "))
 	default:
 		f.Detail = fmt.Sprintf("%d of %d %s use other profiles (%s). New ones use %s; move the others to it too.",
 			n, len(l.items), l.kind, summary(by), want)
@@ -156,8 +187,9 @@ func (r *run) checkQuality(ctx context.Context, id string) Finding {
 }
 
 // MoveLibrary moves every show in Sonarr, or movie in Radarr, to the
-// quality profile. Files stay as they are: the app replaces those below
-// the profile's cutoff when it finds a better release.
+// quality profile, except those on the 4K or anime profile while that's on.
+// Files stay as they are: the app replaces those below the profile's cutoff
+// when it finds a better release.
 func (w *Wirer) MoveLibrary(ctx context.Context, out io.Writer, id string) error {
 	r, err := w.start(ctx, nil)
 	if err != nil {
@@ -175,19 +207,23 @@ func (w *Wirer) MoveLibrary(ctx context.Context, out io.Writer, id string) error
 	if pid < 0 {
 		return fmt.Errorf("%s isn't in %s yet; run Deploy and connect first", want, r.name(id))
 	}
-	n, by := l.others(pid)
+	keep, names := r.kept(l, want)
+	n, by := l.others(keep)
 	if n == 0 {
-		fmt.Fprintf(out, "All %d %s already use %s\n", len(l.items), l.kind, want)
+		fmt.Fprintf(out, "All %d %s already use %s\n", len(l.items), l.kind, strings.Join(names, " or "))
 		return nil
 	}
 	var ids []int
 	for item, p := range l.items {
-		if p != pid {
+		if !slices.Contains(keep, p) {
 			ids = append(ids, item)
 		}
 	}
 	slices.Sort(ids)
 	fmt.Fprintf(out, "Moving %d %s to %s (from %s)\n", n, l.kind, want, summary(by))
+	if len(names) > 1 {
+		fmt.Fprintf(out, "Those on %s stay there\n", strings.Join(names[1:], " or "))
+	}
 	path, key := "/movie/editor", "movieIds"
 	if id == "sonarr" {
 		path, key = "/series/editor", "seriesIds"

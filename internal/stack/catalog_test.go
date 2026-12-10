@@ -1,8 +1,12 @@
 package stack
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -116,5 +120,59 @@ func TestRecyclarrConfig(t *testing.T) {
 
 	if _, issues = render(map[string]string{"quality": "compact", "movie_size_gb": "0"}); len(issues) != 1 {
 		t.Errorf("a 0 GB movie size: issues %v, want one", issues)
+	}
+	m.UpdateService(ctx, "recyclarr", nil, map[string]string{"movie_size_gb": "6"})
+
+	// 4K and anime add TRaSH's profiles next to either 1080p profile, and
+	// leave the sizes alone: Compact's are the same in every combination.
+	compactSizes := "{name: Bluray-1080p, min: 8.5, preferred: 25.6, max: 51.2}"
+	for _, quality := range []string{"compact", "trash"} {
+		for _, uhd := range []bool{false, true} {
+			for _, anime := range []bool{false, true} {
+				name := fmt.Sprintf("%s, 4K %v, anime %v", quality, uhd, anime)
+				f, issues := render(map[string]string{"quality": quality, "uhd": strconv.FormatBool(uhd), "anime": strconv.FormatBool(anime)})
+				if len(issues) > 0 {
+					t.Fatalf("%s: %v", name, issues)
+				}
+				want := map[string][]string{
+					"sonarr": {"72dae194fc92bf828f32cde7744e51a1"}, // WEB-1080p
+					"radarr": {"d1d67249d3890e49bc12e275d989a7e9"}, // HD Bluray + WEB
+				}
+				if quality == "compact" {
+					want = map[string][]string{"sonarr": {"Compact 1080p"}, "radarr": {"Compact 1080p"}}
+				}
+				if uhd {
+					want["sonarr"] = append(want["sonarr"], "d1498e7d189fbe6c7110ceaabb7473e6") // WEB-2160p
+					want["radarr"] = append(want["radarr"], "64fb5f9858489bdac2af690e27c8f42f") // UHD Bluray + WEB
+				}
+				if anime {
+					want["sonarr"] = append(want["sonarr"], "20e0fc959f1f1704bed501f23bdae76f") // [Anime] Remux-1080p
+					want["radarr"] = append(want["radarr"], "722b624f9af1e492284c4bc842153a38") // [Anime] Remux-1080p
+				}
+				var doc map[string]map[string]struct {
+					QualityDefinition struct{ Type string } `yaml:"quality_definition"`
+					QualityProfiles   []struct {
+						Name    string
+						TrashID string `yaml:"trash_id"`
+					} `yaml:"quality_profiles"`
+				}
+				if err := yaml.Unmarshal([]byte(f), &doc); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				for app, kind := range map[string]string{"sonarr": "series", "radarr": "movie"} {
+					inst := doc[app][app]
+					var got []string
+					for _, p := range inst.QualityProfiles {
+						got = append(got, cmp.Or(p.TrashID, p.Name))
+					}
+					if !slices.Equal(got, want[app]) || inst.QualityDefinition.Type != kind {
+						t.Errorf("%s: %s has profiles %v and sizes %q, want %v and %q", name, app, got, inst.QualityDefinition.Type, want[app], kind)
+					}
+				}
+				if strings.Contains(f, compactSizes) != (quality == "compact") || strings.Contains(f, "2160p,") {
+					t.Errorf("%s: sizes changed:\n%s", name, f)
+				}
+			}
+		}
 	}
 }

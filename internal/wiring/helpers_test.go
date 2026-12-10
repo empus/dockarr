@@ -216,6 +216,7 @@ type fakeSeerr struct {
 	admin bool
 	ready bool           // its setup is finished
 	got   map[string]any // last body per method+path
+	anime bool           // Sonarr has the anime profile
 }
 
 func (f *fakeSeerr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +238,11 @@ func (f *fakeSeerr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/settings/plex/library/sync":
 		reply([]map[string]any{{"id": "1", "name": "TV Shows", "enabled": false}})
 	case p == "/settings/sonarr/test":
-		reply(map[string]any{"profiles": []map[string]any{{"id": 1, "name": "Any"}, {"id": 7, "name": "WEB-1080p"}, {"id": 8, "name": "Compact 1080p"}},
+		profiles := []map[string]any{{"id": 1, "name": "Any"}, {"id": 7, "name": "WEB-1080p"}, {"id": 8, "name": "Compact 1080p"}}
+		if f.anime {
+			profiles = append(profiles, map[string]any{"id": 9, "name": "[Anime] Remux-1080p"})
+		}
+		reply(map[string]any{"profiles": profiles,
 			"rootFolders": []map[string]any{{"id": 1, "path": "/data/Other"}, {"id": 2, "path": "/data/TV"}}})
 	case p == "/settings/sonarr" && r.Method == http.MethodGet:
 		reply([]any{})
