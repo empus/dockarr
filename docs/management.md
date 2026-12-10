@@ -180,6 +180,13 @@ The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SA
 
 Click the title of a download, seeding torrent, wanted item or recent import that Sonarr or Radarr knows to see its [details](#media-details).
 
+**Needs import:** Sonarr and Radarr hold some finished downloads for you to confirm instead of importing them, most often a release they matched only by its IMDb or TMDb ID because its name doesn't match the title (an original-language or alternative title, a different spelling, or a mislabelled release). The reason shows under it, e.g. *Found matching movie via grab history, but release was matched to movie by ID*. There's no setting to turn this off in the apps; it guards against importing the wrong film or episode. Two actions show the release name next to what the app matched it to, so you can judge:
+
+- **Import…** imports it as that title, the same as the app's own Manual Import (files the app rejects, such as samples, are left out and listed). A torrent keeps seeding.
+- **Wrong release…** blocklists the release and has the app search for another. The downloaded files stay in the client; remove them there when you no longer want to seed them.
+
+dockarr also sends a [notification](#notifications) once for each download that starts waiting like this.
+
 **Pause** and **resume** act on the download in its client. **Remove** asks first. It's offered only for downloads still in progress: it deletes what they've downloaded so far and never touches finished files or your library. One Sonarr or Radarr sent is removed through that app, so it knows; *Don't grab this release again, and search for another* (on by default) blocklists the release. A download no app sent is removed in its client.
 
 Times left are the clients' own estimates: a stalled torrent has none, and SABnzbd's is worked out in queue order. SABnzbd reports one speed for its queue, shown on the job it's downloading. dockarr signs in to qBittorrent with the app login. qBittorrent blocks an address after a few failed sign-ins, so after one failure dockarr says why and tries again only after ten minutes or once the login changes; **Settings → qBittorrent** sets it again. If a client can't be read, its downloads show Sonarr's or Radarr's numbers, which update about once a minute.
@@ -281,6 +288,7 @@ dockarr sends what it can't fix to Discord, Pushover or both (Settings → Notif
 - a problem the self-heal job can't fix (red on the Overview),
 - an app that stays unhealthy or keeps restarting, and the VPN going down,
 - the media share getting too full, and problems with the NAS's pools and disks,
+- a download Sonarr or Radarr holds for you to [import or reject](#downloads), once each,
 - and, once something of that app works again, that it's over.
 
 With Seerr on, Seerr sends new requests (and when they're approved automatically, available or failed) to the same Discord webhook and Pushover keys; dockarr sets up its Discord and Pushover agents. Request types you change in Seerr are kept.

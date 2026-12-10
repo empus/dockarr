@@ -79,10 +79,12 @@ type queueRecord struct {
 
 // tracked is one download in an app's queue.
 type tracked struct {
-	app      string
-	queueIDs []int
-	media    MediaInfo
-	episodes []episode
+	app string
+	// downloadID is the ID as the app has it (a torrent hash in capitals).
+	downloadID string
+	queueIDs   []int
+	media      MediaInfo
+	episodes   []episode
 	// item is the app's own view of the download, used when the client
 	// can't be read.
 	item Download
@@ -111,7 +113,7 @@ func (a arr) queue(ctx context.Context) (map[string]*tracked, error) {
 		key := strings.ToLower(r.DownloadID)
 		t := out[key]
 		if t == nil {
-			t = &tracked{app: a.app, item: r.item()}
+			t = &tracked{app: a.app, downloadID: r.DownloadID, item: r.item()}
 			t.media = MediaInfo{App: a.app, ItemID: r.SeriesID + r.MovieID, Quality: r.Quality.Quality.Name,
 				Indexer: r.Indexer, State: r.State, Health: health(r.Health), Messages: messages(r)}
 			if r.Movie != nil {

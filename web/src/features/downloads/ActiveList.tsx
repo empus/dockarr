@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { usePauseDownload, useRemoveDownload, type Download } from '../../api/downloads'
+import {
+  useImportDownload,
+  usePauseDownload,
+  useRejectDownload,
+  useRemoveDownload,
+  type Download,
+} from '../../api/downloads'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -8,7 +14,7 @@ import { Led, type Tone } from '../../components/ui/Led'
 import { Progress } from '../../components/ui/Progress'
 import { Switch } from '../../components/ui/Switch'
 import { formatBytes, formatDuration, formatPercent, formatRate } from '../../lib/format'
-import { appName, clientName, pausable, removable, stateOf } from './labels'
+import { appName, clientName, needsImport, pausable, removable, stateOf } from './labels'
 import { MediaTitle } from './MediaTitle'
 import styles from './DownloadsPage.module.css'
 
@@ -23,19 +29,35 @@ const barTone: Record<Tone, 'accent' | 'warn' | 'err' | 'muted'> = {
 const titleOf = (d: Download) => d.media?.title ?? d.name
 
 /** Downloads in progress or waiting to be imported, each with its progress,
- *  what it is and where it comes from, and pause, resume and remove. */
+ *  what it is and where it comes from, and pause, resume and remove. One
+ *  Sonarr or Radarr holds for a manual import can be imported or rejected. */
 export function ActiveList({ items, vpn, empty }: { items: Download[]; vpn: Record<string, boolean>; empty: string }) {
   const pause = usePauseDownload()
   const remove = useRemoveDownload()
   const [removing, setRemoving] = useState<Download>()
   const [blocklist, setBlocklist] = useState(true)
-  const error = pause.error ?? remove.error
+  const importIt = useImportDownload()
+  const reject = useRejectDownload()
+  const [deciding, setDeciding] = useState<{ d: Download; reject: boolean }>()
+  const error = pause.error ?? remove.error ?? importIt.error ?? reject.error
+  const reset = () => [pause, remove, importIt, reject].forEach((m) => m.reset())
 
   return (
     <>
       {error && (
         <p role="alert" className="error">
           {error.message}
+        </p>
+      )}
+      {importIt.data && (
+        <p role="status" className={styles.note}>
+          {importIt.data.imported === 1 ? 'Importing 1 file.' : `Importing ${importIt.data.imported} files.`}
+          {importIt.data.skipped.length > 0 && ` Left out: ${importIt.data.skipped.join('; ')}.`}
+        </p>
+      )}
+      {reject.isSuccess && (
+        <p role="status" className={styles.note}>
+          Rejected: it's blocklisted and a search for another release has started.
         </p>
       )}
       {items.length === 0 ? (
@@ -48,13 +70,17 @@ export function ActiveList({ items, vpn, empty }: { items: Download[]; vpn: Reco
               d={d}
               vpn={vpn[d.client]}
               onPause={() => {
-                remove.reset()
+                reset()
                 pause.mutate({ client: d.client, id: d.id, pause: d.state !== 'paused' })
               }}
               onRemove={() => {
-                pause.reset()
+                reset()
                 setBlocklist(true)
                 setRemoving(d)
+              }}
+              onDecide={(rejectIt) => {
+                reset()
+                setDeciding({ d, reject: rejectIt })
               }}
             />
           ))}
@@ -90,11 +116,59 @@ export function ActiveList({ items, vpn, empty }: { items: Download[]; vpn: Reco
           </>
         )}
       </ConfirmDialog>
+      <ConfirmDialog
+        open={!!deciding}
+        title={deciding ? `${deciding.reject ? 'Reject' : 'Import'} ${titleOf(deciding.d)}?` : ''}
+        confirmLabel={deciding?.reject ? 'Reject and search again' : 'Import'}
+        tone={deciding?.reject ? 'warn' : 'primary'}
+        onConfirm={() => {
+          if (!deciding) return
+          const ref = { client: deciding.d.client, id: deciding.d.id }
+          if (deciding.reject) reject.mutate(ref)
+          else importIt.mutate(ref)
+        }}
+        onClose={() => setDeciding(undefined)}
+      >
+        {deciding?.d.media && <Decision d={deciding.d} reject={deciding.reject} />}
+      </ConfirmDialog>
     </>
   )
 }
 
-function Row({ d, vpn, onPause, onRemove }: { d: Download; vpn?: boolean; onPause: () => void; onRemove: () => void }) {
+/** What importing or rejecting a held download does, with the release
+ *  name next to what the app matched it to, so you can judge the match. */
+function Decision({ d, reject }: { d: Download; reject: boolean }) {
+  const app = appName[d.media!.app]
+  return (
+    <>
+      <dl className={styles.match}>
+        <dt>Release</dt>
+        <dd className="mono">{d.name}</dd>
+        <dt>{app} matched it to</dt>
+        <dd>{[d.media!.title, d.media!.detail].filter(Boolean).join(' · ')}</dd>
+      </dl>
+      <p>
+        {reject
+          ? `${app} blocklists this release and searches for another. The downloaded files stay in ${clientName[d.client]}: remove them there when you no longer want to seed them.`
+          : `${app} imports it as that, the same as its own Manual Import. Only do this if the release really is it. The download keeps seeding.`}
+      </p>
+    </>
+  )
+}
+
+function Row({
+  d,
+  vpn,
+  onPause,
+  onRemove,
+  onDecide,
+}: {
+  d: Download
+  vpn?: boolean
+  onPause: () => void
+  onRemove: () => void
+  onDecide: (reject: boolean) => void
+}) {
   const st = stateOf(d)
   const m = d.media
   const title = titleOf(d)
@@ -142,6 +216,21 @@ function Row({ d, vpn, onPause, onRemove }: { d: Download; vpn?: boolean; onPaus
             >
               <Icon name={d.state === 'paused' ? 'play' : 'pause'} size={14} />
             </Button>
+          )}
+          {needsImport(d) && (
+            <>
+              <Button
+                size="sm"
+                variant="primary"
+                tip="Import it as what the app matched"
+                onClick={() => onDecide(false)}
+              >
+                Import…
+              </Button>
+              <Button size="sm" variant="ghost" tip="Blocklist it and search again" onClick={() => onDecide(true)}>
+                Wrong release…
+              </Button>
+            </>
           )}
           {removable(d) && (
             <Button size="sm" variant="ghost" aria-label={`Remove ${title}`} tip="Remove…" onClick={onRemove}>

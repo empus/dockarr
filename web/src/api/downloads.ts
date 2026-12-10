@@ -80,3 +80,17 @@ export function useRemoveDownload() {
     mutationFn: (b: DownloadRef & { blocklist: boolean }) => unwrap(api.POST('/api/downloads/remove', { body: b })),
   })
 }
+
+/** Imports a download Sonarr or Radarr holds for a manual import. */
+export function useImportDownload() {
+  return useMutation({
+    mutationFn: (b: DownloadRef) => unwrap(api.POST('/api/downloads/import', { body: b })),
+  })
+}
+
+/** Blocklists a release Sonarr or Radarr holds, and searches for another. */
+export function useRejectDownload() {
+  return useMutation({
+    mutationFn: (b: DownloadRef) => unwrap(api.POST('/api/downloads/reject', { body: b })),
+  })
+}

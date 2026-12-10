@@ -19,7 +19,7 @@ const states: Record<Download['state'], string> = {
 // Sonarr's and Radarr's tracked states, once the client has finished.
 const imports: Record<string, string> = {
   importPending: 'Waiting to import',
-  importBlocked: "Downloaded, can't import",
+  importBlocked: 'Needs import: check the match',
   importing: 'Importing',
   failedPending: 'Failed: will search for another',
   failed: 'Failed',
@@ -55,3 +55,6 @@ export const pausable = (d: Download) =>
 /** dockarr removes only downloads still in progress: finished files are the user's. */
 export const removable = (d: Download) =>
   d.live && d.progress < 1 && !['seeding', 'done', 'processing'].includes(d.state)
+
+/** Sonarr or Radarr holds it until you import it or reject the release. */
+export const needsImport = (d: Download) => d.media?.state === 'importBlocked'

@@ -96,6 +96,27 @@ func (s *Server) registerDownloads() {
 	}) (*ok, error) {
 		return &ok{}, downloadsErr(s.Downloads.Remove(ctx, in.Body.Client, in.Body.ID, in.Body.Blocklist))
 	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "import-download", Method: http.MethodPost, Path: "/api/downloads/import", Tags: tags,
+		Summary: "Import a download Sonarr or Radarr holds for a manual import",
+		Description: "Into the title the app matched it to, as the app's own Manual Import does. Only for a " +
+			"download the app holds (trackedDownloadState importBlocked); files it rejects are skipped.",
+		Security: secured, Errors: errs,
+	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*struct{ Body downloads.ImportResult }, error) {
+		res, err := s.Downloads.Import(ctx, in.Body.ID)
+		return &struct{ Body downloads.ImportResult }{res}, downloadsErr(err)
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "reject-download", Method: http.MethodPost, Path: "/api/downloads/reject", Tags: tags,
+		Summary: "Reject a release Sonarr or Radarr holds for a manual import",
+		Description: "Takes it out of the app's queue, blocklists the release and searches for another. The " +
+			"finished files stay in the client.",
+		Security: secured, Errors: errs,
+	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
+		return &ok{}, downloadsErr(s.Downloads.Reject(ctx, in.Body.ID))
+	})
 }
 
 func downloadsErr(err error) error {
@@ -106,7 +127,7 @@ func downloadsErr(err error) error {
 		return huma.Error404NotFound("that app isn't turned on: turn it on in Settings → Services")
 	case errors.Is(err, downloads.ErrNotFound):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, downloads.ErrFinished):
+	case errors.Is(err, downloads.ErrFinished), errors.Is(err, downloads.ErrNotBlocked):
 		return huma.Error409Conflict(err.Error())
 	}
 	return huma.Error502BadGateway(err.Error())
