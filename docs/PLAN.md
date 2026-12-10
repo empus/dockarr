@@ -203,8 +203,8 @@ In order. Each lands on its own branch with tests and docs.
 6. ✅ **4K and anime profiles** through Recyclarr, each off by default; Compact 1080p stays the default. 4K is per title in the same Sonarr and Radarr, chosen in Seerr's advanced request options or in the app (no Seerr 4K server); anime series stay in the TV folder (Seerr's anime profile).
 7. ✅ **Retry a failed download** from the Downloads page.
 8. ✅ **Encrypted backups on the share**, optional, with their own passphrase.
-9. **Phone install** (web app manifest and icons) and a mobile pass.
-10. **Screenshots** from demo data (`make screenshots`), in the README and docs.
+9. ✅ **Phone install** (web app manifest and icons) and a mobile pass.
+10. ✅ **Screenshots** from demo data (`make screenshots`), in the README and docs.
 
 Not doing: a separate review step (see section 5), a container shell (xterm.js), uPlot (charts are SVG), and the data-path diagram.
 

@@ -6,6 +6,45 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 > **Status: early testing.** Expect rough edges, and please [report them](https://github.com/empus/dockarr/issues).
 
+![The Overview: headline numbers, VPN, storage and downloads, what Plex is playing and a tile per app](docs/images/overview.png)
+
+<details>
+<summary><b>More screenshots</b></summary>
+
+**Downloads:** every download with its progress, source and what Sonarr or Radarr makes of it, including one waiting for a manual import.
+![Downloads](docs/images/downloads.png)
+
+**Settings:** one step per part of the stack, with live checks and one-click fixes.
+![Settings](docs/images/settings.png)
+
+**Statistics:** a week of Plex plays from Tautulli.
+![Statistics](docs/images/statistics.png)
+
+**Requests:** approve or decline what your Plex users asked for in Seerr.
+![Requests](docs/images/requests.png)
+
+**Stack:** pick the apps, then review the exact `compose.yaml` diff before applying.
+![Stack](docs/images/stack.png)
+
+**Backups:** daily backups of every app, with restore.
+![Backups](docs/images/backups.png)
+
+**An app:** live logs, resources, and update or roll back.
+![An app's page](docs/images/app.png)
+
+**Command palette** (`⌘K`): jump anywhere or run a command.
+![Command palette](docs/images/palette.png)
+
+**Light mode**, and five themes in each mode.
+![Overview in light mode](docs/images/overview-light.png)
+
+**On a phone:** Overview, Downloads and Settings.
+<p><img src="docs/images/overview-phone.png" width="260" alt="Overview on a phone"> <img src="docs/images/downloads-phone.png" width="260" alt="Downloads on a phone"> <img src="docs/images/settings-phone.png" width="260" alt="Settings on a phone"></p>
+
+The screenshots use made-up demo data. Film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films; the TV shows, users and addresses are fictional.
+
+</details>
+
 ## What it does
 
 - **Guided setup:** checks the host, mounts your NAS share or uses a local disk, brings up the VPN (ProtonVPN, PIA, Mullvad and more) and deploys the apps you pick.

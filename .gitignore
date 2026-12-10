@@ -11,6 +11,10 @@ web/dist/*
 # Dependencies
 web/node_modules/
 
+# Playwright output
+web/test-results/
+web/playwright-report/
+
 # Editors / OS
 .DS_Store
 .idea/

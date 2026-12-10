@@ -68,6 +68,21 @@ Run before handing back any change (see [AGENTS.md](../AGENTS.md)):
 make check   # gofmt, go vet, sqlc diff, go test, web typecheck + build
 ```
 
+## Screenshots
+
+```sh
+make screenshots              # every PNG in docs/images/
+cd web && node screenshots/screenshots.ts downloads settings-phone   # just these
+```
+
+`make screenshots` builds the UI, installs Playwright's Chromium (once, into Playwright's own cache) and runs `web/screenshots/screenshots.ts`. No backend runs: Playwright serves `web/dist/` and answers every `/api/**` request from the fixtures in `web/screenshots/fixtures/`, including the live streams (sent as one batch of server-sent events). The clock is frozen at a fixed moment, the theme is set through the same browser storage the Account page uses, and service workers are off.
+
+- **Shots** are listed at the top of `screenshots.ts`: the page, the viewport (desktop 1440×900, phone 390×844 at 2×), light or dark, and any clicks before the capture.
+- **Fixtures** are typed against `web/src/api/schema.d.ts`, so `npm run typecheck` (which covers `web/screenshots/`) fails when the API changes shape. After `make gen`, fix what it reports. `fixtures/index.ts` maps each GET path to its fixture; a GET with no fixture gets a 404 and is listed when the run ends; other methods get `{}`.
+- **The stack** (`fixtures/stack.ts`) is a real `/api/stack` response, from a throwaway dockarr with demo settings. When the catalog changes, regenerate it the same way: run dockarr against an empty config folder, set the demo values, and paste the response in.
+- **Demo data is fictional:** the users are alex, sam, jordan, riley and casey; names are on `example.com`; addresses are in `192.0.2.0/24` and `198.51.100.0/24`. Films are the Blender open movies and public-domain titles, TV shows are made up, and there are no posters. Keep it that way: no real people, domains, addresses or keys.
+- **Mobile check:** `node screenshots/audit.ts [folder]` (in `web/`, after a build) opens every page and dialog at 390 and 360 pixels wide, reports sideways scrolling, elements wider than the screen, tap targets under 40 pixels and content under the bottom bar, and saves a full-page capture of each.
+
 ## Conventions
 
 - **Rules:** [AGENTS.md](../AGENTS.md) is the source of truth: files under 500 lines, simplest solution, reuse, naming, folder layout, and keeping docs current.
