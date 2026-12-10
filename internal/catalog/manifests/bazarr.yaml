@@ -19,4 +19,212 @@ settings:
     type: string
     help: Optional. Adds OpenSubtitles.com, the largest subtitle source, which needs a free account.
   - {key: opensubtitles_password, label: OpenSubtitles.com password, type: secret}
-notes: dockarr connects it to Sonarr and Radarr and sets up English subtitles from sources that need no account (Settings → Apps).
+  - key: subtitle_languages
+    label: Subtitle languages
+    type: list
+    default: en
+    help: >-
+      The languages Bazarr fetches subtitles in, the first preferred. dockarr turns them on in Bazarr and makes a
+      language profile of them, e.g. English + Spanish, the default for new series and movies. Connect apps sends it.
+    options:
+      [ab, aa, af, ak, sq, am, ar, an, hy, as, av, ae, ay, az, bm, ba, eu, be, bn, bi,
+       bs, br, bg, my, ca, ch, ce, ny, zh, zt, cu, cv, kw, co, cr, hr, cs, da, dv, nl,
+       dz, en, eo, et, ee, fo, fj, fi, fr, ff, gl, lg, ka, de, el, gn, gu, ht, ha, he,
+       hz, hi, ho, hu, is, io, ig, id, ia, ie, iu, ik, ga, it, ja, jv, kl, kn, kr, ks,
+       kk, km, ki, rw, ky, kv, kg, ko, kj, ku, lo, la, lv, li, ln, lt, lu, lb, mk, mg,
+       ms, ml, mt, gv, mi, mr, mh, mn, na, nv, ng, ne, nd, se, "no", nb, nn, oc, oj, or,
+       om, os, pi, pa, fa, pl, pt, pb, ps, qu, ro, rm, rn, ru, sm, sg, sa, sc, gd, sr,
+       sh, sn, ii, sd, si, sk, sl, so, nr, st, es, ea, su, sw, ss, sv, tl, ty, tg, ta,
+       tt, te, th, bo, ti, to, ts, tn, tr, tk, tw, ug, uk, ur, uz, ve, vi, vo, wa, cy,
+       fy, wo, xh, yi, yo, za, zu]
+    option_labels:
+      ab: Abkhazian
+      aa: Afar
+      af: Afrikaans
+      ak: Akan
+      sq: Albanian
+      am: Amharic
+      ar: Arabic
+      an: Aragonese
+      hy: Armenian
+      as: Assamese
+      av: Avaric
+      ae: Avestan
+      ay: Aymara
+      az: Azerbaijani
+      bm: Bambara
+      ba: Bashkir
+      eu: Basque
+      be: Belarusian
+      bn: Bengali
+      bi: Bislama
+      bs: Bosnian
+      br: Breton
+      bg: Bulgarian
+      my: Burmese
+      ca: Catalan
+      ch: Chamorro
+      ce: Chechen
+      ny: Chichewa
+      zh: Chinese Simplified
+      zt: Chinese Traditional
+      cu: Church Slavic
+      cv: Chuvash
+      kw: Cornish
+      co: Corsican
+      cr: Cree
+      hr: Croatian
+      cs: Czech
+      da: Danish
+      dv: Divehi
+      nl: Dutch
+      dz: Dzongkha
+      en: English
+      eo: Esperanto
+      et: Estonian
+      ee: Ewe
+      fo: Faroese
+      fj: Fijian
+      fi: Finnish
+      fr: French
+      ff: Fulah
+      gl: Galician
+      lg: Ganda
+      ka: Georgian
+      de: German
+      el: Greek
+      gn: Guarani
+      gu: Gujarati
+      ht: Haitian
+      ha: Hausa
+      he: Hebrew
+      hz: Herero
+      hi: Hindi
+      ho: Hiri Motu
+      hu: Hungarian
+      is: Icelandic
+      io: Ido
+      ig: Igbo
+      id: Indonesian
+      ia: Interlingua (International Auxiliary Language Association)
+      ie: Interlingue
+      iu: Inuktitut
+      ik: Inupiaq
+      ga: Irish
+      it: Italian
+      ja: Japanese
+      jv: Javanese
+      kl: Kalaallisut
+      kn: Kannada
+      kr: Kanuri
+      ks: Kashmiri
+      kk: Kazakh
+      km: Khmer
+      ki: Kikuyu
+      rw: Kinyarwanda
+      ky: Kirghiz
+      kv: Komi
+      kg: Kongo
+      ko: Korean
+      kj: Kuanyama
+      ku: Kurdish
+      lo: Lao
+      la: Latin
+      lv: Latvian
+      li: Limburgan
+      ln: Lingala
+      lt: Lithuanian
+      lu: Luba-Katanga
+      lb: Luxembourgish
+      mk: Macedonian
+      mg: Malagasy
+      ms: Malay (macrolanguage)
+      ml: Malayalam
+      mt: Maltese
+      gv: Manx
+      mi: Maori
+      mr: Marathi
+      mh: Marshallese
+      mn: Mongolian
+      na: Nauru
+      nv: Navajo
+      ng: Ndonga
+      ne: Nepali (macrolanguage)
+      nd: North Ndebele
+      se: Northern Sami
+      "no": Norwegian
+      nb: Norwegian Bokmål
+      nn: Norwegian Nynorsk
+      oc: Occitan (post 1500)
+      oj: Ojibwa
+      or: Oriya (macrolanguage)
+      om: Oromo
+      os: Ossetian
+      pi: Pali
+      pa: Panjabi
+      fa: Persian
+      pl: Polish
+      pt: Portuguese
+      pb: Portuguese (Brazil)
+      ps: Pushto
+      qu: Quechua
+      ro: Romanian
+      rm: Romansh
+      rn: Rundi
+      ru: Russian
+      sm: Samoan
+      sg: Sango
+      sa: Sanskrit
+      sc: Sardinian
+      gd: Scottish Gaelic
+      sr: Serbian
+      sh: Serbo-Croatian
+      sn: Shona
+      ii: Sichuan Yi
+      sd: Sindhi
+      si: Sinhala
+      sk: Slovak
+      sl: Slovenian
+      so: Somali
+      nr: South Ndebele
+      st: Southern Sotho
+      es: Spanish
+      ea: Spanish (Latino)
+      su: Sundanese
+      sw: Swahili (macrolanguage)
+      ss: Swati
+      sv: Swedish
+      tl: Tagalog
+      ty: Tahitian
+      tg: Tajik
+      ta: Tamil
+      tt: Tatar
+      te: Telugu
+      th: Thai
+      bo: Tibetan
+      ti: Tigrinya
+      to: Tonga (Tonga Islands)
+      ts: Tsonga
+      tn: Tswana
+      tr: Turkish
+      tk: Turkmen
+      tw: Twi
+      ug: Uighur
+      uk: Ukrainian
+      ur: Urdu
+      uz: Uzbek
+      ve: Venda
+      vi: Vietnamese
+      vo: Volapük
+      wa: Walloon
+      cy: Welsh
+      fy: Western Frisian
+      wo: Wolof
+      xh: Xhosa
+      yi: Yiddish
+      yo: Yoruba
+      za: Zhuang
+      zu: Zulu
+notes: >-
+  dockarr connects it to Sonarr and Radarr and sets up subtitles in your languages (English by default) from sources
+  that need no account (Settings → Apps).

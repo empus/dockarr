@@ -69,3 +69,28 @@ func TestTagFor(t *testing.T) {
 		t.Errorf("no arm64 tag: %s", got)
 	}
 }
+
+func TestParseTrackerLimits(t *testing.T) {
+	good := `[{"tracker":"tracker.example.org|tleech","minDays":10,"ratio":1.5,"maxDays":30},{"tracker":"other.example"}]`
+	list, err := ParseTrackerLimits(good)
+	if err != nil || len(list) != 2 || *list[0].Ratio != 1.5 || list[1].Ratio != nil || list[1].MaxDays != nil {
+		t.Fatalf("%v, %v", list, err)
+	}
+	for _, bad := range []string{
+		`{"tracker":"x"}`,
+		`[{"tracker":"x","bogus":1}]`,
+		`[{"tracker":"Tracker.Example"}]`,
+		`[{"tracker":"a b"}]`,
+		`[{"tracker":"x|"}]`,
+		`[{"tracker":"other"}]`,
+		`[{"tracker":"x"},{"tracker":"y|x"}]`,
+		`[{"tracker":"x","minDays":400}]`,
+		`[{"tracker":"x","ratio":0}]`,
+		`[{"tracker":"x","maxDays":0}]`,
+		`[{"tracker":"x","minDays":10,"maxDays":5}]`,
+	} {
+		if err := Validate(Setting{Type: TypeTrackerLimits}, bad); err == nil {
+			t.Errorf("%s: accepted", bad)
+		}
+	}
+}

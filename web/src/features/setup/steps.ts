@@ -241,7 +241,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       [
         'Bazarr',
-        'follows Sonarr and Radarr and fetches English subtitles from sources that need no account. Add an OpenSubtitles.com login below for more.',
+        'follows Sonarr and Radarr and fetches subtitles in your languages (English by default) from sources that need no account. Add an OpenSubtitles.com login below for more, especially for languages other than English.',
       ],
       ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
       [
@@ -259,13 +259,13 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     service: 'bazarr',
     forms: [
-      { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
+      { title: 'Subtitles', keys: ['subtitle_languages', 'opensubtitles_username', 'opensubtitles_password'] },
       {
         title: 'Quality and file size',
         service: 'recyclarr',
         keys: ['quality', 'movie_size_gb', 'episode_size_gb', 'uhd', 'anime'],
       },
-      { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
+      { title: 'Seeding', service: 'qbit_manage', keys: ['seeding', 'tracker_limits'] },
       { title: 'Stalled downloads', service: 'cleanuparr', keys: ['replace_stalled'] },
     ],
     actions: [
@@ -291,11 +291,15 @@ export const stepConfig: Record<string, StepConfig> = {
   },
   indexers: {
     intro:
-      "Add the private trackers and Usenet indexers you have accounts with. You don't need to open Prowlarr, Sonarr or Radarr.",
+      "Add the private trackers and Usenet indexers you have accounts with, and public trackers if you like. You don't need to open Prowlarr, Sonarr or Radarr.",
     points: [
       [
-        'Torrent or Usenet:',
+        'Private, public or Usenet:',
         "choose the kind, then pick the site from Prowlarr's list. Usenet indexers need SABnzbd, set up in the Usenet step.",
+      ],
+      [
+        'Public trackers',
+        'need no account but have more fakes and malware, so they start at the lowest priority. Use them only while qBittorrent goes through the VPN.',
       ],
       [
         'Fill in what it asks for:',

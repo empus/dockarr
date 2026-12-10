@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -176,6 +177,7 @@ func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]any{
 			"general": map[string]any{"use_sonarr": v("settings-general-use_sonarr") == "true", "use_radarr": v("settings-general-use_radarr") == "true",
 				"serie_default_enabled": v("settings-general-serie_default_enabled") == "true", "movie_default_enabled": v("settings-general-movie_default_enabled") == "true",
+				"serie_default_profile": atoi(v("settings-general-serie_default_profile")), "movie_default_profile": atoi(v("settings-general-movie_default_profile")),
 				"enabled_providers": f.form["settings-general-enabled_providers"]},
 			"auth":   map[string]any{"type": v("settings-auth-type"), "username": v("settings-auth-username"), "password": md5hex(v("settings-auth-password"))},
 			"sonarr": map[string]any{"ip": v("settings-sonarr-ip"), "port": port("sonarr"), "apikey": v("settings-sonarr-apikey")},
@@ -183,8 +185,9 @@ func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 	case r.URL.Path == "/api/system/languages":
 		var out []map[string]any
-		for _, c := range []string{"en", "fr", "de"} {
-			out = append(out, map[string]any{"code2": c, "enabled": slices.Contains(f.form["languages-enabled"], c)})
+		for _, c := range []string{"en", "fr", "de", "es", "is"} {
+			name := map[string]string{"en": "English", "fr": "French", "de": "German", "es": "Spanish", "is": "Icelandic"}[c]
+			out = append(out, map[string]any{"code2": c, "name": name, "enabled": slices.Contains(f.form["languages-enabled"], c)})
 		}
 		reply(out)
 	case r.URL.Path == "/api/system/languages/profiles":
@@ -199,6 +202,8 @@ func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}
 }
+
+func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
 type fakeDocker struct{}
 

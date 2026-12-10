@@ -478,7 +478,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Indexers Prowlarr can add: private torrent trackers and Usenet indexers */
+        /** Indexers Prowlarr can add: private and public torrent trackers, and Usenet indexers */
         get: operations["list-indexer-definitions"];
         put?: never;
         post?: never;
@@ -2053,6 +2053,8 @@ export interface components {
             enabled: boolean;
             /** @description Goes through FlareSolverr */
             flaresolverr: boolean;
+            /** @description The site's host name, e.g. torrentleech.org */
+            host?: string;
             /** Format: int64 */
             id: number;
             name: string;
@@ -2076,6 +2078,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             protocol: "torrent" | "usenet";
+            /** @description A public torrent tracker: no account, more fakes and malware */
+            public: boolean;
         };
         IndexerField: {
             help?: string;
@@ -2106,6 +2110,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             protocol: "torrent" | "usenet";
+            /** @description A public torrent tracker: no account, more fakes and malware */
+            public: boolean;
             /** @description Why it can't be added from dockarr (add it in Prowlarr) */
             unsupported?: string;
         };
@@ -2873,7 +2879,7 @@ export interface components {
             options?: string[];
             required?: boolean;
             /** @enum {string} */
-            type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath";
+            type: "string" | "secret" | "bool" | "int" | "enum" | "list" | "path" | "relpath" | "trackerlimits";
             value: string;
             /** @description Shown and used only while each listed setting of the same service has one of these values */
             when?: {

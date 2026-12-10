@@ -16,6 +16,11 @@ export function vpnSetting(svc: ServiceView) {
   return svc.vpn ? svc.settings.find((s) => s.key === 'vpn') : undefined
 }
 
+/** Whether a service is set to go through its VPN (applied or not). */
+export function routed(svc: ServiceView | undefined) {
+  return !!svc && vpnSetting(svc)?.value === 'true'
+}
+
 /** A bool setting that warns while it's off, and is off. */
 export function warnsOff(s: SettingView | undefined, value = s?.value) {
   return !!s?.confirmOff && value === 'false'

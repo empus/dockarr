@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/empus/dockarr/internal/catalog"
 )
 
 // A seeding preset: how long Sonarr's and Radarr's torrents seed. Private
@@ -28,47 +31,85 @@ var seedPresets = map[string]seedPreset{
 // privateMinDays is how long private torrents seed at least.
 const privateMinDays = 14
 
-// seedingLimits is qbit_manage's share_limits section for a preset, limited
-// to the given categories, or "" to set no limits.
-func seedingLimits(preset string, cats []string) string {
-	p, ok := seedPresets[preset]
-	if !ok {
-		return ""
-	}
+// shareGroup is the end of every share-limit group: limits only stop a
+// torrent, never remove it or its files.
+const shareGroup = `    share_limit_action: Stop
+    cleanup: false
+    add_group_to_tag: false
+`
+
+// seedingLimits is qbit_manage's tracker and share_limits sections for a
+// preset and the tracker overrides, limited to the given categories. Each
+// override tags its tracker's torrents and gets a group ahead of the
+// preset's (in qbit_manage, a lower priority number wins). limits is ""
+// when nothing is limited. Overrides are sorted, so the output is stable.
+func seedingLimits(preset string, cats []string, overrides []catalog.TrackerLimit) (trackers, limits string) {
 	q := make([]string, len(cats))
 	for i, c := range cats {
 		q[i] = strconv.Quote(c)
 	}
 	in := "[" + strings.Join(q, ", ") + "]"
-	return fmt.Sprintf(`share_limits:
-  private:
-    priority: 1
+	overrides = slices.SortedFunc(slices.Values(overrides), func(a, b catalog.TrackerLimit) int {
+		return strings.Compare(a.Tracker, b.Tracker)
+	})
+	var t, l strings.Builder
+	for i, o := range overrides {
+		tag := strconv.Quote(o.Keywords()[0])
+		ratio, maxTime := "-1", "-1"
+		if o.Ratio != nil {
+			ratio = strconv.FormatFloat(*o.Ratio, 'f', -1, 64)
+		}
+		if o.MaxDays != nil {
+			maxTime = strconv.Itoa(*o.MaxDays) + "d"
+		}
+		fmt.Fprintf(&t, "  %s:\n    tag: %s\n", strconv.Quote(o.Tracker), tag)
+		fmt.Fprintf(&l, `  %s:
+    priority: %d
+    include_all_tags: [%s]
+    categories: %s
+    min_seeding_time: %dd
+    max_ratio: %s
+    max_seeding_time: %s
+%s`, strconv.Quote("tracker "+o.Tracker), i+1, tag, in, o.MinDays, ratio, maxTime, shareGroup)
+	}
+	t.WriteString("  other:\n    tag: other\n")
+	if p, ok := seedPresets[preset]; ok {
+		n := len(overrides)
+		fmt.Fprintf(&l, `  private:
+    priority: %d
     include_all_tags: [private]
     categories: %s
     min_seeding_time: %dd
     max_ratio: %s
     max_seeding_time: %dd
-    share_limit_action: Stop
-    cleanup: false
-    add_group_to_tag: false
-  public:
-    priority: 2
+%s  public:
+    priority: %d
     exclude_any_tags: [private]
     categories: %s
     max_ratio: %s
     max_seeding_time: %dd
-    share_limit_action: Stop
-    cleanup: false
-    add_group_to_tag: false
-`, in, privateMinDays, p.privateRatio, p.privateDays, in, p.publicRatio, p.publicDays)
+%s`, n+1, in, privateMinDays, p.privateRatio, p.privateDays, shareGroup, n+2, in, p.publicRatio, p.publicDays, shareGroup)
+	}
+	if l.Len() == 0 {
+		return t.String(), ""
+	}
+	return t.String(), "share_limits:\n" + l.String()
 }
 
-// seedingSummary describes a preset for the wiring's output.
-func seedingSummary(preset string) string {
+// seedingSummary describes a preset and its overrides for the wiring's
+// output.
+func seedingSummary(preset string, overrides int) string {
+	s := "tagging only, no seeding limits"
 	if p, ok := seedPresets[preset]; ok {
-		return p.label
+		s = p.label
 	}
-	return "tagging only, no seeding limits"
+	switch {
+	case overrides == 1:
+		s += ", 1 tracker override"
+	case overrides > 1:
+		s += fmt.Sprintf(", %d tracker overrides", overrides)
+	}
+	return s
 }
 
 // stallRule is the Cleanuparr rule dockarr adds and turns on or off.

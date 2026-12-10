@@ -7,7 +7,9 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { Locked } from '../../components/ui/Locked'
 import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
+import { ListField } from './ListField'
 import { savedValues, visible, warnsOff } from './settings'
+import { TrackerLimitsField } from './TrackerLimitsField'
 import styles from './SettingsForm.module.css'
 
 /**
@@ -149,6 +151,8 @@ function SettingField({
       </div>
     )
   }
+  if (s.type === 'list') return <ListField s={s} value={value} onChange={onChange} />
+  if (s.type === 'trackerlimits') return <TrackerLimitsField s={s} value={value} onChange={onChange} />
   if (s.type === 'bool') {
     return (
       <div className={styles.field}>

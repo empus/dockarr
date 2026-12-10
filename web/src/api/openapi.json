@@ -1792,6 +1792,10 @@
             "description": "Goes through FlareSolverr",
             "type": "boolean"
           },
+          "host": {
+            "description": "The site's host name, e.g. torrentleech.org",
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -1852,6 +1856,10 @@
               "usenet"
             ],
             "type": "string"
+          },
+          "public": {
+            "description": "A public torrent tracker: no account, more fakes and malware",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1860,7 +1868,8 @@
           "description",
           "language",
           "protocol",
-          "custom"
+          "custom",
+          "public"
         ],
         "type": "object"
       },
@@ -1952,6 +1961,10 @@
             ],
             "type": "string"
           },
+          "public": {
+            "description": "A public torrent tracker: no account, more fakes and malware",
+            "type": "boolean"
+          },
           "unsupported": {
             "description": "Why it can't be added from dockarr (add it in Prowlarr)",
             "type": "string"
@@ -1964,7 +1977,8 @@
           "description",
           "language",
           "protocol",
-          "custom"
+          "custom",
+          "public"
         ],
         "type": "object"
       },
@@ -3877,8 +3891,10 @@
               "bool",
               "int",
               "enum",
+              "list",
               "path",
-              "relpath"
+              "relpath",
+              "trackerlimits"
             ],
             "type": "string"
           },
@@ -7274,7 +7290,7 @@
             "session": []
           }
         ],
-        "summary": "Indexers Prowlarr can add: private torrent trackers and Usenet indexers",
+        "summary": "Indexers Prowlarr can add: private and public torrent trackers, and Usenet indexers",
         "tags": [
           "indexers"
         ]
