@@ -66,7 +66,14 @@ Run before handing back any change (see [AGENTS.md](../AGENTS.md)):
 
 ```sh
 make check   # gofmt, go vet, sqlc diff, go test, web typecheck + build
+make vuln    # govulncheck: known vulnerabilities the code reaches (needs the internet)
 ```
+
+### CI and dependencies
+
+- **CI** (`.github/workflows/ci.yml`) runs `make check`, `make vuln`, `shellcheck` and a single-platform image build on every push to `main` and every pull request, and weekly so a new Go vulnerability shows up without a push.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for Go modules, npm packages, the GitHub Actions and the Dockerfile's base images, with minor and patch updates grouped. Merge one once CI passes. Actions and base images stay pinned to a commit or digest; Dependabot updates the pin and its version comment.
+- **On GitHub:** Dependabot alerts and security updates, secret scanning with push protection, CodeQL (default setup, for Go, TypeScript and the workflows) and private vulnerability reporting ([SECURITY.md](../SECURITY.md)) are on. A ruleset stops force-pushes to `main` and deleting it, and moving or deleting a `v*` tag.
 
 ## Screenshots
 
@@ -126,9 +133,9 @@ Run it under `script` to see the terminal output, and without a terminal (or wit
 
 A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/release.yml`, which builds `ghcr.io/empus/dockarr:vX.Y.Z` for linux/amd64 and linux/arm64 with `VERSION=vX.Y.Z`, pushes it, and pushes a build provenance attestation next to it. There is no `latest` tag: `install.sh` installs the newest `vX.Y.Z` tag and pins it in `deploy/.env`.
 
-1. Check that `main` is up to date and `make check` passes:
+1. Check that `main` is up to date and `make check` and `make vuln` pass:
    ```sh
-   git switch main && git pull --ff-only && make check
+   git switch main && git pull --ff-only && make check && make vuln
    ```
 2. Tag and push the tag:
    ```sh
@@ -145,4 +152,4 @@ A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/releas
    ```
    The summary should show the old and new versions.
 
-Never move, delete or reuse a published tag: fix a bad release with a new patch release. `make build` and source builds embed `git describe` as the version. CI (`.github/workflows/ci.yml`) runs `make check`, `shellcheck` and a single-platform image build on every push and pull request.
+Never move, delete or reuse a published tag: fix a bad release with a new patch release. `make build` and source builds embed `git describe` as the version. CI is described [above](#ci-and-dependencies).

@@ -1,0 +1,29 @@
+# Weekly update PRs for Go modules, the web app's npm packages, the pinned
+# GitHub Actions and the Dockerfile's base images (tags and digests). Minor
+# and patch updates come grouped, one PR per ecosystem. Merge once CI passes.
+# Catalog images (internal/catalog/manifests) are updated from inside dockarr.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      go: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      npm: { update-types: [minor, patch] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { update-types: [minor, patch] }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      docker: { update-types: [minor, patch, digest] }

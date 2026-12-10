@@ -10,7 +10,7 @@ These rules apply to every AI coding agent (Claude Code, Codex, and others) and 
 
 ## Releases
 
-- Tag a release only when asked, from an up-to-date `main` after `make check` passes, as `vX.Y.Z`.
+- Tag a release only when asked, from an up-to-date `main` after `make check` and `make vuln` pass, as `vX.Y.Z`.
 - Never move, delete or reuse a published tag. Fix a bad release with a new patch release.
 - Pushing a tag publishes the image (`.github/workflows/release.yml`). Never push images by hand.
 - A change to the image build (`Dockerfile`) or the release workflow updates the release steps in the same change.

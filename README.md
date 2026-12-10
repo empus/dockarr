@@ -102,6 +102,8 @@ Start at [Installation](docs/installation.md); the rest are listed in [docs](doc
 
 Read [AGENTS.md](AGENTS.md) for the rules that apply to every contributor. Run `make check` before sending a change.
 
+Found a security problem? Report it privately, as [SECURITY.md](SECURITY.md) describes.
+
 ## Licence
 
 [MIT](LICENSE)

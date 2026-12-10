@@ -1,4 +1,4 @@
-.PHONY: dev web build test check gen sqlc image lint-install screenshots
+.PHONY: dev web build test check vuln gen sqlc image lint-install screenshots
 
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -41,6 +41,10 @@ screenshots:
 
 image:
 	docker build --build-arg VERSION=$(VERSION) -t dockarr:local .
+
+# Known vulnerabilities the code actually reaches, in Go and its modules
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
 # The installer must stay portable and safe
 lint-install:

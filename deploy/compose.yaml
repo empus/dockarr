@@ -36,7 +36,8 @@ services:
       DOCKARR_IMAGE: ${DOCKARR_IMAGE:-dockarr:local}
       # The host folder with this file and .env, so dockarr can update itself (set by install.sh).
       DOCKARR_DEPLOY_DIR: ${DOCKARR_DEPLOY_DIR:-}
-      # Set these in deploy/.env (see docs/installation.md). Passkeys need DOCKARR_URL.
+      # Set these in deploy/.env (see docs/installation.md). DOCKARR_URL is for passkeys at
+      # an address other than dockarr's name on your domain.
       DOCKARR_URL: ${DOCKARR_URL:-}
       DOCKARR_TLS_CERT: ${DOCKARR_TLS_CERT:-}
       DOCKARR_TLS_KEY: ${DOCKARR_TLS_KEY:-}

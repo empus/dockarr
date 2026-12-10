@@ -1,10 +1,13 @@
+# Checks every push to main and every pull request, and runs weekly so a
+# newly published Go vulnerability shows up without a push.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
@@ -13,17 +16,18 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: cd web && npm ci
       - run: make check
+      - run: make vuln
       - run: make lint-install
       - name: Build the image
         run: docker build --build-arg VERSION="$(git describe --tags --always)" -t dockarr:ci .
