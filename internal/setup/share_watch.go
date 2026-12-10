@@ -233,7 +233,8 @@ func (s *Service) TidyHelpers(ctx context.Context) {
 // then hangs with it. After probeMisses failed checks in a row (rechecked
 // every heal round), it tells you and pauses the downloads, so fewer moves
 // and imports get stuck; it keeps checking every round, and when a write
-// works again it says so and resumes the ones it paused.
+// works again it says so and resumes the ones it paused, even if dockarr
+// restarted in between.
 func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 	e, err := s.env(ctx)
 	if err != nil || e.global("data_dir") == "" {
@@ -269,9 +270,11 @@ func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 			s.disks.stuck = time.Time{}
 		}
 		s.mu.Unlock()
-		if !now && stuck {
+		// What it paused is saved, so a restart while the share was stuck
+		// (an upgrade, say) still resumes them once a write works.
+		had := len(s.pausedBy(ctx, shareGuardKey)) > 0
+		if !failed && (stuck || had) {
 			msg := "Accepting writes again."
-			had := len(s.pausedBy(ctx, shareGuardKey)) > 0
 			if err := s.resumeDownloads(ctx, d, shareGuardKey, guardKey); err != nil {
 				msg += " Resuming the downloads dockarr paused failed: " + err.Error()
 			} else if had {

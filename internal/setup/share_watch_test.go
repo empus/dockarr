@@ -99,6 +99,24 @@ func TestWatchShare(t *testing.T) {
 	}
 }
 
+// Downloads paused before a restart are resumed by the first working check
+// after it, though the new process never saw the share stuck.
+func TestWatchShareAfterRestart(t *testing.T) {
+	shortProbes(t)
+	stuck := false
+	s := newService(t, &fakeDocker{})
+	s.machine = stuckMac{stuck: &stuck}
+	ctx := context.Background()
+	s.savePaused(ctx, shareGuardKey, map[string][]string{"sabnzbd": {"00025a6d-0cd9-4712-8393-690f82c9dd19"}})
+	d := &fakeDownloads{}
+	var notes []string
+	s.WatchShare(ctx, d, func(app, msg string, ok bool) { notes = append(notes, msg) })
+	if !slices.Equal(d.calls, []string{"sabnzbd false 00025a6d-0cd9-4712-8393-690f82c9dd19"}) ||
+		len(notes) != 1 || !strings.Contains(notes[0], "resumed") || len(s.pausedBy(ctx, shareGuardKey)) != 0 {
+		t.Fatalf("notes %q, calls %q", notes, d.calls)
+	}
+}
+
 // A helper that's slow to start isn't the share's fault: the write's limit
 // counts from when the check starts, and one that never starts says nothing.
 func TestProbeStart(t *testing.T) {

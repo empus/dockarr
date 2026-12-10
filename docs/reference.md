@@ -144,7 +144,7 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |
 | Requests not in Plex | An approved Seerr request that Sonarr or Radarr already has on disk, but Plex doesn't show (usually a film or show that was on the share before it was requested, so it was never imported) | Asks Plex to scan just that folder, checked every 5 minutes and at most every 6 hours per folder |
 | Scratch disk | At the pause level (85%) | Pauses unfinished downloads; below 70% resumes exactly those |
-| Share writes | Writing an empty test file takes over 30 seconds, twice in a row (checked every 5 minutes, then every minute after a failure) | Pauses unfinished downloads, marks the share stuck, checks every minute and resumes once a write works |
+| Share writes | Writing an empty test file takes over 30 seconds, twice in a row (checked every 5 minutes, then every minute after a failure) | Pauses unfinished downloads, marks the share stuck, checks every minute and resumes once a write works, even after dockarr restarts |
 | Media share, NAS, apps' health | Share at 85% or 95%; a NAS pool or disk problem; an app unhealthy or restarting for 2 minutes | Only [tells you](#notifications), and again when it's over |
 
 A failed test makes Sonarr, Radarr and Prowlarr back off longer, which is why dockarr tests only what works. Self-heal never deletes anything and never applies stack changes; a moved VPN server is written into `compose.yaml` so a restart keeps it. It pauses while a setup task runs, and while dockarr is stopped the stack keeps running unrepaired. How each repair works is in [architecture](architecture.md#self-heal).
