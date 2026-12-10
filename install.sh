@@ -581,10 +581,12 @@ FORMULAE=() NEED_BREW=0 NEED_DESKTOP=0
 mac_plist() { echo "$HOME/Library/LaunchAgents/$LABEL.plist"; }
 
 # The data folder is kept in the login item, so upgrades keep using it.
+# PlistBuddy prints "File Doesn't Exist" on stdout, so only read a plist that
+# exists, and ignore anything that isn't an absolute path.
 mac_data_dir() {
 	[ -n "$DATA" ] && return
-	DATA=$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DOCKARR_CONFIG_DIR' "$(mac_plist)" 2>/dev/null || true)
-	DATA=${DATA:-$HOME/dockarr-data}
+	[ ! -f "$(mac_plist)" ] || DATA=$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DOCKARR_CONFIG_DIR' "$(mac_plist)" 2>/dev/null || true)
+	case "$DATA" in /*) ;; *) DATA=$HOME/dockarr-data ;; esac
 }
 
 brew_path() {
