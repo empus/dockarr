@@ -59,6 +59,8 @@ Steps for apps you turned off are skipped. dockarr connects the apps to each oth
 
 **Needs a look** on the Active tab shows only the downloads that are stalled, failed or held for an import; the Overview's "need a look" count links there. **Find** (`/`) narrows Active and Seeding to a title or release name. **List** or **Cards** (`v`) and **Posters** change how every tab looks, and are remembered in this browser. Long lists show 50 at a time and add more as you scroll.
 
+When SABnzbd's whole queue is paused, the page says so, and why when SABnzbd paused itself because its download folder ran low on space; [self-heal](reference.md#self-heal) resumes it once there's room.
+
 **Needs import:** Sonarr and Radarr hold a release for you to confirm when they matched it only by its IMDb or TMDb ID, because its name doesn't match the title. dockarr shows the release next to what the app matched it to. **Import…** imports it as that title; **Wrong release…** blocklists it and searches for another. You get a [notification](#self-heal-and-notifications) for each.
 
 **Retry…** on a failed download removes it, blocklists the release and searches for another.

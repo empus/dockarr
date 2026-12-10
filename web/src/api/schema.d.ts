@@ -2495,6 +2495,8 @@ export interface components {
             /** @enum {string} */
             id: "qbittorrent" | "sabnzbd";
             name: string;
+            /** @description Why SABnzbd paused its queue, when it paused itself for lack of space */
+            pauseReason?: string;
             paused: boolean;
             /**
              * Format: int64

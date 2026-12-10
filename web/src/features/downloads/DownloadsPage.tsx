@@ -42,6 +42,7 @@ export function DownloadsPage() {
   const clientsOn = (apps.qbit && up('qbittorrent')) || (apps.sab && up('sabnzbd'))
   const arrs = apps.arrs.filter(up)
   const snap = useDownloads(clientsOn)
+  const sabPaused = snap?.clients.find((c) => c.id === 'sabnzbd' && c.paused)
   const tab: DownloadsTab = search.tab ?? 'active'
   const only: Protocol = search.only ?? 'all'
   const go = (s: Partial<DownloadsSearch>) => navigate({ search: (old) => ({ ...old, ...s }) })
@@ -159,8 +160,10 @@ export function DownloadsPage() {
             {e}
           </p>
         ))}
-      {snap?.clients.find((c) => c.id === 'sabnzbd' && c.paused) && (
-        <p className={styles.note}>SABnzbd's whole queue is paused. Resume it in SABnzbd.</p>
+      {sabPaused && (
+        <p className={styles.note}>
+          {sabPaused.pauseReason ?? "SABnzbd's whole queue is paused. Resume it in SABnzbd."}
+        </p>
       )}
 
       <div role="tablist" aria-label="Downloads sections" className={tabStyles.tabs}>

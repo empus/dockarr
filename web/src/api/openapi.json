@@ -2060,6 +2060,10 @@
           "name": {
             "type": "string"
           },
+          "pauseReason": {
+            "description": "Why SABnzbd paused its queue, when it paused itself for lack of space",
+            "type": "string"
+          },
           "paused": {
             "type": "boolean"
           },
