@@ -45,9 +45,7 @@ export function useSignIn(setup: boolean) {
   return useMutation({
     mutationFn: ({ setupCode = '', ...body }: Credentials) =>
       unwrap(
-        setup
-          ? api.POST('/api/auth/setup', { body: { ...body, setupCode } })
-          : api.POST('/api/auth/login', { body }),
+        setup ? api.POST('/api/auth/setup', { body: { ...body, setupCode } }) : api.POST('/api/auth/login', { body }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.auth }),
   })
@@ -98,5 +96,19 @@ export function useRemovePasskey() {
   return useMutation({
     mutationFn: (id: string) => unwrap(api.DELETE('/api/passkeys/{id}', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.passkeys }),
+  })
+}
+
+/** Change the password; the server signs out every other session. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: { current: string; new: string }) => unwrap(api.PUT('/api/auth/password', { body })),
+  })
+}
+
+/** Sign out every other session of the signed-in user. */
+export function useSignOutOthers() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/auth/signout-others')).then((r) => r.removed),
   })
 }

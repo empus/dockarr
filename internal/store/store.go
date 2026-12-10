@@ -63,6 +63,12 @@ type Store interface {
 	// UserByID looks up an account by ID.
 	UserByID(ctx context.Context, id int64) (User, error)
 
+	// SetPassword replaces an account's password hash.
+	SetPassword(ctx context.Context, userID int64, hash string) error
+	// DeleteOtherSessions signs a user out everywhere except the session
+	// keep (a token hash), and returns how many sessions it removed.
+	DeleteOtherSessions(ctx context.Context, userID int64, keep string) (int64, error)
+
 	// CreateSession stores a hashed session token.
 	CreateSession(ctx context.Context, tokenHash string, userID int64, expires time.Time) error
 	// SessionUser returns the owner of an unexpired session.

@@ -93,6 +93,7 @@ func New(d Deps) *Server {
 	s.api.UseMiddleware(s.sessionMiddleware)
 
 	s.registerAuth()
+	s.registerAccount()
 	s.registerPasskeys()
 	s.registerContainers()
 	s.registerActions()

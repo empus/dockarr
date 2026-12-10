@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -45,6 +46,20 @@ type setupInput struct {
 		Username  string `json:"username" minLength:"3" maxLength:"64" pattern:"^[A-Za-z0-9._-]+$"`
 		Password  string `json:"password" minLength:"8" maxLength:"256"`
 		SetupCode string `json:"setupCode" maxLength:"64" doc:"The one-time code dockarr prints in its log on first run"`
+	}
+}
+
+type passwordInput struct {
+	Session http.Cookie `cookie:"dockarr_session"`
+	Body    struct {
+		Current string `json:"current" maxLength:"256" doc:"The password in use now"`
+		New     string `json:"new" minLength:"8" maxLength:"256"`
+	}
+}
+
+type signOutOthersOutput struct {
+	Body struct {
+		Removed int64 `json:"removed" doc:"How many other sessions were signed out"`
 	}
 }
 
@@ -154,6 +169,55 @@ func (s *Server) registerAuth() {
 			return nil, err
 		}
 		return &cookieOutput{SetCookie: s.cookie("", -1)}, nil
+	})
+}
+
+// registerAccount registers changing the password and signing out other
+// sessions. Both keep the session that asked.
+func (s *Server) registerAccount() {
+	tags := []string{"auth"}
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "auth-password", Method: http.MethodPut, Path: "/api/auth/password", Tags: tags,
+		Summary: "Change your password and sign out your other sessions", Security: secured,
+		DefaultStatus: http.StatusNoContent, Errors: []int{403, 429},
+	}, func(ctx context.Context, in *passwordInput) (*struct{}, error) {
+		u, _ := userFrom(ctx)
+		ip := clientIP(ctx)
+		if !s.limiter.Attempt(ip) {
+			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
+		}
+		if ok, _ := auth.VerifyPassword(in.Body.Current, u.PasswordHash); !ok {
+			return nil, huma.Error403Forbidden("the current password is wrong")
+		}
+		s.limiter.Reset(ip)
+		hash, err := auth.HashPassword(in.Body.New)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.Store.SetPassword(ctx, u.ID, hash); err != nil {
+			return nil, err
+		}
+		if _, err := s.Store.DeleteOtherSessions(ctx, u.ID, auth.HashToken(in.Session.Value)); err != nil {
+			return nil, fmt.Errorf("password changed, but signing out other sessions failed: %w", err)
+		}
+		return nil, nil
+	})
+
+	huma.Register(s.api, huma.Operation{
+		OperationID: "auth-signout-others", Method: http.MethodPost, Path: "/api/auth/signout-others", Tags: tags,
+		Summary: "Sign out every other session of yours", Security: secured,
+	}, func(ctx context.Context, in *struct {
+		Session http.Cookie `cookie:"dockarr_session"`
+	}) (*signOutOthersOutput, error) {
+		u, _ := userFrom(ctx)
+		n, err := s.Store.DeleteOtherSessions(ctx, u.ID, auth.HashToken(in.Session.Value))
+		if err != nil {
+			return nil, err
+		}
+		out := &signOutOthersOutput{}
+		out.Body.Removed = n
+		return out, nil
 	})
 }
 

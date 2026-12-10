@@ -84,6 +84,18 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash string) error {
 	return s.q.DeleteSession(ctx, tokenHash)
 }
 
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID int64, keep string) (int64, error) {
+	return s.q.DeleteOtherSessions(ctx, sqlitedb.DeleteOtherSessionsParams{UserID: userID, Keep: keep})
+}
+
+func (s *Store) SetPassword(ctx context.Context, userID int64, hash string) error {
+	n, err := s.q.SetPassword(ctx, sqlitedb.SetPasswordParams{PasswordHash: hash, ID: userID})
+	if err == nil && n == 0 {
+		return store.ErrNotFound
+	}
+	return err
+}
+
 func (s *Store) PurgeExpiredSessions(ctx context.Context) error {
 	return s.q.PurgeExpiredSessions(ctx, time.Now().Unix())
 }

@@ -65,6 +65,21 @@ func Run(t *testing.T, s store.Store) {
 		t.Fatalf("purge removed a live session: %v", err)
 	}
 
+	for _, tok := range []string{"other1", "other2"} {
+		if err := s.CreateSession(ctx, tok, id, time.Now().Add(time.Hour)); err != nil {
+			t.Fatalf("CreateSession(%s): %v", tok, err)
+		}
+	}
+	if n, err := s.DeleteOtherSessions(ctx, id, "live"); err != nil || n != 2 {
+		t.Fatalf("DeleteOtherSessions = %d, %v; want 2", n, err)
+	}
+	if _, err := s.SessionUser(ctx, "live"); err != nil {
+		t.Fatalf("DeleteOtherSessions removed the kept session: %v", err)
+	}
+	if _, err := s.SessionUser(ctx, "other1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("other session survived: %v", err)
+	}
+
 	if err := s.DeleteSession(ctx, "live"); err != nil {
 		t.Fatalf("DeleteSession: %v", err)
 	}
@@ -72,6 +87,13 @@ func Run(t *testing.T, s store.Store) {
 		t.Fatalf("SessionUser after delete err = %v, want ErrNotFound", err)
 	}
 
+	if err := s.SetPassword(ctx, id, "new-hash"); err != nil {
+		t.Fatalf("SetPassword: %v", err)
+	}
+	want.PasswordHash = "new-hash"
+	if err := s.SetPassword(ctx, id+1, "x"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SetPassword(missing) err = %v, want ErrNotFound", err)
+	}
 	if got, err := s.UserByID(ctx, id); err != nil || got != want {
 		t.Fatalf("UserByID = %+v, %v", got, err)
 	}

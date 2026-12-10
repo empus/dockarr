@@ -40,6 +40,23 @@ func (q *Queries) CreateFirstAdmin(ctx context.Context, arg CreateFirstAdminPara
 	return id, err
 }
 
+const setPassword = `-- name: SetPassword :execrows
+UPDATE users SET password_hash = ? WHERE id = ?
+`
+
+type SetPasswordParams struct {
+	PasswordHash string
+	ID           int64
+}
+
+func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPassword, arg.PasswordHash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const userByID = `-- name: UserByID :one
 SELECT id, username, password_hash, role FROM users WHERE id = ?
 `

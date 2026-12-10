@@ -12,3 +12,6 @@ DELETE FROM sessions WHERE token_hash = ?;
 
 -- name: PurgeExpiredSessions :exec
 DELETE FROM sessions WHERE expires_at <= sqlc.arg(now);
+
+-- name: DeleteOtherSessions :execrows
+DELETE FROM sessions WHERE user_id = sqlc.arg(user_id) AND token_hash <> sqlc.arg(keep);
