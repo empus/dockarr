@@ -1,4 +1,4 @@
-.PHONY: compile dev web build test check vuln gen sqlc image lint-install screenshots
+.PHONY: compile dev web build test check vuln gen sqlc image lint-install screenshots irc-dev irc-test
 
 # Plain `make` only compiles the Go code: CodeQL's Go scan runs it to build
 # the project, so it must finish (not start dockarr, as `make dev` does).
@@ -15,6 +15,17 @@ dev:
 # Vite dev server on :5173, proxying /api to :8484
 web:
 	cd web && npm run dev
+
+# A local IRC server (ergo) for trying the IRC bots, at 127.0.0.1 port 6667
+# without TLS. Accounts register with /msg NickServ REGISTER <password>.
+# Stop it with `docker rm -f dockarr-ergo`.
+ERGO := ghcr.io/ergochat/ergo:v2.19.0
+irc-dev:
+	docker run --rm -d --name dockarr-ergo -p 127.0.0.1:6667:6667 $(ERGO)
+
+# The IRC client against that server
+irc-test:
+	DOCKARR_IRC_TEST=127.0.0.1:6667 go test -count=1 -run TestLiveServer ./internal/irc
 
 # Single binary with the UI embedded
 build:

@@ -38,7 +38,7 @@ func (s *Server) registerChatUsers(tags []string, errs []int) {
 		Summary: "Add a bot user", Description: "Every user is linked to a Seerr user, who their requests are made as.",
 		DefaultStatus: http.StatusCreated, Errors: errs,
 	}, func(ctx context.Context, in *struct {
-		botID
+		ID   int64 `path:"id"`
 		Body chatUserInput
 	}) (*struct{ Body chat.BotUser }, error) {
 		u, err := s.Chat.CreateUser(ctx, in.ID, in.Body.Handle, in.Body.UserData)
@@ -49,7 +49,7 @@ func (s *Server) registerChatUsers(tags []string, errs []int) {
 		OperationID: "update-chat-user", Method: http.MethodPut, Path: "/api/chat/bots/{id}/users/{user}", Tags: tags,
 		Summary: "Change a bot user", Errors: errs,
 	}, func(ctx context.Context, in *struct {
-		botID
+		ID   int64 `path:"id"`
 		User int64 `path:"user"`
 		Body chatUserInput
 	}) (*struct{ Body chat.BotUser }, error) {
@@ -61,7 +61,7 @@ func (s *Server) registerChatUsers(tags []string, errs []int) {
 		OperationID: "delete-chat-user", Method: http.MethodDelete, Path: "/api/chat/bots/{id}/users/{user}", Tags: tags,
 		Summary: "Remove a bot user", DefaultStatus: http.StatusNoContent, Errors: errs,
 	}, func(ctx context.Context, in *struct {
-		botID
+		ID   int64 `path:"id"`
 		User int64 `path:"user"`
 	}) (*struct{}, error) {
 		return &struct{}{}, chatErr(s.Chat.DeleteUser(ctx, in.ID, in.User))

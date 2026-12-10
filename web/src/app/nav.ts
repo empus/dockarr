@@ -10,6 +10,7 @@ export type NavItem = {
     | '/storage'
     | '/backups'
     | '/stack'
+    | '/irc'
     | '/settings'
     | '/account'
   label: string
@@ -43,6 +44,7 @@ export const navItems: NavItem[] = [
   { to: '/storage', label: 'Storage', icon: 'disk', keys: 'g d', notOnPhone: true },
   { to: '/backups', label: 'Backups', icon: 'archive', keys: 'g b', notOnPhone: true },
   { to: '/stack', label: 'Stack', icon: 'stack', keys: 'g t', notOnPhone: true },
+  { to: '/irc', label: 'IRC bots', icon: 'chat', keys: 'g i', notOnPhone: true },
   { to: '/settings', label: 'Settings', icon: 'settings', keys: 'g s' },
   { to: '/account', label: 'Account', icon: 'user', keys: 'g u', notOnPhone: true, bottom: true },
 ]

@@ -212,6 +212,37 @@
         },
         "type": "object"
       },
+      "AuditEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "result": {
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "who": {
+            "description": "nick (account)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "time",
+          "who",
+          "command",
+          "result"
+        ],
+        "type": "object"
+      },
       "Backup": {
         "additionalProperties": false,
         "properties": {
@@ -262,6 +293,422 @@
         },
         "required": [
           "backups"
+        ],
+        "type": "object"
+      },
+      "BotConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "altNick": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "anyoneMay": {
+            "description": "Commands people who aren't the bot's users may run",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelConfig"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "clientCert": {
+            "description": "PEM client certificate, for CertFP or SASL EXTERNAL (its key is a secret)",
+            "type": "string"
+          },
+          "commandChar": {
+            "maxLength": 3,
+            "minLength": 1,
+            "type": "string"
+          },
+          "connectVia": {
+            "enum": [
+              "direct",
+              "gluetun",
+              "socks5"
+            ],
+            "type": "string"
+          },
+          "ctcpVersion": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "fingerprint": {
+            "description": "SHA-256 of a self-signed server's certificate; verified instead of the usual checks",
+            "type": "string"
+          },
+          "floodBurst": {
+            "description": "Lines the bot may send at once",
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "floodEvery": {
+            "description": "Seconds per line after that",
+            "format": "double",
+            "maximum": 10,
+            "minimum": 0.5,
+            "type": "number"
+          },
+          "highlight": {
+            "description": "Nicks to mention in a channel when there's a problem",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "ident": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "network": {
+            "description": "Network preset ID, or custom",
+            "type": "string"
+          },
+          "nick": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "onConnect": {
+            "description": "Raw lines sent once connected; {password} is the services password, {nick} the bot's nick",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "quit": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "realname": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "sasl": {
+            "enum": [
+              "none",
+              "plain",
+              "external"
+            ],
+            "type": "string"
+          },
+          "saslUser": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/ServerConfig"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "services": {
+            "description": "How to log in to services without SASL, and how to get the nick back",
+            "enum": [
+              "none",
+              "nickserv",
+              "x",
+              "q"
+            ],
+            "type": "string"
+          },
+          "servicesUser": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "socksAddr": {
+            "description": "host:port of the SOCKS5 proxy",
+            "type": "string"
+          },
+          "socksUser": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "network",
+          "servers",
+          "nick",
+          "ident",
+          "realname",
+          "sasl",
+          "services",
+          "onConnect",
+          "channels",
+          "commandChar",
+          "anyoneMay",
+          "floodBurst",
+          "floodEvery",
+          "connectVia",
+          "quit",
+          "ctcpVersion",
+          "highlight"
+        ],
+        "type": "object"
+      },
+      "BotInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BotInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/BotConfig"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Changed secrets: sasl, services, clientKey, socks, pass:\u003chost\u003e:\u003cport\u003e, key:\u003c#channel\u003e",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "config"
+        ],
+        "type": "object"
+      },
+      "BotSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BotSaved.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bot": {
+            "$ref": "#/components/schemas/BotView"
+          },
+          "outcome": {
+            "description": "How the change reached IRC",
+            "enum": [
+              "applied",
+              "reconnecting",
+              "started",
+              "stopped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bot",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "BotStats": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "commands": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAlert": {
+            "additionalProperties": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "description": "Channel → when it last got an alert",
+            "type": "object"
+          }
+        },
+        "required": [
+          "commands",
+          "alerts",
+          "lastAlert"
+        ],
+        "type": "object"
+      },
+      "BotStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "What the server's missing features mean for the bot",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/BotStats"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "connection",
+          "stats",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "BotUser": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BotUser.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accounts": {
+            "description": "Services accounts on the bot's network",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "autoOp": {
+            "description": "Channels where the bot ops them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "autoVoice": {
+            "description": "Channels where the bot voices them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mask": {
+            "description": "nick!ident@host pattern, for networks without services; never grants admin or owner",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "operator",
+              "admin",
+              "owner"
+            ],
+            "type": "string"
+          },
+          "seerrId": {
+            "description": "The Seerr user requests are made as",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seerrName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "handle",
+          "accounts",
+          "role",
+          "seerrId",
+          "autoOp",
+          "autoVoice"
+        ],
+        "type": "object"
+      },
+      "BotView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/BotView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/BotConfig"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Which secrets have a value",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "config",
+          "secrets"
         ],
         "type": "object"
       },
@@ -393,6 +840,102 @@
         ],
         "type": "object"
       },
+      "ChannelConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "description": "Alert categories posted here",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commandChar": {
+            "description": "Overrides the bot's command character here",
+            "maxLength": 3,
+            "type": "string"
+          },
+          "commands": {
+            "enum": [
+              "none",
+              "read",
+              "all"
+            ],
+            "type": "string"
+          },
+          "emoji": {
+            "type": "boolean"
+          },
+          "format": {
+            "description": "Bold and colour: auto turns them off when the channel blocks colour (+c)",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "inviteCmd": {
+            "description": "Raw line sent when the channel is invite only",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "longToPm": {
+            "description": "Send replies longer than a channel allows privately instead",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "unbanCmd": {
+            "description": "Raw line sent when the bot is banned",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "alerts",
+          "commands",
+          "format",
+          "emoji",
+          "longToPm"
+        ],
+        "type": "object"
+      },
+      "ChannelStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "joined": {
+            "type": "boolean"
+          },
+          "modes": {
+            "description": "The bot's own prefixes, e.g. @",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "users": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "why": {
+            "description": "Why the bot isn't in it",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "joined",
+          "users"
+        ],
+        "type": "object"
+      },
       "Chart": {
         "additionalProperties": false,
         "properties": {
@@ -412,6 +955,80 @@
         "required": [
           "categories",
           "series"
+        ],
+        "type": "object"
+      },
+      "ChatUserInput": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/ChatUserInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accounts": {
+            "description": "Services accounts on the bot's network",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "autoOp": {
+            "description": "Channels where the bot ops them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "autoVoice": {
+            "description": "Channels where the bot voices them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "handle": {
+            "description": "A name for them in dockarr and in the bot's commands",
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mask": {
+            "description": "nick!ident@host pattern, for networks without services; never grants admin or owner",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "operator",
+              "admin",
+              "owner"
+            ],
+            "type": "string"
+          },
+          "seerrId": {
+            "description": "The Seerr user requests are made as",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seerrName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "accounts",
+          "role",
+          "seerrId",
+          "autoOp",
+          "autoVoice"
         ],
         "type": "object"
       },
@@ -445,6 +1062,152 @@
           "id",
           "label",
           "status"
+        ],
+        "type": "object"
+      },
+      "Check-chat-botRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Check-chat-botRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/BotConfig"
+          },
+          "id": {
+            "description": "The bot whose saved secrets to use; 0 for a new bot",
+            "format": "int64",
+            "type": "integer"
+          },
+          "secrets": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "type": "object"
+      },
+      "CheckResult": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/CheckResult.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CheckStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "steps",
+          "connection",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "CheckStep": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "CommandInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "description": "Changes something, so it's not allowed in read-only channels",
+            "type": "boolean"
+          },
+          "example": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "private": {
+            "description": "Only in a private message",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "anyone",
+              "user",
+              "operator",
+              "admin",
+              "owner"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "aliases",
+          "usage",
+          "example",
+          "summary",
+          "role",
+          "private",
+          "changes"
         ],
         "type": "object"
       },
@@ -2138,6 +2901,26 @@
         ],
         "type": "object"
       },
+      "Jump-chat-botRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/Jump-chat-botRequest.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "server": {
+            "description": "A configured server's host; empty for the next one",
+            "maxLength": 253,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Library": {
         "additionalProperties": false,
         "properties": {
@@ -3138,6 +3921,58 @@
         ],
         "type": "object"
       },
+      "Preset": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "description": "What to expect of account tracking there",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "regain": {
+            "type": "string"
+          },
+          "sasl": {
+            "description": "The network supports SASL",
+            "type": "boolean"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/ServerConfig"
+            },
+            "type": "array"
+          },
+          "services": {
+            "enum": [
+              "none",
+              "nickserv",
+              "x",
+              "q"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "servers",
+          "sasl",
+          "services",
+          "accounts"
+        ],
+        "type": "object"
+      },
       "Rating": {
         "additionalProperties": false,
         "properties": {
@@ -3153,6 +3988,28 @@
         "required": [
           "source",
           "value"
+        ],
+        "type": "object"
+      },
+      "RawLine": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "string"
+          },
+          "out": {
+            "description": "Sent by the bot",
+            "type": "boolean"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "out",
+          "line"
         ],
         "type": "object"
       },
@@ -3558,6 +4415,32 @@
         ],
         "type": "object"
       },
+      "SeerrUser": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "plexUsername": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object"
+      },
       "SelfUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -3646,6 +4529,30 @@
           "status",
           "seasons",
           "size"
+        ],
+        "type": "object"
+      },
+      "ServerConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "port": {
+            "format": "int64",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "tls"
         ],
         "type": "object"
       },
@@ -4262,6 +5169,110 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Services account the bot is logged in as",
+            "type": "string"
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "caps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelStatus"
+            },
+            "type": "array"
+          },
+          "lagMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "missingCaps": {
+            "description": "Capabilities dockarr wants that the server didn't give",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "network": {
+            "type": "string"
+          },
+          "nick": {
+            "type": "string"
+          },
+          "queue": {
+            "description": "Lines waiting to be sent",
+            "format": "int64",
+            "type": "integer"
+          },
+          "received": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "retryAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "saslError": {
+            "type": "string"
+          },
+          "sent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "server": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "stopped",
+              "connecting",
+              "registering",
+              "connected",
+              "waiting"
+            ],
+            "type": "string"
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "wantNick": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "tls",
+          "lagMs",
+          "since",
+          "banned",
+          "caps",
+          "missingCaps",
+          "channels",
+          "queue",
+          "sent",
+          "received"
         ],
         "type": "object"
       },
@@ -5137,6 +6148,78 @@
           "transcodes",
           "plays",
           "seconds"
+        ],
+        "type": "object"
+      },
+      "UserView": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "description": "Services accounts on the bot's network",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "autoOp": {
+            "description": "Channels where the bot ops them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "autoVoice": {
+            "description": "Channels where the bot voices them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mask": {
+            "description": "nick!ident@host pattern, for networks without services; never grants admin or owner",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "operator",
+              "admin",
+              "owner"
+            ],
+            "type": "string"
+          },
+          "seerrId": {
+            "description": "The Seerr user requests are made as",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seerrMissing": {
+            "description": "The linked Seerr user no longer exists: relink it",
+            "type": "boolean"
+          },
+          "seerrName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seerrMissing",
+          "id",
+          "handle",
+          "accounts",
+          "role",
+          "seerrId",
+          "autoOp",
+          "autoVoice"
         ],
         "type": "object"
       },
@@ -6059,6 +7142,1208 @@
         "summary": "Back up now: dockarr's database and every app's data, or only some apps",
         "tags": [
           "backups"
+        ]
+      }
+    },
+    "/api/chat/bots": {
+      "get": {
+        "operationId": "list-chat-bots",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BotView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Every IRC bot's settings (secrets only say whether they're set)",
+        "tags": [
+          "irc"
+        ]
+      },
+      "post": {
+        "description": "Needs Seerr, since every bot user is linked to a Seerr user.",
+        "operationId": "create-chat-bot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Add an IRC bot",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}": {
+      "delete": {
+        "operationId": "delete-chat-bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove an IRC bot, its users and its log",
+        "tags": [
+          "irc"
+        ]
+      },
+      "put": {
+        "description": "The running bot takes the change in place where IRC allows, and reconnects where it doesn't.",
+        "operationId": "update-chat-bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Save an IRC bot's settings",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/audit": {
+      "get": {
+        "operationId": "chat-bot-audit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "format": "int64",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The newest commands that changed something",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/copy": {
+      "post": {
+        "operationId": "copy-chat-bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Copy an IRC bot's settings into a new bot, turned off, without its secrets or users",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/jump": {
+      "post": {
+        "operationId": "jump-chat-bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Jump-chat-botRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Reconnect a bot, to its next server or the one named",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/raw": {
+      "get": {
+        "operationId": "chat-bot-raw-log",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RawLine"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The bot's last 500 IRC lines, with secrets hidden",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/users": {
+      "get": {
+        "operationId": "list-chat-users",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A bot's users",
+        "tags": [
+          "irc"
+        ]
+      },
+      "post": {
+        "description": "Every user is linked to a Seerr user, who their requests are made as.",
+        "operationId": "create-chat-user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatUserInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotUser"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Add a bot user",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/bots/{id}/users/{user}": {
+      "delete": {
+        "operationId": "delete-chat-user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove a bot user",
+        "tags": [
+          "irc"
+        ]
+      },
+      "put": {
+        "operationId": "update-chat-user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatUserInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotUser"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change a bot user",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/check": {
+      "post": {
+        "description": "Connects to the first server with these settings (and the saved secrets of bot id, if given), logs in, reports what the server offers and quits, joining no channels. Takes up to 40 seconds.",
+        "operationId": "check-chat-bot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Check-chat-botRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Test a bot's connection",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/commands": {
+      "get": {
+        "operationId": "list-chat-commands",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CommandInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The bots' commands, with who may use them",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/presets": {
+      "get": {
+        "operationId": "list-chat-presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Known IRC networks, to fill in a new bot",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/seerr-users": {
+      "get": {
+        "operationId": "list-chat-seerr-users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SeerrUser"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Seerr's users, to link bot users to",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/status": {
+      "get": {
+        "description": "The same as /api/stream/chat sends live.",
+        "operationId": "chat-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BotStatus"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Every bot's live state",
+        "tags": [
+          "irc"
         ]
       }
     },

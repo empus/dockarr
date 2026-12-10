@@ -85,7 +85,7 @@ func (s *Server) registerChat() {
 		Description: "The running bot takes the change in place where IRC allows, and reconnects where it doesn't.",
 		Errors:      errs,
 	}, func(ctx context.Context, in *struct {
-		botID
+		ID   int64 `path:"id"`
 		Body botInput
 	}) (*struct{ Body botSaved }, error) {
 		v, outcome, err := s.Chat.Update(ctx, in.ID, in.Body.Name, in.Body.Enabled, in.Body.Config, in.Body.Secrets)
@@ -128,7 +128,7 @@ func (s *Server) registerChat() {
 		OperationID: "jump-chat-bot", Method: http.MethodPost, Path: "/api/chat/bots/{id}/jump", Tags: tags,
 		Summary: "Reconnect a bot, to its next server or the one named", DefaultStatus: http.StatusNoContent, Errors: errs,
 	}, func(_ context.Context, in *struct {
-		botID
+		ID   int64 `path:"id"`
 		Body struct {
 			Server string `json:"server,omitempty" maxLength:"253" doc:"A configured server's host; empty for the next one"`
 		}
@@ -148,8 +148,8 @@ func (s *Server) registerChat() {
 		OperationID: "chat-bot-audit", Method: http.MethodGet, Path: "/api/chat/bots/{id}/audit", Tags: tags,
 		Summary: "The newest commands that changed something", Errors: errs,
 	}, func(ctx context.Context, in *struct {
-		botID
-		Limit int `query:"limit" minimum:"1" maximum:"1000" default:"200"`
+		ID    int64 `path:"id"`
+		Limit int   `query:"limit" minimum:"1" maximum:"1000" default:"200"`
 	}) (*struct{ Body []AuditEntry }, error) {
 		rows, err := s.Chat.Audit(ctx, in.ID, in.Limit)
 		out := make([]AuditEntry, len(rows))

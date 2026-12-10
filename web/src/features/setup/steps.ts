@@ -452,6 +452,9 @@ export const stepConfig: Record<string, StepConfig> = {
       { action: 'test', label: 'Send a test', keys: 't' },
       { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
     ],
+    panel: 'irc',
+    panelTitle: 'IRC bots',
+    panelLast: true,
   },
   backups: {
     intro: "Backs up every app's data and dockarr's own database, so you can put an app back as it was.",
