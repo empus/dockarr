@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { useAuthStatus, usePasskeySignIn, useSignIn } from '../../api/queries'
 import { Button } from '../../components/ui/Button'
@@ -5,9 +6,10 @@ import { Field, Input } from '../../components/ui/Field'
 import { atPasskeyOrigin, passkeysSupported } from '../../lib/passkey'
 import styles from './AuthPage.module.css'
 
-/** First-run admin creation (`setup`) or sign-in. */
+/** First-run admin creation (`setup`), which then opens the setup wizard, or sign-in. */
 export function AuthPage({ setup }: { setup: boolean }) {
   const signIn = useSignIn(setup)
+  const navigate = useNavigate()
   const passkey = usePasskeySignIn()
   const status = useAuthStatus().data
   const passkeys = status?.passkeys && atPasskeyOrigin(status.passkeyOrigin) && passkeysSupported && !setup
@@ -34,7 +36,8 @@ export function AuthPage({ setup }: { setup: boolean }) {
     e.preventDefault()
     const p = check()
     setProblem(p)
-    if (!p) signIn.mutate({ username, password, setupCode })
+    if (!p)
+      signIn.mutate({ username, password, setupCode }, { onSuccess: () => setup && navigate({ to: '/settings' }) })
   }
 
   return (
