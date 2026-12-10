@@ -24,7 +24,7 @@ type bot struct {
 	enabled bool
 	cfg     BotConfig
 	secrets map[string]string
-	users   []User
+	users   []BotUser
 	client  *irc.Client
 	cancel  context.CancelFunc
 	done    chan struct{}
@@ -48,8 +48,8 @@ type botStats struct {
 	LastAlert map[string]time.Time `json:"lastAlert" doc:"Channel → when it last got an alert"`
 }
 
-// User is one of a bot's users.
-type User struct {
+// BotUser is one of a bot's users.
+type BotUser struct {
 	ID     int64  `json:"id"`
 	Handle string `json:"handle"`
 	UserData
@@ -79,9 +79,9 @@ func (b *bot) loadUsers(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load users: %w", err)
 	}
-	users := make([]User, 0, len(rows))
+	users := make([]BotUser, 0, len(rows))
 	for _, r := range rows {
-		u := User{ID: r.ID, Handle: r.Handle}
+		u := BotUser{ID: r.ID, Handle: r.Handle}
 		if err := json.Unmarshal([]byte(r.Data), &u.UserData); err != nil {
 			slog.Warn("chat: unreadable user", "bot", b.name, "user", r.Handle, "err", err)
 			continue

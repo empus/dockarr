@@ -243,7 +243,7 @@ func (b *bot) confirmed(client *irc.Client, msg irc.Msg, text, channel string) b
 // identify finds the bot user who sent msg: by services account, or by a
 // mask (weaker, so never above operator). Someone whose account can't be
 // told is only matched by mask.
-func (b *bot) identify(ctx context.Context, client *irc.Client, msg irc.Msg) (*User, Role) {
+func (b *bot) identify(ctx context.Context, client *irc.Client, msg irc.Msg) (*BotUser, Role) {
 	account, known := msg.Account, msg.AccountKnown
 	if !known {
 		account, known = client.LookupAccount(ctx, msg.Nick)
@@ -304,7 +304,7 @@ func (b *bot) autoModes(e irc.Event) {
 		return
 	}
 	b.mu.Lock()
-	var u *User
+	var u *BotUser
 	for i := range b.users {
 		if slices.ContainsFunc(b.users[i].Accounts, func(a string) bool { return strings.EqualFold(a, account) }) {
 			u = &b.users[i]

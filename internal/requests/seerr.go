@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// User is a Seerr user, for linking a bot user to.
-type User struct {
+// SeerrUser is a Seerr user, for linking a bot user to.
+type SeerrUser struct {
 	ID          int    `json:"id"`
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email,omitempty"`
@@ -22,12 +22,12 @@ type User struct {
 }
 
 // Users lists every Seerr user.
-func (c *Client) Users(ctx context.Context) ([]User, error) {
-	var out []User
+func (c *Client) Users(ctx context.Context) ([]SeerrUser, error) {
+	var out []SeerrUser
 	for page := 0; page < 50; page++ {
 		var raw struct {
 			PageInfo struct{ Pages int }
-			Results  []User
+			Results  []SeerrUser
 		}
 		if err := c.call(ctx, http.MethodGet, fmt.Sprintf("/user?take=100&skip=%d&sort=displayname", page*100), &raw); err != nil {
 			return nil, err

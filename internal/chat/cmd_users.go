@@ -28,7 +28,7 @@ func cmdUser(c *call) error {
 		if err != nil {
 			return err
 		}
-		return userList(c, func(u User) bool {
+		return userList(c, func(u BotUser) bool {
 			return re.MatchString(u.Handle) || slices.ContainsFunc(u.Accounts, re.MatchString) || re.MatchString(u.SeerrName)
 		})
 	case "info":
@@ -113,7 +113,7 @@ func (c *call) canManage(from, to string) error {
 	return nil
 }
 
-func userList(c *call, keep func(User) bool) error {
+func userList(c *call, keep func(BotUser) bool) error {
 	c.b.mu.Lock()
 	users := slices.Clone(c.b.users)
 	c.b.mu.Unlock()
@@ -202,7 +202,7 @@ func cmdSeerr(c *call) error {
 }
 
 // userByHandle finds a user, case-insensitively.
-func (b *bot) userByHandle(h string) (User, error) {
+func (b *bot) userByHandle(h string) (BotUser, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, u := range b.users {
@@ -210,5 +210,5 @@ func (b *bot) userByHandle(h string) (User, error) {
 			return u, nil
 		}
 	}
-	return User{}, errorf("no user %q (user list)", t.Clean(h, 32))
+	return BotUser{}, errorf("no user %q (user list)", t.Clean(h, 32))
 }

@@ -352,12 +352,12 @@ func checkName(name string) error {
 // seerrUsers caches Seerr's users for a few minutes, to check links.
 type seerrUsers struct {
 	mu    sync.Mutex
-	users []requests.User
+	users []requests.SeerrUser
 	at    time.Time
 }
 
 // SeerrUsers lists Seerr's users, for linking bot users to.
-func (m *Manager) SeerrUsers(ctx context.Context) ([]requests.User, error) {
+func (m *Manager) SeerrUsers(ctx context.Context) ([]requests.SeerrUser, error) {
 	c := &m.seerrU
 	c.mu.Lock()
 	defer c.mu.Unlock()

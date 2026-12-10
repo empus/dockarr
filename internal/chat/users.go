@@ -14,7 +14,7 @@ import (
 
 // UserView is a bot user as the API shows it.
 type UserView struct {
-	User
+	BotUser
 	SeerrMissing bool `json:"seerrMissing" doc:"The linked Seerr user no longer exists: relink it"`
 }
 
@@ -29,9 +29,9 @@ func (m *Manager) Users(ctx context.Context, botID int64) ([]UserView, error) {
 	defer b.mu.Unlock()
 	out := make([]UserView, len(b.users))
 	for i, u := range b.users {
-		out[i] = UserView{User: u}
+		out[i] = UserView{BotUser: u}
 		if serr == nil {
-			out[i].SeerrMissing = !slices.ContainsFunc(seerr, func(s requests.User) bool { return s.ID == u.SeerrID })
+			out[i].SeerrMissing = !slices.ContainsFunc(seerr, func(s requests.SeerrUser) bool { return s.ID == u.SeerrID })
 		}
 	}
 	return out, nil
@@ -46,7 +46,7 @@ func (m *Manager) normalise(ctx context.Context, d *UserData) error {
 	if err != nil {
 		return inputErr("can't check the Seerr user: %v", err)
 	}
-	i := slices.IndexFunc(users, func(s requests.User) bool { return s.ID == d.SeerrID })
+	i := slices.IndexFunc(users, func(s requests.SeerrUser) bool { return s.ID == d.SeerrID })
 	if i < 0 {
 		return inputErr("Seerr has no user %d", d.SeerrID)
 	}
@@ -77,74 +77,74 @@ func (b *bot) accountTaken(accounts []string, except int64) string {
 }
 
 // CreateUser adds a user to a bot.
-func (m *Manager) CreateUser(ctx context.Context, botID int64, handle string, d UserData) (User, error) {
+func (m *Manager) CreateUser(ctx context.Context, botID int64, handle string, d UserData) (BotUser, error) {
 	b, err := m.bot(botID)
 	if err != nil {
-		return User{}, err
+		return BotUser{}, err
 	}
 	if !ValidHandle(handle) {
-		return User{}, inputErr("a handle is 1–32 letters, digits and _ - [ ] \\ ^ { } | ` .")
+		return BotUser{}, inputErr("a handle is 1–32 letters, digits and _ - [ ] \\ ^ { } | ` .")
 	}
 	if err := m.normalise(ctx, &d); err != nil {
-		return User{}, err
+		return BotUser{}, err
 	}
 	b.mu.Lock()
 	taken := b.accountTaken(d.Accounts, 0)
 	b.mu.Unlock()
 	if taken != "" {
-		return User{}, inputErr("%s already has one of those accounts", taken)
+		return BotUser{}, inputErr("%s already has one of those accounts", taken)
 	}
 	raw, _ := json.Marshal(d)
 	id, err := m.d.Store.CreateChatUser(ctx, store.ChatUser{BotID: botID, Handle: handle, Data: string(raw)})
 	if errors.Is(err, store.ErrExists) {
-		return User{}, inputErr("this bot already has a user called %s", handle)
+		return BotUser{}, inputErr("this bot already has a user called %s", handle)
 	} else if err != nil {
-		return User{}, fmt.Errorf("save user: %w", err)
+		return BotUser{}, fmt.Errorf("save user: %w", err)
 	}
-	u := User{ID: id, Handle: handle, UserData: d}
+	u := BotUser{ID: id, Handle: handle, UserData: d}
 	b.mu.Lock()
 	b.users = append(b.users, u)
-	sortBy(b.users, func(u User) string { return strings.ToLower(u.Handle) })
+	sortBy(b.users, func(u BotUser) string { return strings.ToLower(u.Handle) })
 	b.mu.Unlock()
 	return u, nil
 }
 
 // UpdateUser replaces a user's handle and details.
-func (m *Manager) UpdateUser(ctx context.Context, botID, id int64, handle string, d UserData) (User, error) {
+func (m *Manager) UpdateUser(ctx context.Context, botID, id int64, handle string, d UserData) (BotUser, error) {
 	b, err := m.bot(botID)
 	if err != nil {
-		return User{}, err
+		return BotUser{}, err
 	}
 	if !ValidHandle(handle) {
-		return User{}, inputErr("a handle is 1–32 letters, digits and _ - [ ] \\ ^ { } | ` .")
+		return BotUser{}, inputErr("a handle is 1–32 letters, digits and _ - [ ] \\ ^ { } | ` .")
 	}
 	if err := m.normalise(ctx, &d); err != nil {
-		return User{}, err
+		return BotUser{}, err
 	}
 	b.mu.Lock()
 	taken := b.accountTaken(d.Accounts, id)
 	b.mu.Unlock()
 	if taken != "" {
-		return User{}, inputErr("%s already has one of those accounts", taken)
+		return BotUser{}, inputErr("%s already has one of those accounts", taken)
 	}
 	raw, _ := json.Marshal(d)
 	err = m.d.Store.UpdateChatUser(ctx, store.ChatUser{ID: id, BotID: botID, Handle: handle, Data: string(raw)})
 	switch {
 	case errors.Is(err, store.ErrExists):
-		return User{}, inputErr("this bot already has a user called %s", handle)
+		return BotUser{}, inputErr("this bot already has a user called %s", handle)
 	case errors.Is(err, store.ErrNotFound):
-		return User{}, ErrNotFound
+		return BotUser{}, ErrNotFound
 	case err != nil:
-		return User{}, fmt.Errorf("save user: %w", err)
+		return BotUser{}, fmt.Errorf("save user: %w", err)
 	}
-	u := User{ID: id, Handle: handle, UserData: d}
+	u := BotUser{ID: id, Handle: handle, UserData: d}
 	b.mu.Lock()
 	for i := range b.users {
 		if b.users[i].ID == id {
 			b.users[i] = u
 		}
 	}
-	sortBy(b.users, func(u User) string { return strings.ToLower(u.Handle) })
+	sortBy(b.users, func(u BotUser) string { return strings.ToLower(u.Handle) })
 	b.mu.Unlock()
 	return u, nil
 }
@@ -161,19 +161,19 @@ func (m *Manager) DeleteUser(ctx context.Context, botID, id int64) error {
 		return fmt.Errorf("delete user: %w", err)
 	}
 	b.mu.Lock()
-	b.users = slices.DeleteFunc(b.users, func(u User) bool { return u.ID == id })
+	b.users = slices.DeleteFunc(b.users, func(u BotUser) bool { return u.ID == id })
 	b.mu.Unlock()
 	return nil
 }
 
 // findSeerrUser matches a Seerr user by display name, Plex username, user
 // name, email or ID. More than one match is an error listing them.
-func (m *Manager) findSeerrUser(ctx context.Context, q string) (requests.User, error) {
+func (m *Manager) findSeerrUser(ctx context.Context, q string) (requests.SeerrUser, error) {
 	users, err := m.SeerrUsers(ctx)
 	if err != nil {
-		return requests.User{}, err
+		return requests.SeerrUser{}, err
 	}
-	var hits []requests.User
+	var hits []requests.SeerrUser
 	for _, u := range users {
 		if strings.EqualFold(u.DisplayName, q) || strings.EqualFold(u.Plex, q) || strings.EqualFold(u.Username, q) ||
 			strings.EqualFold(u.Email, q) || fmt.Sprint(u.ID) == q {
@@ -189,7 +189,7 @@ func (m *Manager) findSeerrUser(ctx context.Context, q string) (requests.User, e
 	}
 	switch len(hits) {
 	case 0:
-		return requests.User{}, errorf("no Seerr user matches %q", q)
+		return requests.SeerrUser{}, errorf("no Seerr user matches %q", q)
 	case 1:
 		return hits[0], nil
 	}
@@ -197,5 +197,5 @@ func (m *Manager) findSeerrUser(ctx context.Context, q string) (requests.User, e
 	for _, h := range hits[:min(len(hits), 6)] {
 		names = append(names, fmt.Sprintf("%s (%d)", h.DisplayName, h.ID))
 	}
-	return requests.User{}, errorf("%q matches %d Seerr users: %s. Give the ID or email.", q, len(hits), strings.Join(names, ", "))
+	return requests.SeerrUser{}, errorf("%q matches %d Seerr users: %s. Give the ID or email.", q, len(hits), strings.Join(names, ", "))
 }

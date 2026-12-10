@@ -12,6 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/empus/dockarr/internal/auth"
+	"github.com/empus/dockarr/internal/chat"
 	"github.com/empus/dockarr/internal/config"
 	"github.com/empus/dockarr/internal/docker"
 	"github.com/empus/dockarr/internal/downloads"
@@ -45,9 +46,11 @@ type Deps struct {
 	Downloads *downloads.Hub
 	// Requests reads and decides Seerr's requests.
 	Requests *requests.Client
-	Compose  ComposeStatus
-	Web      fs.FS // built SPA (index.html + assets)
-	Version  string
+	// Chat runs the IRC bots.
+	Chat    *chat.Manager
+	Compose ComposeStatus
+	Web     fs.FS // built SPA (index.html + assets)
+	Version string
 	// SetupCode, when set, must accompany the first admin account, so whoever
 	// reaches a fresh install first can't take it over. SetupCodeFile holds it
 	// for the installer and is removed once used.
@@ -121,8 +124,10 @@ func New(d Deps) *Server {
 	s.registerLiveTV()
 	s.registerStorage()
 	s.registerMedia()
+	s.registerChat()
 	s.mux.Handle("GET /api/stream/stats", s.requireRole(viewer, s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireRole(viewer, s.streamDownloads))
+	s.mux.Handle("GET /api/stream/chat", s.requireRole(viewer, s.streamChat))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireRole(viewer, s.streamTask))
 	s.mux.Handle("GET /api/stream/logs/{id}", s.requireRole(operator, s.streamLogs)) // app logs can hold keys and addresses
 	if d.Web != nil {

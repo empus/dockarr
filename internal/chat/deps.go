@@ -34,7 +34,7 @@ type Downloads interface {
 
 // Seerr is what the bots use of Seerr.
 type Seerr interface {
-	Users(ctx context.Context) ([]requests.User, error)
+	Users(ctx context.Context) ([]requests.SeerrUser, error)
 	Search(ctx context.Context, query string) ([]requests.Result, error)
 	Show(ctx context.Context, tmdbID int) (requests.Show, error)
 	MovieStatus(ctx context.Context, tmdbID int) (requests.Result, error)
@@ -75,8 +75,9 @@ type System interface {
 	VPN(ctx context.Context) setup.VPNStatus
 	// Restart restarts one of the stack's apps, by ID.
 	Restart(ctx context.Context, app string) error
-	// Recheck runs a self-heal round now.
-	Recheck(ctx context.Context)
+	// Recheck runs a self-heal round now, and reports false when one was
+	// already running or setup is busy.
+	Recheck(ctx context.Context) bool
 	Streams(ctx context.Context) ([]Stream, error)
 	RecentlyAdded(ctx context.Context, n int) ([]Added, error)
 	// GluetunProxy is the address and login of gluetun's HTTP proxy, or an

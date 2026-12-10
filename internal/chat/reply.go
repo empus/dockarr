@@ -25,7 +25,7 @@ type call struct {
 	b       *bot
 	client  *irc.Client
 	msg     irc.Msg
-	user    *User // nil for someone who isn't a bot user
+	user    *BotUser // nil for someone who isn't a bot user
 	role    Role
 	cmd     *Command
 	args    []string

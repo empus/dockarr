@@ -129,7 +129,7 @@ func cmdRequest(c *call) error {
 	if c.user == nil || c.user.SeerrID == 0 {
 		return errorf("you aren't linked to a Seerr user; ask an admin")
 	}
-	if users, err := c.b.m.SeerrUsers(c.ctx); err == nil && !slices.ContainsFunc(users, func(u requests.User) bool { return u.ID == c.user.SeerrID }) {
+	if users, err := c.b.m.SeerrUsers(c.ctx); err == nil && !slices.ContainsFunc(users, func(u requests.SeerrUser) bool { return u.ID == c.user.SeerrID }) {
 		return errorf("your Seerr user (%s) no longer exists; ask an admin to link you again", t.Clean(c.user.SeerrName, 40))
 	}
 	if len(c.args) == 0 {

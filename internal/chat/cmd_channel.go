@@ -227,8 +227,9 @@ func cmdRestart(c *call) error {
 }
 
 func cmdRecheck(c *call) error {
-	c.say(t.Wait + " Running the self-heal checks…")
-	c.b.m.d.System.Recheck(c.ctx)
-	c.say(t.OK + " Done. " + t.B("health") + " shows what's still wrong.")
+	if !c.b.m.d.System.Recheck(c.ctx) {
+		return errorf("the checks are already running, or a setup task is busy; try again in a minute")
+	}
+	c.say(t.OK + " Checked. " + t.B("health") + " shows what's still wrong.")
 	return nil
 }

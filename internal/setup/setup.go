@@ -117,6 +117,8 @@ type Service struct {
 	http    *http.Client
 	// notifier sends alerts; its URLs are replaceable in tests.
 	notifier notify.Client
+	// Alerts, when set, also gets every alert (the IRC bots).
+	Alerts func(notify.Message)
 	// registry lists images' tags, for updates.
 	registry registry.Client
 	upd      updateState

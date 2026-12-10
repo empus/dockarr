@@ -50,6 +50,7 @@ type Job struct {
 	notify func(context.Context, notify.Message) error // nil sends nothing
 	dl     Downloads
 
+	round   sync.Mutex // held while a round runs
 	mu      sync.Mutex
 	events  []Event // newest first
 	lastRun time.Time
@@ -78,33 +79,47 @@ func (j *Job) Run(ctx context.Context) {
 }
 
 // Once runs one round, unless a setup task is running (it may be restarting
-// things on purpose).
-func (j *Job) Once(ctx context.Context) {
-	if j.setup.Running() != nil {
-		return
+// things on purpose) or another round is. It reports whether it ran.
+func (j *Job) Once(ctx context.Context) bool {
+	if j.setup.Running() != nil || !j.round.TryLock() {
+		return false
 	}
+	defer j.round.Unlock()
 	j.setup.WatchApps(ctx, j.note)
-	j.setup.WatchShare(ctx, j.dl, j.note)
+	j.setup.WatchShare(ctx, j.dl, j.storageNote)
 	j.setup.TidyHelpers(ctx)
-	j.setup.WatchStorage(ctx, j.note)
-	j.setup.WatchNAS(ctx, j.note)
-	j.setup.Guard(ctx, j.dl, j.note)
+	j.setup.WatchStorage(ctx, j.storageNote)
+	j.setup.WatchNAS(ctx, j.storageNote)
+	j.setup.Guard(ctx, j.dl, j.storageNote)
 	j.watchImports(ctx)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
 	j.mu.Lock()
 	j.lastRun = time.Now()
 	j.mu.Unlock()
+	return true
 }
 
+// note records an app's event; the VPN's are about the VPN.
 func (j *Job) note(app, msg string, ok bool) {
+	topic := ""
+	if app == "VPN" {
+		topic = notify.TopicVPN
+	}
+	j.noteTopic(topic, app, msg, ok)
+}
+
+// storageNote records an event about the share, scratch disk or NAS.
+func (j *Job) storageNote(app, msg string, ok bool) { j.noteTopic(notify.TopicStorage, app, msg, ok) }
+
+func (j *Job) noteTopic(topic, app, msg string, ok bool) {
 	slog.Info("self-heal", "app", app, "ok", ok, "message", msg)
 	j.mu.Lock()
 	fresh := j.record(app, msg, ok)
 	kind, send := j.alert(app, msg, ok, fresh)
 	j.mu.Unlock()
 	if send && j.notify != nil {
-		go j.send(notify.Message{Kind: kind, Title: app, Text: msg})
+		go j.send(notify.Message{Kind: kind, Title: app, Text: msg, Topic: topic})
 	}
 }
 

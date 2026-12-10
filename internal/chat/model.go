@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/empus/dockarr/internal/irc"
+	"github.com/empus/dockarr/internal/notify"
 )
 
 // Role is what a bot user may do, from least to most.
@@ -38,16 +39,16 @@ func ParseRole(s string) (Role, bool) {
 
 // Alert categories, for routing alerts to channels.
 const (
-	CatApps      = "apps"      // an app stopped working, or works again
-	CatVPN       = "vpn"       // the VPN
-	CatStorage   = "storage"   // the share, scratch disk and NAS
-	CatBackups   = "backups"   // a backup failed
-	CatRepairs   = "repairs"   // self-heal fixed something
-	CatUpdates   = "updates"   // new versions of apps
-	CatDownloads = "downloads" // downloads held for a manual import
-	CatImports   = "imports"   // finished imports
-	CatRequests  = "requests"  // new requests waiting for approval
-	CatAvailable = "available" // a request is ready to watch
+	CatApps      = "apps"                // an app stopped working, or works again
+	CatVPN       = notify.TopicVPN       // the VPN
+	CatStorage   = notify.TopicStorage   // the share, scratch disk and NAS
+	CatBackups   = notify.TopicBackups   // a backup failed
+	CatRepairs   = "repairs"             // self-heal fixed something
+	CatUpdates   = "updates"             // new versions of apps
+	CatDownloads = notify.TopicDownloads // downloads held for a manual import
+	CatImports   = "imports"             // finished imports
+	CatRequests  = "requests"            // new requests waiting for approval
+	CatAvailable = "available"           // a request is ready to watch
 )
 
 // Categories lists every alert category, in the order the UI shows them.

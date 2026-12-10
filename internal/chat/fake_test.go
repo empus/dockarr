@@ -25,8 +25,8 @@ type fakeSeerr struct {
 	requests []requests.Request
 }
 
-func (f *fakeSeerr) Users(context.Context) ([]requests.User, error) {
-	return []requests.User{{ID: 7, DisplayName: "Alice"}, {ID: 8, DisplayName: "Bob"}}, nil
+func (f *fakeSeerr) Users(context.Context) ([]requests.SeerrUser, error) {
+	return []requests.SeerrUser{{ID: 7, DisplayName: "Alice"}, {ID: 8, DisplayName: "Bob"}}, nil
 }
 
 func (f *fakeSeerr) Search(_ context.Context, q string) ([]requests.Result, error) {
@@ -107,7 +107,7 @@ func (f *fakeSystem) Restart(_ context.Context, app string) error {
 	f.mu.Unlock()
 	return nil
 }
-func (f *fakeSystem) Recheck(context.Context)                             {}
+func (f *fakeSystem) Recheck(context.Context) bool                        { return true }
 func (f *fakeSystem) Streams(context.Context) ([]Stream, error)           { return nil, nil }
 func (f *fakeSystem) RecentlyAdded(context.Context, int) ([]Added, error) { return nil, nil }
 func (f *fakeSystem) GluetunProxy(context.Context) (string, string, string, error) {

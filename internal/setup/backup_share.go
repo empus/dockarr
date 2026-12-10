@@ -136,6 +136,6 @@ func (s *Service) scheduledBackup(ctx context.Context, now time.Time) {
 	_ = s.store.SaveSettings(ctx, []store.Setting{{Key: backupLastKey, Value: today}}, nil)
 	if err := s.backupAll(ctx, io.Discard, nil); err != nil {
 		slog.Warn("backup", "err", err)
-		_ = s.Notify(ctx, notify.Message{Kind: notify.Problem, Title: "Backups", Text: "Tonight's backup didn't fully work: " + err.Error()})
+		_ = s.Notify(ctx, notify.Message{Kind: notify.Problem, Topic: notify.TopicBackups, Title: "Backups", Text: "Tonight's backup didn't fully work: " + err.Error()})
 	}
 }

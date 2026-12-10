@@ -113,7 +113,7 @@ func (s *Service) backupAll(ctx context.Context, w io.Writer, only []string) err
 		name, err := s.backupApp(ctx, w, id, stamp)
 		if err != nil {
 			fmt.Fprintf(w, "Failed: %v\n", err)
-			errs = append(errs, fmt.Errorf("%s: %w", s.appName(id), err))
+			errs = append(errs, fmt.Errorf("%s: %w", s.AppName(id), err))
 			continue
 		}
 		made = append(made, id+"/"+name)
@@ -145,7 +145,7 @@ func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) 
 	m, _ := s.stack.Catalog().Get(id)
 	restart := s.pause(ctx, w, id)
 	defer restart()
-	fmt.Fprintf(w, "Backing up %s\n", s.appName(id))
+	fmt.Fprintf(w, "Backing up %s\n", s.AppName(id))
 	var ex strings.Builder
 	for _, x := range m.BackupExclude {
 		ex.WriteString(" --exclude " + host.Quote("./"+x))
@@ -164,12 +164,12 @@ func (s *Service) pause(ctx context.Context, w io.Writer, id string) func() {
 	if st, _, _ := s.containerState(ctx, id); st != "running" || s.stack.HasSharers(id) {
 		return func() {}
 	}
-	fmt.Fprintf(w, "Stopping %s while it's read\n", s.appName(id))
+	fmt.Fprintf(w, "Stopping %s while it's read\n", s.AppName(id))
 	if _, err := s.docker.Run(ctx, w, "stop", id); err != nil {
 		return func() {}
 	}
 	return func() {
-		fmt.Fprintf(w, "Starting %s\n", s.appName(id))
+		fmt.Fprintf(w, "Starting %s\n", s.AppName(id))
 		s.docker.Run(context.WithoutCancel(ctx), w, "start", id)
 	}
 }
@@ -227,7 +227,7 @@ func (s *Service) restoreApp(ctx context.Context, w io.Writer, mf *catalog.Manif
 	for _, x := range mf.BackupExclude {
 		keep.WriteString(" " + host.Quote(x))
 	}
-	fmt.Fprintf(w, "Restoring %s from %s\n", s.appName(mf.ID), file)
+	fmt.Fprintf(w, "Restoring %s from %s\n", s.AppName(mf.ID), file)
 	p := s.stack.Paths()
 	_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
 		"--volume", p.HostAppData+":/appdata", "--volume", filepath.Join(p.HostBackups, mf.ID)+":/b:ro",
