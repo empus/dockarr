@@ -176,7 +176,7 @@ sequenceDiagram
   M-->>UI: output lines, then end {state}
 ```
 
-- **Tasks** (`internal/tasks`): long operations run in the background with output in memory (the last 20). `GET /api/stream/tasks/{id}` replays earlier lines and ends with an `end` event; closing the dialog doesn't stop the task.
+- **Tasks** (`internal/tasks`): long operations run in the background with output in memory (the last 20). `GET /api/stream/tasks/{id}` replays earlier lines and ends with an `end` event; closing the dialog doesn't stop the task. Each task's end (its name, how long it took, and the error if it failed) goes to dockarr's log, so it outlives a restart.
 - **VPN routing** (`vpn.go`): `NetworkOf`, `RequiresOf`, `WebPortOf` and `InternalURL` answer for the current settings. A routed service gets `network_mode: service:gluetun`, its ports published by gluetun, and no `hostname`; with gluetun off it's an issue and can't be applied, so it never runs outside the tunnel by accident. Providers live in `catalog/vpn_providers.yaml` (port forwarding `native`, `manual` or `none`); gluetun's settings may offer only those.
 - **Routes** (`routes.go`): with a `domain`, each enabled web service gets `<subdomain>.<domain>` plus its **Other names**, pointing at its internal URL. `public` services (Seerr) go through the tunnel when cloudflared is on; the rest through Traefik on the LAN.
 - **Shared networks** (`sharing.go`): a `network_mode: service:<owner>` container is tied to one owner container and loses its network when the owner is replaced. So applying, updating, starting or restarting an owner also recreates its sharers (`Manager.Recreate`, `up --no-deps --force-recreate`), and a stack service that fails to start is recreated the same way.

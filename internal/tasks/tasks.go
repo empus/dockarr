@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"io"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -81,8 +82,12 @@ func (r *Registry) Start(name string, fn func(ctx context.Context, w io.Writer) 
 		}
 		now := time.Now()
 		t.info.Ended, t.info.State = &now, Succeeded
+		took := now.Sub(t.info.Started).Round(time.Second)
 		if err != nil {
 			t.info.State, t.info.Error = Failed, err.Error()
+			slog.Warn("task failed", "task", name, "took", took, "err", err)
+		} else {
+			slog.Info("task done", "task", name, "took", took)
 		}
 		t.notify()
 	}()
