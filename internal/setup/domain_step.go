@@ -108,7 +108,8 @@ func (s *Service) zone(ctx context.Context, w io.Writer, e *env) (*cloudflare.Cl
 }
 
 // setupNames fills in the LAN address, creates or updates the records of
-// the names served on the LAN, and starts Traefik. Names published through
+// the names served on the LAN, starts Traefik, and connects the apps if the
+// domain changed since they were. Names published through
 // the tunnel are left to setupPublic. Records dockarr didn't create are
 // replaced only for the names in in.Replace, and dockarr's records that no
 // name uses any more are removed.
@@ -130,7 +131,11 @@ func (s *Service) setupNames(ctx context.Context, w io.Writer, e *env, in Input)
 	if err := s.cleanUp(ctx, w, e, cf, zone); err != nil {
 		return err
 	}
-	return s.deploy(ctx, w, e, "traefik")
+	if err := s.deploy(ctx, w, e, "traefik"); err != nil {
+		return err
+	}
+	s.rewire(ctx, w)
+	return nil
 }
 
 // syncRecords creates or updates each route's record. Records dockarr

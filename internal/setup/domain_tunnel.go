@@ -54,6 +54,7 @@ func (s *Service) setupPublic(ctx context.Context, w io.Writer, e *env, in Input
 	} else {
 		fmt.Fprintln(w, "cloudflared hasn't connected yet; the status updates when it does. Its log shows any problem.")
 	}
+	s.rewire(ctx, w)
 	return nil
 }
 
