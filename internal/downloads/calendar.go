@@ -34,7 +34,7 @@ func (h *Hub) Upcoming(ctx context.Context, days int) ([]Episode, error) {
 		HasFile                     bool
 		Series                      struct{ Title string }
 	}
-	if err := a.get(ctx, "/api/v3/calendar?"+q.Encode(), &raw); err != nil {
+	if err := a.get(ctx, "/calendar?"+q.Encode(), &raw); err != nil {
 		return nil, err
 	}
 	out := make([]Episode, len(raw))
