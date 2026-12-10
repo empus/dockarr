@@ -1257,7 +1257,7 @@ export interface paths {
         put?: never;
         /**
          * Run one of a step's actions, then its checks
-         * @description Actions: scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
+         * @description Actions: host/freeports, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
          */
         post: operations["run-setup-action"];
         delete?: never;

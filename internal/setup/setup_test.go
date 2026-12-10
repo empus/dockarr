@@ -237,8 +237,25 @@ func TestHostChecks(t *testing.T) {
 			t.Errorf("%s = %s (%s), want %s", id, c[id].Status, c[id].Detail, want)
 		}
 	}
-	if !strings.Contains(c["ports"].Detail, "8989 (sonarr)") || strings.Contains(c["ports"].Detail, "8080") {
-		t.Errorf("ports detail = %q", c["ports"].Detail)
+	if !strings.Contains(c["ports"].Detail, "8989 (Sonarr; 8990 is free)") || strings.Contains(c["ports"].Detail, "8080") || c["ports"].Fix != "freeports" {
+		t.Errorf("ports = %+v", c["ports"])
+	}
+	if err := run(t, s, "host", "freeports", Input{}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := s.stack.Config(context.Background())
+	if got := cfg.Services["sonarr"].Values["port_8989"]; got != "8990" {
+		t.Errorf("Sonarr's port after Use free ports = %s", got)
+	}
+	if c := checks(t, s, "host")["ports"]; c.Status != OK {
+		t.Errorf("ports after moving: %+v", c)
+	}
+	if err := s.clashError(context.Background(), []string{"sonarr"}); err != nil {
+		t.Errorf("preflight after moving: %v", err)
+	}
+	s.stack.UpdateService(context.Background(), "sonarr", nil, map[string]string{"port_8989": "8989"})
+	if err := s.clashError(context.Background(), []string{"sonarr"}); err == nil || !strings.Contains(err.Error(), "8989 (Sonarr; 8990 is free)") {
+		t.Errorf("preflight with the port in use: %v", err)
 	}
 }
 

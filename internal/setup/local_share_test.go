@@ -82,7 +82,7 @@ func TestLocalMediaFolder(t *testing.T) {
 	if err := run(t, s, "nas", "mount", Input{Server: "unas", Export: "/media"}); !errors.As(err, &ie) {
 		t.Fatalf("mount with local media: err = %v", err)
 	}
-	if err := s.Preflight(context.Background(), []string{"data_dir"}); err == nil {
+	if err := s.Preflight(context.Background(), []string{"sonarr"}); err == nil {
 		t.Fatal("preflight passed with the data folder missing")
 	}
 
@@ -98,7 +98,7 @@ func TestLocalMediaFolder(t *testing.T) {
 	if strings.Contains(h.createdBy, "mkdir -p") {
 		t.Errorf("create script makes parent folders:\n%s", h.createdBy)
 	}
-	if err := s.Preflight(context.Background(), []string{"data_dir"}); err != nil {
+	if err := s.Preflight(context.Background(), []string{"sonarr"}); err != nil {
 		t.Fatalf("preflight with the folder there: %v", err)
 	}
 
@@ -141,11 +141,11 @@ func TestLocalMediaFolder(t *testing.T) {
 func TestPreflightNASNotMounted(t *testing.T) {
 	h := &localHost{}
 	s := newService(t, h.docker(t))
-	if err := s.Preflight(context.Background(), []string{"data_dir"}); err == nil || !strings.Contains(err.Error(), "nothing is mounted") {
+	if err := s.Preflight(context.Background(), []string{"sonarr"}); err == nil || !strings.Contains(err.Error(), "nothing is mounted") {
 		t.Fatalf("preflight without the share: %v", err)
 	}
 	h.mountedNAS = true
-	if err := s.Preflight(context.Background(), []string{"data_dir"}); err != nil {
+	if err := s.Preflight(context.Background(), []string{"sonarr"}); err != nil {
 		t.Fatalf("preflight with the share mounted: %v", err)
 	}
 }
@@ -203,7 +203,7 @@ func TestMacLocalMedia(t *testing.T) {
 	if c["mount"].Detail != dir+" on /dev/disk5s1 (exfat)" || !strings.Contains(c["fstab"].Detail, "/Volumes/My Disk") {
 		t.Fatalf("external disk: mount = %+v, fstab = %+v", c["mount"], c["fstab"])
 	}
-	if err := s.Preflight(ctx, []string{"data_dir"}); err != nil {
+	if err := s.Preflight(ctx, []string{"sonarr"}); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
 }

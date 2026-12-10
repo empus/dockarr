@@ -8,13 +8,11 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
-	"github.com/empus/dockarr/internal/stack"
 )
 
 const gib = 1 << 30
@@ -62,16 +60,7 @@ func (s *Service) checkHost(ctx context.Context, w io.Writer, e *env) []Check {
 	}
 
 	// Published ports bind on the machine itself (the Mac with Docker Desktop).
-	ports := Check{ID: "ports", Label: "Stack ports free"}
-	script, parse := `cat /proc/net/tcp /proc/net/tcp6 2>/dev/null`, listening
-	if s.mac() {
-		script, parse = `lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null; true`, lsofListening
-	}
-	if raw, err := s.machine.Shell(ctx, w, script); err != nil {
-		ports.Status, ports.Detail = Skip, "couldn't list listening ports: "+err.Error()
-	} else {
-		ports = s.portsCheck(ctx, w, ports, parse(raw))
-	}
+	ports := s.portsCheck(ctx, w)
 	return append(out, disk, ports, s.clockCheck(ctx))
 }
 
@@ -147,39 +136,6 @@ func listening(procNet string) map[int]bool {
 }
 
 var publishedPort = regexp.MustCompile(`:(\d+)->`)
-
-// portsCheck finds stack host ports that something other than the stack is
-// already listening on.
-func (s *Service) portsCheck(ctx context.Context, w io.Writer, c Check, inUse map[int]bool) Check {
-	f, err := s.stack.Desired(ctx)
-	if err != nil {
-		c.Status, c.Detail = Fail, err.Error()
-		return c
-	}
-	ours := map[int]bool{}
-	ps, _ := s.docker.Run(ctx, w, "ps", "--filter", "label=com.docker.compose.project="+stack.Project, "--format", "{{.Ports}}")
-	for _, m := range publishedPort.FindAllStringSubmatch(ps, -1) {
-		p, _ := strconv.Atoi(m[1])
-		ours[p] = true
-	}
-	var clashes []string
-	for id, svc := range f.Services {
-		for _, p := range svc.Ports {
-			hostPort, _, _ := strings.Cut(p, ":")
-			n, _ := strconv.Atoi(hostPort)
-			if strings.HasSuffix(p, "/tcp") && inUse[n] && !ours[n] {
-				clashes = append(clashes, fmt.Sprintf("%d (%s)", n, id))
-			}
-		}
-	}
-	slices.Sort(clashes)
-	if len(clashes) > 0 {
-		c.Status, c.Detail = Fail, "already in use on the host: "+strings.Join(clashes, ", ")+". Stop what uses them or change the host port in Stack."
-		return c
-	}
-	c.Status, c.Detail = OK, "every enabled service's host port is available"
-	return c
-}
 
 // publicIP asks TraceURL (Cloudflare's trace format: "ip=…" and "ts=<unix
 // seconds with fraction>" lines) for this machine's public IP, and returns how

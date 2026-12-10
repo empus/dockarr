@@ -27,7 +27,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Docker and Compose', 'are recent enough.'],
       ['CPU, memory and disk', 'are enough for the stack, including free space where Docker keeps images.'],
-      ['Ports', "the stack needs aren't used by another program."],
+      ['Ports', "the stack needs aren't used by another program. If one is, Use free ports moves the stack's to free ones."],
       ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
     ],
     forms: [
@@ -42,7 +42,16 @@ export const stepConfig: Record<string, StepConfig> = {
       },
       { title: 'Busy warnings', global: ['usage_warn_pct', 'usage_crit_pct'] },
     ],
-    actions: [],
+    actions: [
+      {
+        action: 'freeports',
+        label: 'Use free ports',
+        keys: 'f',
+        onlyAsFix: true,
+        confirm:
+          "Moves each stack port that another program uses to the free one shown. Apps already running move when the stack is next applied, and you'll reach their web UIs at the new port.",
+      },
+    ],
     finish: 'Check this machine',
   },
   scratch: {

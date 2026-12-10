@@ -266,17 +266,20 @@ func TestPreflightStopsDeploy(t *testing.T) {
 		t.Fatal(err)
 	}
 	var uses [][]string
-	m.Preflight = func(_ context.Context, u []string) error {
-		uses = append(uses, u)
-		return errors.New("the data folder is missing")
+	m.Preflight = func(_ context.Context, ids []string) error {
+		uses = append(uses, ids)
+		if slices.Contains(ids, "torrent") {
+			return errors.New("the data folder is missing")
+		}
+		return nil
 	}
 	if err := apply(t, m, "torrent"); err == nil || len(r.calls) != 0 {
 		t.Fatalf("apply with a missing folder: err = %v, compose calls = %v", err, r.calls)
 	}
-	if len(uses) != 1 || strings.Join(uses[0], ",") != "data_dir,scratch_dir" {
-		t.Fatalf("preflight uses = %v", uses)
+	if len(uses) != 1 || strings.Join(uses[0], ",") != "torrent,vpn" { // with the VPN it shares
+		t.Fatalf("preflight ids = %v", uses)
 	}
-	if err := apply(t, m, "media"); err != nil || len(uses) != 1 {
-		t.Fatalf("an app without host folders: err = %v, preflight calls = %d", err, len(uses))
+	if err := apply(t, m, "media"); err != nil || len(uses) != 2 {
+		t.Fatalf("another app: err = %v, preflight calls = %d", err, len(uses))
 	}
 }

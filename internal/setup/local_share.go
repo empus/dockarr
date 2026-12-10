@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/host"
 )
 
@@ -143,15 +146,30 @@ func (s *Service) dataReady(ctx context.Context, e *env) error {
 	return nil
 }
 
-// Preflight checks the host folders the services being deployed use, so a
-// deploy never binds a folder that isn't there. uses holds the settings
-// those services mount: data_dir and scratch_dir.
-func (s *Service) Preflight(ctx context.Context, uses []string) error {
+// Preflight checks what the services in ids need on this machine before
+// they start: the host folders they mount (data_dir, scratch_dir), so a
+// deploy never binds a folder that isn't there, and their host ports.
+func (s *Service) Preflight(ctx context.Context, ids []string) error {
 	e, err := s.env(ctx)
 	if err != nil {
 		return err
 	}
-	for _, k := range uses {
+	uses := map[string]bool{}
+	for _, id := range ids {
+		mf, ok := s.stack.Catalog().Get(id)
+		if !ok {
+			continue
+		}
+		for _, v := range mf.Volumes {
+			switch v.Source {
+			case catalog.SourceData:
+				uses["data_dir"] = true
+			case catalog.SourceScratch:
+				uses["scratch_dir"] = true
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(uses)) {
 		switch k {
 		case "data_dir":
 			if err := s.dataReady(ctx, e); err != nil {
@@ -168,5 +186,5 @@ func (s *Service) Preflight(ctx context.Context, uses []string) error {
 			}
 		}
 	}
-	return nil
+	return s.clashError(ctx, ids)
 }

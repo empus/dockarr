@@ -48,10 +48,10 @@ type Manager struct {
 	paths  Paths
 	runner Runner
 	busy   sync.Mutex
-	// Preflight, when set, checks the host folders that the services about
-	// to start mount (the settings named in uses: data_dir, scratch_dir), so
-	// Docker never creates a missing one, empty, on the system disk.
-	Preflight func(ctx context.Context, uses []string) error
+	// Preflight, when set, checks what the services about to start (ids)
+	// need on the host: the folders they mount, so Docker never creates a
+	// missing one, empty, on the system disk, and their host ports.
+	Preflight func(ctx context.Context, ids []string) error
 }
 
 // NewManager wires a Manager.
@@ -328,27 +328,12 @@ func (m *Manager) PrepareUpdate(id string) (func(context.Context, io.Writer) err
 	}, nil
 }
 
-// preflight runs Preflight for the host folders the services in ids mount.
+// preflight runs Preflight for the services in ids.
 func (m *Manager) preflight(ctx context.Context, ids []string) error {
-	if m.Preflight == nil {
+	if m.Preflight == nil || len(ids) == 0 {
 		return nil
 	}
-	uses := map[string]bool{}
-	for _, id := range ids {
-		mf, _ := m.cat.Get(id)
-		for _, v := range mf.Volumes {
-			switch v.Source {
-			case catalog.SourceData:
-				uses["data_dir"] = true
-			case catalog.SourceScratch:
-				uses["scratch_dir"] = true
-			}
-		}
-	}
-	if len(uses) == 0 {
-		return nil
-	}
-	return m.Preflight(ctx, slices.Sorted(maps.Keys(uses)))
+	return m.Preflight(ctx, ids)
 }
 
 // Desired renders the stack as it would be applied now, ignoring issues.

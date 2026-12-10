@@ -171,7 +171,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 	s.registry = registry.Client{HTTP: safehttp.Client(30 * time.Second)}
 	s.steps = []stepDef{
 		{"services", "Services", s.checkServices, nil, nil},
-		{"host", "Host", s.checkHost, nil, nil},
+		{"host", "Host", s.checkHost, map[string]action{"freeports": s.freePorts}, nil},
 		{"scratch", "Scratch disk", s.checkScratch, map[string]action{"prepare": s.prepareScratch}, nil},
 		{"nas", "Media share", s.checkMediaShare, map[string]action{"mount": s.mountNAS, "prepare": s.prepareNAS, "startup": s.startupNAS, "owner": s.matchOwner}, nil},
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
