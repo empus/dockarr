@@ -39,9 +39,17 @@ const status: Record<SeerrRequest['status'], [string, BadgeTone]> = {
 
 const poster = (path: string) => `https://image.tmdb.org/t/p/w185${path}`
 
+/** "Season 2", or "Seasons 1–3, 5" with runs collapsed. */
 function seasons(s: number[]) {
   if (s.length === 0) return ''
-  return s.length === 1 ? `Season ${s[0]}` : `Seasons ${s.join(', ')}`
+  if (s.length === 1) return `Season ${s[0]}`
+  const runs: number[][] = []
+  for (const n of [...s].sort((a, b) => a - b)) {
+    const last = runs.at(-1)
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return `Seasons ${runs.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}`
 }
 
 /** Seerr's requests, to approve or decline, made for a phone. */
