@@ -142,14 +142,14 @@ Every minute dockarr repairs what commonly breaks after a VPN blip or a restart,
 | Prowlarr | A tracker is on backoff | Tests it every 6 hours; stops after a failed sign-in, so the account isn't locked |
 | Live TV | A new channel with guide data | Turns it on in Plex; channels you turned off stay off |
 | Scratch disk | At the pause level (85%) | Pauses unfinished downloads; below 70% resumes exactly those |
-| Share writes | A test file takes over 30 seconds (every 5 minutes) | Pauses unfinished downloads, marks the share stuck, resumes once writes work |
+| Share writes | Writing an empty test file takes over 30 seconds, twice in a row (checked every 5 minutes, then every minute after a failure) | Pauses unfinished downloads, marks the share stuck, checks every minute and resumes once a write works |
 | Media share, NAS, apps' health | Share at 85% or 95%; a NAS pool or disk problem; an app unhealthy or restarting for 2 minutes | Only [tells you](#notifications), and again when it's over |
 
 A failed test makes Sonarr, Radarr and Prowlarr back off longer, which is why dockarr tests only what works. Self-heal never deletes anything and never applies stack changes; a moved VPN server is written into `compose.yaml` so a restart keeps it. It pauses while a setup task runs, and while dockarr is stopped the stack keeps running unrepaired. How each repair works is in [architecture](architecture.md#self-heal).
 
 ## Notifications
 
-dockarr sends to Discord, Pushover or both: problems self-heal can't fix, unhealthy apps and the VPN going down, the share filling, NAS problems, downloads held for [import](management.md#downloads), failed backups, new versions, and when each is over. Each problem is sent once while it lasts. **Also tell me what dockarr fixes by itself** adds repairs (quiet on Pushover). With Seerr on, its new requests go to the same places; request types you change in Seerr are kept. The webhook and keys are encrypted and never shown again, and the webhook must be Discord's.
+dockarr sends to Discord, Pushover or both: problems self-heal can't fix, unhealthy apps and the VPN going down, the share filling, NAS problems, downloads held for [import](management.md#downloads), failed backups, new versions, and when each is over. Each problem is sent once while it lasts. **Also tell me what dockarr fixes by itself** adds repairs (quiet on Pushover). With Seerr on, its new, failed and automatically approved requests go to the same places, and so do requests that are ready to watch unless you turn off **Tell me when a request is ready to watch**; other request types you change in Seerr are kept. The webhook and keys are encrypted and never shown again, and the webhook must be Discord's.
 
 ## Updates
 

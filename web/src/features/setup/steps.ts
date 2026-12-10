@@ -446,7 +446,7 @@ export const stepConfig: Record<string, StepConfig> = {
         global: ['pushover_user', 'pushover_token'],
         links: [{ label: 'Create the application token', url: 'https://pushover.net/apps/build' }],
       },
-      { title: 'What to send', global: ['notify_repairs'] },
+      { title: 'What to send', global: ['notify_repairs', 'notify_available'] },
     ],
     actions: [
       { action: 'test', label: 'Send a test', keys: 't' },

@@ -11,7 +11,8 @@ import (
 )
 
 // Seerr's Discord agent is pointed at dockarr's webhook, keeping the kinds
-// you chose in Seerr; Pushover, which isn't set up, is left alone; and it's
+// you chose in Seerr apart from "available", which follows notify_available
+// (on by default); Pushover, which isn't set up, is left alone; and it's
 // changed only when it differs.
 func TestSeerrNotify(t *testing.T) {
 	agents := map[string]map[string]any{
@@ -44,7 +45,7 @@ func TestSeerrNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := agents["discord"]
-	if d["enabled"] != true || d["types"] != 6.0 || d["options"].(map[string]any)["webhookUrl"] != hook || strings.Join(posts, ",") != "discord" {
+	if d["enabled"] != true || d["types"] != 14.0 || d["options"].(map[string]any)["webhookUrl"] != hook || strings.Join(posts, ",") != "discord" {
 		t.Fatalf("discord = %v, posts %v", d, posts)
 	}
 	if err := w.SeerrNotify(ctx, &out); err != nil || len(posts) != 1 {
@@ -52,5 +53,13 @@ func TestSeerrNotify(t *testing.T) {
 	}
 	if f, ok := w.CheckSeerrNotify(ctx); !ok || f.Status != OK {
 		t.Errorf("after: %+v %v", f, ok)
+	}
+
+	stk.UpdateGlobal(ctx, map[string]string{"notify_available": "false"})
+	if f, _ := w.CheckSeerrNotify(ctx); f.Status != Warn || f.Fix != "seerr" {
+		t.Errorf("setting turned off: %+v", f)
+	}
+	if err := w.SeerrNotify(ctx, &out); err != nil || agents["discord"]["types"] != 6.0 || len(posts) != 2 {
+		t.Errorf("turned off: %v, discord = %v, posts %v", err, agents["discord"], posts)
 	}
 }

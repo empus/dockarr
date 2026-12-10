@@ -9,8 +9,25 @@ import (
 
 // seerrTypes are the Seerr notifications dockarr turns on: a request
 // waiting for approval (2), a failed one (16), one approved automatically
-// (128) and a new issue (256).
-const seerrTypes = 2 | 16 | 128 | 256
+// (128) and a new issue (256). Whether a request that's ready to watch
+// (seerrAvailable) is sent too follows the notify_available setting.
+const (
+	seerrTypes     = 2 | 16 | 128 | 256
+	seerrAvailable = 8
+)
+
+// seerrTypesFor is the kinds an agent should send: what it sends now (or
+// seerrTypes when it's off), with seerrAvailable as notify_available says.
+func seerrTypesFor(have seerrAgentState, g map[string]string) int {
+	types := have.Types
+	if !have.Enabled || types == 0 {
+		types = seerrTypes
+	}
+	if g["notify_available"] == "false" {
+		return types &^ seerrAvailable
+	}
+	return types | seerrAvailable
+}
 
 // seerrAgent is one of Seerr's notification agents, and what dockarr
 // gives it.
@@ -49,8 +66,9 @@ type seerrAgentState struct {
 
 // seerrNotify points Seerr's Discord and Pushover notifications at the ones
 // set up in Settings → Notifications, so new requests arrive there with Seerr's
-// links. Which kinds Seerr sends is set only when dockarr turns one on, so
-// your choices in Seerr stay; an agent dockarr has nothing for is left alone.
+// links. Which kinds Seerr sends is set when dockarr turns one on; after
+// that only "available" follows notify_available, and your other choices in
+// Seerr stay. An agent dockarr has nothing for is left alone.
 func (r *run) seerrNotify(ctx context.Context, out io.Writer, a api) error {
 	for _, ag := range seerrAgents {
 		opts := ag.options(r.cfg.Global)
@@ -61,14 +79,15 @@ func (r *run) seerrNotify(ctx context.Context, out io.Writer, a api) error {
 		if err := a.get(ctx, ag.path, &have); err != nil {
 			return fmt.Errorf("read Seerr's %s notifications: %w", ag.name, err)
 		}
-		if have.Enabled && ag.same(have.Options, r.cfg.Global) {
+		types := seerrTypesFor(have, r.cfg.Global)
+		if have.Enabled && ag.same(have.Options, r.cfg.Global) && have.Types == types {
 			continue
 		}
-		fmt.Fprintf(out, "  Seerr sends new requests to your %s\n", ag.name)
-		types := have.Types
-		if !have.Enabled || types == 0 {
-			types = seerrTypes
+		fmt.Fprintf(out, "  Seerr sends new requests to your %s", ag.name)
+		if types&seerrAvailable != 0 {
+			fmt.Fprint(out, ", and requests that are ready to watch")
 		}
+		fmt.Fprintln(out)
 		if err := a.send(ctx, http.MethodPost, ag.path, map[string]any{"enabled": true, "types": types, "options": opts}); err != nil {
 			return fmt.Errorf("set Seerr's %s notifications: %w", ag.name, err)
 		}
@@ -115,6 +134,8 @@ func (w *Wirer) CheckSeerrNotify(ctx context.Context) (f Finding, ok bool) {
 		}
 		if !have.Enabled || !ag.same(have.Options, r.cfg.Global) {
 			f.Status, f.Detail, f.Fix = Warn, "Seerr doesn't send new requests to your "+ag.name+" yet", "seerr"
+		} else if have.Types != seerrTypesFor(have, r.cfg.Global) {
+			f.Status, f.Detail, f.Fix = Warn, "Seerr's "+ag.name+" messages for requests ready to watch don't match your setting", "seerr"
 		}
 	}
 	return f, set

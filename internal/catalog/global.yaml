@@ -242,6 +242,11 @@
   label: Pushover application token
   type: secret
   help: On pushover.net, Create an Application/API Token (name it dockarr), then copy its API Token.
+- key: notify_available
+  label: Tell me when a request is ready to watch
+  type: bool
+  default: "true"
+  help: With Seerr on, it sends a message to your Discord or Pushover when something someone requested is in Plex, as well as new, failed and automatically approved requests.
 - key: notify_repairs
   label: Also tell me what dockarr fixes by itself
   type: bool
