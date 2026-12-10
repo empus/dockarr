@@ -75,6 +75,8 @@ func TestRoleMatrix(t *testing.T) {
 		{"PUT", "/api/auth/password", map[string]string{}, "viewer"},
 		{"POST", "/api/requests/0/approve", nil, "operator"},
 		{"POST", "/api/requests/0/decline", nil, "operator"},
+		{"POST", "/api/requests/0/retry", nil, "operator"},
+		{"DELETE", "/api/requests/0", nil, "operator"},
 		{"POST", "/api/downloads/pause", map[string]string{}, "operator"},
 		{"POST", "/api/downloads/remove", map[string]string{}, "operator"},
 		{"POST", "/api/downloads/import", map[string]string{}, "operator"},

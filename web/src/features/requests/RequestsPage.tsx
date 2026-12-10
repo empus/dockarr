@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useDecideRequest, useRequests, type RequestFilter, type SeerrRequest } from '../../api/requests'
+import { useDecideRequest, useFailedRequest, useRequests, type RequestFilter, type SeerrRequest } from '../../api/requests'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge, type BadgeTone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -62,8 +62,10 @@ export function RequestsPage() {
   const seerr = useAppStates(['seerr'])?.[0]
   const { data, error, isFetching } = useRequests(filter, page + 1, seerr?.state === 'running')
   const decide = useDecideRequest()
+  const failed = useFailedRequest()
   const { canOperate } = useRole()
   const [declining, setDeclining] = useState<SeerrRequest | null>(null)
+  const [deleting, setDeleting] = useState<SeerrRequest | null>(null)
 
   if (seerr && seerr.state !== 'running')
     return (
@@ -101,10 +103,15 @@ export function RequestsPage() {
           }}
         />
       </div>
-      {!canOperate && <RoleNote>approve or decline requests</RoleNote>}
-      {decide.error && (
+      {!canOperate && <RoleNote>approve, decline or retry requests</RoleNote>}
+      {(decide.error ?? failed.error) && (
         <p role="alert" className="error">
-          {decide.error.message}
+          {(decide.error ?? failed.error)?.message}
+        </p>
+      )}
+      {failed.isSuccess && failed.variables.action === 'retry' && (
+        <p role="status" className="muted">
+          Sent again: Seerr asks Sonarr or Radarr to add and search for it.
         </p>
       )}
       {error ? (
@@ -118,7 +125,8 @@ export function RequestsPage() {
       ) : (
         <ul className={styles.list} aria-busy={isFetching}>
           {data.requests.map((r) => {
-            const busy = decide.isPending && decide.variables?.id === r.id
+            const busy =
+              (decide.isPending && decide.variables?.id === r.id) || (failed.isPending && failed.variables?.id === r.id)
             const m: [string, BadgeTone] | null = r.downloading ? ['Downloading', 'info'] : media[r.media]
             const [label, tone] = status[r.status]
             const details = {
@@ -182,6 +190,31 @@ export function RequestsPage() {
                       </Button>
                     </div>
                   )}
+                  {canOperate && r.status === 'failed' && (
+                    <div className={styles.actions}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Retry ${r.title}`}
+                        onClick={() => {
+                          decide.reset()
+                          failed.mutate({ id: r.id, action: 'retry' })
+                        }}
+                      >
+                        Retry
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Remove ${r.title}`}
+                        onClick={() => setDeleting(r)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </li>
             )
@@ -199,6 +232,22 @@ export function RequestsPage() {
         onClose={() => setDeclining(null)}
       >
         <p>{declining?.requestedBy || 'They'} can see it was declined in Seerr, and can ask for it again later.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!deleting}
+        title={`Remove the request for ${deleting?.title ?? ''}?`}
+        confirmLabel="Remove"
+        tone="warn"
+        onConfirm={() => {
+          decide.reset()
+          if (deleting) failed.mutate({ id: deleting.id, action: 'delete' })
+        }}
+        onClose={() => setDeleting(null)}
+      >
+        <p>
+          It's removed from Seerr. Anything already downloaded stays, and {deleting?.requestedBy || 'they'} can ask for
+          it again.
+        </p>
       </ConfirmDialog>
     </>
   )

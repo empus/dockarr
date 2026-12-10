@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -37,8 +38,8 @@ func fakeSeerr(t *testing.T) (*Client, *atomic.Int32, *[]string) {
 		case "GET /api/v1/tv/1399":
 			titleReads.Add(1)
 			w.Write([]byte(`{"name":"Game of Thrones","firstAirDate":"2011-04-17","posterPath":"/g.jpg"}`))
-		case "POST /api/v1/request/7/approve", "POST /api/v1/request/7/decline":
-			posts = append(posts, r.URL.Path)
+		case "POST /api/v1/request/7/approve", "POST /api/v1/request/7/decline", "POST /api/v1/request/7/retry", "DELETE /api/v1/request/7":
+			posts = append(posts, r.Method+" "+r.URL.Path)
 			w.Write([]byte(`{}`))
 		default:
 			http.Error(w, `{"message":"Request not found."}`, http.StatusNotFound)
@@ -83,10 +84,27 @@ func TestDecide(t *testing.T) {
 	if err := c.Decide(context.Background(), 7, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(*posts) != 2 || (*posts)[0] != "/api/v1/request/7/approve" || (*posts)[1] != "/api/v1/request/7/decline" {
+	if len(*posts) != 2 || (*posts)[0] != "POST /api/v1/request/7/approve" || (*posts)[1] != "POST /api/v1/request/7/decline" {
 		t.Errorf("posts = %v", *posts)
 	}
 	if err := c.Decide(context.Background(), 99, true); !errors.Is(err, ErrNotPending) {
+		t.Errorf("unknown request: %v", err)
+	}
+}
+
+func TestRetryAndDelete(t *testing.T) {
+	c, _, posts := fakeSeerr(t)
+	ctx := context.Background()
+	if err := c.Retry(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Delete(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"POST /api/v1/request/7/retry", "DELETE /api/v1/request/7"}; !slices.Equal(*posts, want) {
+		t.Errorf("calls = %v", *posts)
+	}
+	if err := c.Retry(ctx, 99); !errors.Is(err, ErrNoRequest) {
 		t.Errorf("unknown request: %v", err)
 	}
 }

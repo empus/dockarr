@@ -31,3 +31,17 @@ export function useDecideRequest() {
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   })
 }
+
+/** Sends a failed request to Sonarr or Radarr again, or removes it from Seerr. */
+export function useFailedRequest() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'retry' | 'delete' }) =>
+      unwrap(
+        action === 'retry'
+          ? api.POST('/api/requests/{id}/retry', { params: { path: { id } } })
+          : api.DELETE('/api/requests/{id}', { params: { path: { id } } }),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  })
+}

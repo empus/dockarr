@@ -187,6 +187,27 @@ func (c *Client) Decide(ctx context.Context, id int, approve bool) error {
 	return err
 }
 
+// ErrNoRequest means Seerr has no request with that ID any more.
+var ErrNoRequest = errors.New("that request isn't in Seerr any more")
+
+// Retry sends a failed request to Sonarr or Radarr again.
+func (c *Client) Retry(ctx context.Context, id int) error {
+	return gone(c.call(ctx, http.MethodPost, fmt.Sprintf("/request/%d/retry", id), nil))
+}
+
+// Delete removes a request from Seerr. What it already downloaded stays.
+func (c *Client) Delete(ctx context.Context, id int) error {
+	return gone(c.call(ctx, http.MethodDelete, fmt.Sprintf("/request/%d", id), nil))
+}
+
+func gone(err error) error {
+	var se *statusError
+	if errors.As(err, &se) && se.code == http.StatusNotFound {
+		return ErrNoRequest
+	}
+	return err
+}
+
 type statusError struct {
 	code int
 	msg  string

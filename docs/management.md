@@ -65,7 +65,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ![Requests waiting for approval](images/requests.png)
 
-**Requests** (`g r`, with Seerr on) lists what your Plex users asked for. **Approve** sends a request to Sonarr or Radarr; **Decline** asks first. An approved request shows **Downloading** while Seerr sees it downloading, and **Not in Plex yet** while it waits for Plex, for example when Radarr found the film already on the share and so never told Plex; [self-heal](reference.md#self-heal) asks Plex to scan that folder. It's on the phone's bottom bar, so you can approve from anywhere on your network.
+**Requests** (`g r`, with Seerr on) lists what your Plex users asked for. **Approve** sends a request to Sonarr or Radarr; **Decline** asks first. A failed request has **Retry**, which sends it again, and **Remove**, which deletes the request from Seerr (anything already downloaded stays). An approved request shows **Downloading** while Seerr sees it downloading, and **Not in Plex yet** while it waits for Plex, for example when Radarr found the film already on the share and so never told Plex; [self-heal](reference.md#self-heal) asks Plex to scan that folder. It's on the phone's bottom bar, so you can approve from anywhere on your network.
 
 ## Statistics
 
@@ -158,7 +158,7 @@ Everyone, whatever their role, manages their own appearance, password, passkeys 
 | Role | Can |
 |---|---|
 | **admin** | Everything, including Settings, the Stack, applying changes, updates, restores, DNS and domain, and users |
-| **operator** | Day-to-day work: approve or decline requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, read app logs, run checks, test indexers, check for updates and **Back up now** |
+| **operator** | Day-to-day work: approve, decline, retry or remove requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, read app logs, run checks, test indexers, check for updates and **Back up now** |
 | **viewer** | See every page except app logs (they can contain keys and addresses), but change nothing |
 
 Buttons and shortcuts a role can't use are hidden or greyed out, with a short note saying so. dockarr enforces the same rules on the server.

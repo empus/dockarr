@@ -12,7 +12,7 @@ import (
 )
 
 // registerRequests adds the Requests page: Seerr's requests, to approve or
-// decline from a phone.
+// decline from a phone, and failed ones to retry or remove.
 func (s *Server) registerRequests() {
 	tags := []string{"requests"}
 	errs := []int{404, 409, 502}
@@ -41,6 +41,25 @@ func (s *Server) registerRequests() {
 			return &struct{ Body struct{} }{}, requestsErr(s.Requests.Decide(ctx, in.ID, op.approve))
 		})
 	}
+
+	register(s, operator, huma.Operation{
+		OperationID: "retry-request", Method: http.MethodPost, Path: "/api/requests/{id}/retry", Tags: tags,
+		Summary: "Send a failed request to Sonarr or Radarr again", Errors: errs,
+	}, func(ctx context.Context, in *struct {
+		ID int `path:"id" minimum:"1"`
+	}) (*struct{ Body struct{} }, error) {
+		return &struct{ Body struct{} }{}, requestsErr(s.Requests.Retry(ctx, in.ID))
+	})
+
+	register(s, operator, huma.Operation{
+		OperationID: "delete-request", Method: http.MethodDelete, Path: "/api/requests/{id}", Tags: tags,
+		Summary:     "Remove a request from Seerr",
+		Description: "What it already downloaded stays; the person can ask for it again.", Errors: errs,
+	}, func(ctx context.Context, in *struct {
+		ID int `path:"id" minimum:"1"`
+	}) (*struct{ Body struct{} }, error) {
+		return &struct{ Body struct{} }{}, requestsErr(s.Requests.Delete(ctx, in.ID))
+	})
 }
 
 func requestsErr(err error) error {
@@ -49,7 +68,7 @@ func requestsErr(err error) error {
 		return nil
 	case errors.Is(err, wiring.ErrDisabled):
 		return huma.Error404NotFound("Seerr isn't turned on: turn it on in Settings → Services")
-	case errors.Is(err, requests.ErrNotPending):
+	case errors.Is(err, requests.ErrNotPending), errors.Is(err, requests.ErrNoRequest):
 		return huma.Error409Conflict(err.Error())
 	}
 	return huma.Error502BadGateway(err.Error())
