@@ -130,6 +130,12 @@
   color: var(--text);
 }
 
+@media (pointer: coarse) {
+  .toggle {
+    min-height: var(--control-h);
+  }
+}
+
 .tableWrap {
   max-height: 340px;
   overflow: auto;

@@ -91,6 +91,13 @@
   border-color: var(--line-hover);
 }
 
+@media (pointer: coarse) {
+  .chip {
+    min-height: 40px;
+    border-radius: 20px;
+  }
+}
+
 .all[aria-checked='true'] {
   background: var(--chip);
   color: var(--text);

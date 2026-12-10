@@ -204,7 +204,7 @@ In order. Each lands on its own branch with tests and docs.
 7. ✅ **Retry a failed download** from the Downloads page.
 8. ✅ **Encrypted backups on the share**, optional, with their own passphrase.
 9. ✅ **Phone install** (web app manifest and icons) and a mobile pass.
-10. **Screenshots** from demo data (`make screenshots`), in the README and docs.
+10. ✅ **Screenshots** from demo data (`make screenshots`), in the README and docs.
 
 Not doing: a separate review step (see section 5), a container shell (xterm.js), uPlot (charts are SVG), and the data-path diagram.
 

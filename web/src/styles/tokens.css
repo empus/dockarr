@@ -27,3 +27,11 @@
   --pad: 12px;
   --control-h: 30px;
 }
+
+/* A finger needs bigger targets than a mouse, whatever the density. */
+@media (pointer: coarse) {
+  :root,
+  [data-density='compact'] {
+    --control-h: 40px;
+  }
+}

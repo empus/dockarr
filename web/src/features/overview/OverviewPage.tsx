@@ -42,7 +42,9 @@ export function OverviewPage() {
   const attention = containers.filter(needsAttention)
   const listRef = useListNav<HTMLDivElement>()
   const setup = useSetup().data
-  const stepsLeft = setup ? setup.steps.filter((s) => !s.done).length : 0
+  // Steps for services that are off are skipped, not left to do.
+  const steps = setup?.steps.filter((s) => !s.skipped) ?? []
+  const stepsLeft = steps.filter((s) => !s.done).length
   const justFinished = useSearch({ from: '/' }).setup === 'done'
   const navigate = useNavigate({ from: '/' })
   const { warn, crit } = useBusyLevels()
@@ -102,7 +104,7 @@ export function OverviewPage() {
 
       {stepsLeft > 0 && (
         <p className={styles.setup}>
-          Setup isn't finished: {stepsLeft} of {setup?.steps.length} steps to go.{' '}
+          Setup isn't finished: {stepsLeft} of {steps.length} steps to go.{' '}
           <Link to="/settings">Continue setup</Link>
         </p>
       )}

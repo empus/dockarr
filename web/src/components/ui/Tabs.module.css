@@ -28,3 +28,9 @@
   border-bottom-color: var(--accent);
   color: var(--text);
 }
+
+@media (pointer: coarse) {
+  .tab {
+    min-height: 40px;
+  }
+}

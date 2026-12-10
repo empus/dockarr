@@ -1,4 +1,4 @@
-.PHONY: dev web build test check gen sqlc image lint-install
+.PHONY: dev web build test check gen sqlc image lint-install screenshots
 
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -34,6 +34,10 @@ gen:
 # Regenerate Go query code from internal/store/*/queries and schema.sql
 sqlc:
 	$(SQLC) generate
+
+# PNGs of the UI with fictional demo data into docs/images (no backend needed)
+screenshots:
+	cd web && npm ci && npm run build && npx playwright install chromium && node screenshots/screenshots.ts
 
 image:
 	docker build --build-arg VERSION=$(VERSION) -t dockarr:local .

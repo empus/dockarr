@@ -70,3 +70,9 @@
 .label {
   color: var(--text-2);
 }
+
+@media (pointer: coarse) {
+  .switch {
+    min-height: 40px;
+  }
+}

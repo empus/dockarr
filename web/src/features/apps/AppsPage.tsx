@@ -125,7 +125,7 @@ export function AppsPage() {
                     <th>Name</th>
                     <th className={styles.status}>Status</th>
                     <th>CPU</th>
-                    <th>Memory</th>
+                    <th className={styles.memory}>Memory</th>
                     <th className={styles.more}>Image</th>
                     <th className={styles.more}>Ports</th>
                     <th className={styles.open}>Open</th>
@@ -146,7 +146,7 @@ export function AppsPage() {
                         </td>
                         <td className={`muted ${styles.status}`}>{c.status}</td>
                         <td>{st ? formatPercent(st.cpu) : '—'}</td>
-                        <td>{st ? formatBytes(st.memUsed) : '—'}</td>
+                        <td className={styles.memory}>{st ? formatBytes(st.memUsed) : '—'}</td>
                         <td className={`muted ${styles.image} ${styles.more}`}>{c.image}</td>
                         <td className={`muted ${styles.more}`}>{c.ports.join(' ') || '—'}</td>
                         <td className={styles.open}>

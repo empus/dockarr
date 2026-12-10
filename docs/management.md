@@ -24,6 +24,8 @@ Passkeys let you sign in with Touch ID, Face ID, Windows Hello, your phone or a 
 - **Guided setup**, until every step is done: it walks through the steps in order, preparing the host, the VPN download path and the apps, with **Back** and **Continue**. The Overview shows a reminder until it's finished. **Guided setup** in the header walks through it again later; **Leave guided setup** goes back to the sections.
 - **Sections**, once setup is complete: the same steps listed under *This machine*, *Downloads*, *Library* and *Access & alerts*, each with its status light (a step whose services are off shows *off*). It opens on the first section that needs you (not done, or a failed check), or else Media share. A section has the same settings, actions and checks as its step, and links to the page that shows what it sets up (Storage, Backups, Stack).
 
+![Settings → Media share, with its live checks: a warning and the fixes on offer](images/settings.png)
+
 Each step:
 
 1. explains what it does,
@@ -174,6 +176,8 @@ Every page has a header with search (`⌘K`), how many apps are running (it link
 
 The landing page shows:
 
+![The Overview](images/overview.png)
+
 - **Headline:** "All systems nominal", or how many apps need attention (unhealthy, restarting, or dead), or "Docker is unreachable".
 - **Headline numbers:** running containers; the apps' CPU and memory, as a share of what Docker has (on a Mac, Docker Desktop's VM, which has only part of the machine); the whole machine's CPU and memory, everything running on it included; and the apps' network-in rate. CPU is always a percentage of all cores, so it never goes above 100%. `docker stats` counts each core as 100%, so its numbers are higher by the number of cores. A thin bar along each card's bottom shows how full it is. When CPU or memory stays at or above the busy level for 30 seconds, the card turns amber (80% by default) or red (95%); hover over it to see why. Short spikes don't change it. The levels are in Settings → Host, and Stack → Shared settings → General.
 - **Status cards**, two to a row on wide screens:
@@ -190,6 +194,8 @@ Stats refresh every 3 seconds over a live stream. The container list refreshes e
 ## Downloads
 
 The **Downloads** page (`g q`, *Queue* on a phone) shows what qBittorrent and SABnzbd are doing, live, with what Sonarr and Radarr say each download is. It appears while any of the four is on, and shows only what's turned on. The header has the total download and upload speed.
+
+![Downloads: active downloads, one waiting for a manual import, and a failed one](images/downloads.png)
 
 - **Active** (`a`): every download in progress, newest first, and finished ones Sonarr or Radarr hasn't imported yet. Each has the show and episode (or season pack) or the film, its quality, the release name, which app sent it and which client has it; a progress bar; the percentage, size, speed and time left; and where it comes from: the indexer (from Sonarr or Radarr), the torrent's tracker, its seeds and peers, and whether it goes through the VPN. Why it's stuck shows under it: a stalled torrent, or Sonarr's or Radarr's reason for not importing (e.g. *Not an upgrade*). Downloads no app sent are marked *Manual*. With both clients on, **All**, **Torrents** or **Usenet** narrows the list.
 - **Seeding** (`s`): finished torrents still in qBittorrent, with size, ratio, uploaded, upload speed, how long they've seeded and the tracker. A torrent Sonarr or Radarr grabbed shows the show and episode or the film it is, from their last 1,000 grabs each.
@@ -212,6 +218,8 @@ Times left are the clients' own estimates: a stalled torrent has none, and SABnz
 ## Statistics
 
 With Tautulli turned on, the **Statistics** page (`g c`) shows what's been watched on Plex. Everything comes from Tautulli's history, read with the API key dockarr gives Tautulli through its environment (`TAUTULLI_API_KEY`), so there's nothing to set up. Tautulli records plays from the moment it starts watching Plex, so the page says since when it has been collecting.
+
+![Statistics over 7 days](images/statistics.png)
 
 - **Range:** 7, 30 or 90 days, a year, all time, or **Custom** (`d`): pick a first and last day on the calendar (arrow keys move by day and week, Page Up and Page Down by month). Days and hours are in your browser's time zone. Long ranges chart weeks (over three months) or months (over two years) instead of days.
 - **Plays or watch time** (`t`): what every chart measures. Watch time leaves out pauses.
@@ -244,6 +252,8 @@ Each section shows only when its app is on and has the item. An app that can't b
 
 **Requests** (`g r`, shown while Seerr is on) lists what your Plex users asked for in Seerr, newest first, with each title's poster, who asked and when, and for a series which seasons. It opens on the ones **Waiting** for approval; **All**, **Downloading**, **Available** and **Failed** show the rest. **Approve** sends one to Sonarr or Radarr as Seerr does; **Decline** asks first. Made for a phone: it's on the bottom bar.
 
+![Requests waiting for approval](images/requests.png)
+
 Click a poster or title to see its [details](#media-details), even before it's approved.
 
 New requests are also sent to your Discord and Pushover by Seerr itself, with Seerr's links (Settings → Notifications), along with when one is approved automatically, becomes available or fails.
@@ -266,6 +276,8 @@ dockarr reads the share's usage once a minute inside an app that uses it (Sonarr
 ## Backups
 
 **Backups** (`g b`; on a phone, through Search) keeps a copy of every app's data and dockarr's own database.
+
+![Backups](images/backups.png)
 
 - **Daily**, at 4am by default: each app is stopped for the moment its folder is read, so its databases are consistent, then started again. An app other apps share the network of (gluetun) is read while it runs. dockarr's database is copied while it runs.
 - **What's left out:** caches, logs and artwork the apps download again (Plex's *Metadata* and *Media*, Sonarr's and Radarr's *MediaCover*, the apps' own *Backups* folders).
@@ -317,7 +329,7 @@ Each problem is sent once while it lasts, not every minute. Turn on **Also tell 
 ## Apps
 
 - **Apps** lists every container with status, CPU, memory, image and published ports. The icons in the **Open** column, at the right of the table, open the app's web UI in a new tab: ↗ at its port, the padlock at its HTTPS name, and the globe at its public address, when it has them.
-- **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text too (the light still shows it). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
+- **Table** or **Cards** (`v`, remembered per browser): on narrower screens the table leaves out image and ports, and on a phone the status text and memory too (the light still shows the status). Cards show everything, with live CPU and memory graphs, and never need sideways scrolling.
 - Press `/` to filter by name or image, and `Esc` to clear the filter.
 - **Check for updates** (`c`) looks for newer versions now; apps with one are marked *update*.
 
@@ -330,6 +342,8 @@ dockarr pins every app to an exact version. Every 12 hours (and with **Check for
 Nothing updates by itself. On the app's page, **Update to …** (`u`) backs up its data, moves it to the new version and recreates it; a version whose first number changes is flagged, since that usually means bigger changes. **Roll back** (`b`) undoes the last update. When a later dockarr pins a newer version than the one you updated to, dockarr's wins.
 
 Selecting an app opens its detail page:
+
+![Sonarr's page: live logs, resources and an update waiting](images/app.png)
 
 | Tab | Contents |
 |---|---|
@@ -370,6 +384,8 @@ Start, stop and restart work on any container. qBittorrent (and SABnzbd, when yo
 Changes are saved as you make them, but **nothing happens to running containers until you apply**.
 
 ### Review and apply
+
+![Review changes: an update to Bazarr and its compose.yaml diff](images/stack.png)
 
 - The header shows how many changes are pending. **Review & apply** (`a`) shows each change (add, update, remove, or secrets only), anything that needs fixing first, and the exact `compose.yaml` diff. Secret values are never shown in the diff.
 - **Connect apps** (`w`) appears when settings changed that make no compose change (see [App wiring](#app-wiring)); the header then says *settings to send*.
@@ -418,6 +434,8 @@ Checks run when you press **Run checks**, and after each action. One setup task 
 
 Press `?` anywhere to see the shortcuts active on the current screen. Every shortcut has a clickable equivalent. These work on every page:
 
+![The command palette over the Overview](images/palette.png)
+
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, change preferences, sign out |
@@ -435,7 +453,7 @@ Page-specific keys (lists, tabs, actions) are shown on their buttons and in tool
 **Account** (`g u`, or the account menu) has four panels:
 
 - **Appearance**, saved per browser:
-  - **Mode:** *System*, *Light* or *Dark* (the default). *System* follows your device's setting. `L` or the account menu switches between light and dark.
+  - **Mode:** *System*, *Light* or *Dark* (the default; [light](images/overview-light.png)). *System* follows your device's setting. `L` or the account menu switches between light and dark.
   - **Theme:** dockarr (graphite and orange, the default), Nord, Solarized, Dracula or Gruvbox. Each card previews the theme in the current mode, and each theme has a light and a dark version. The command palette can switch themes too.
   - **Density:** *Comfortable* or *Compact*. Compact tightens spacing and type so more fits on screen.
   - **Sidebar:** expanded, or icons only.
@@ -445,13 +463,17 @@ Page-specific keys (lists, tabs, actions) are shown on their buttons and in tool
 
 ## On a phone
 
-On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Queue, Stats, Requests, Settings, Search; the pages whose services are off are left out, and Storage, Backups and Stack are reached through Search), the header keeps only the app count and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile.
+On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Queue, Stats, Requests, Settings, Search; the pages whose services are off are left out, and Storage, Backups and Stack are reached through Search), the header keeps only the app count and the account menu, and tiles and tables reflow to fit, so pages don't scroll sideways. Everything available on desktop works on mobile. Buttons, tabs and switches are at least 40 pixels tall on touch screens, so they're easy to tap.
+
+<p><img src="images/overview-phone.png" width="240" alt="Overview on a phone"> <img src="images/downloads-phone.png" width="240" alt="Downloads on a phone"> <img src="images/settings-phone.png" width="240" alt="Settings → VPN on a phone"></p>
 
 **Add it to your home screen** to open dockarr like an app, full screen with its own icon: on an iPhone or iPad, Safari → Share → **Add to Home Screen**; on Android, Chrome's menu → **Install app** (or **Add to Home screen**). It's the same web page, not an App Store app, and it needs your phone to reach dockarr as usual (your network or VPN). Android installs it properly only over HTTPS (dockarr's name on your [domain](#domain)); at `http://<ip>:8484` it adds a bookmark instead.
 
 - **Settings:** a menu at the top picks the step or section (with its status light), and DNS records show as stacked blocks instead of a table.
 - **Statistics:** the range buttons share the full width evenly; **Custom** and *Plays*/*Watch time* share the row below.
 - **Apps:** see *Table* or *Cards* above; on an app's page, resources and container details come first.
+- **Backups:** each app's row stacks its name, latest backup, size and buttons instead of a table.
+- **Downloads → Wanted:** the table scrolls sideways inside its box when it doesn't fit.
 - **Key hints:** on touch-only devices (phones and tablets with no mouse) the keyboard shortcut hints are hidden.
 
 ## Lost the admin password

@@ -93,7 +93,7 @@ export function RequestsPage() {
             }
             return (
               <li key={r.id} className={styles.item}>
-                <MediaButton {...details} decorative>
+                <MediaButton {...details} decorative className={styles.cover}>
                   <PosterEye>
                     {r.poster ? (
                       <img className={styles.poster} src={poster(r.poster)} alt="" loading="lazy" />
