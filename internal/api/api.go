@@ -59,6 +59,9 @@ type Server struct {
 	api     huma.API
 	mux     *http.ServeMux
 	limiter *auth.Limiter
+	// starts throttles unauthenticated passkey sign-in starts per IP, so one
+	// client can't fill the pending ceremonies and lock everyone else out.
+	starts *auth.Limiter
 	// tautulli reads the Statistics page's data.
 	tautulli *tautulli.Client
 	// media gathers an item's details from every app.
@@ -76,7 +79,7 @@ func init() {
 
 // New builds the router and registers every route.
 func New(d Deps) *Server {
-	s := &Server{Deps: d, mux: http.NewServeMux(), limiter: auth.NewLimiter(5, 15*time.Minute)}
+	s := &Server{Deps: d, mux: http.NewServeMux(), limiter: auth.NewLimiter(5, 15*time.Minute), starts: auth.NewLimiter(20, time.Minute)}
 
 	cfg := huma.DefaultConfig("dockarr API", d.Version)
 	cfg.OpenAPIPath = "/api/openapi"

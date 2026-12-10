@@ -19,6 +19,7 @@ import (
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/plex"
 	"github.com/empus/dockarr/internal/registry"
+	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
@@ -152,7 +153,7 @@ type Service struct {
 func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *wiring.Wirer) *Service {
 	s := &Service{
 		store: st, stack: stk, docker: d, machine: m, wirer: wr,
-		http:          &http.Client{Timeout: 15 * time.Second},
+		http:          safehttp.Client(15 * time.Second),
 		TraceURL:      "https://www.cloudflare.com/cdn-cgi/trace",
 		CloudflareAPI: cloudflare.API,
 		PlexTV:        plex.TV,
@@ -161,7 +162,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		results:       map[string]Step{},
 	}
 	s.notifier = notify.Client{HTTP: s.http, DiscordAPI: notify.DiscordAPI, PushoverAPI: notify.PushoverAPI}
-	s.registry = registry.Client{HTTP: &http.Client{Timeout: 30 * time.Second}}
+	s.registry = registry.Client{HTTP: safehttp.Client(30 * time.Second)}
 	s.steps = []stepDef{
 		{"services", "Services", s.checkServices, nil, nil},
 		{"host", "Host", s.checkHost, nil, nil},

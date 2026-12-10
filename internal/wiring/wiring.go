@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/stack"
 )
 
@@ -74,7 +75,7 @@ type Wirer struct {
 
 // New returns a Wirer for the stack.
 func New(stk *stack.Manager, d host.Docker) *Wirer {
-	return &Wirer{Stack: stk, Docker: d, HTTP: &http.Client{Timeout: 30 * time.Second},
+	return &Wirer{Stack: stk, Docker: d, HTTP: safehttp.Client(30 * time.Second),
 		HostAddr: HostAddr(), Ready: 2 * time.Minute, Wait: 2 * time.Second}
 }
 

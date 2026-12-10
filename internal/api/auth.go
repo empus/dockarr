@@ -26,7 +26,15 @@ const (
 type (
 	ctxKey        struct{}
 	remoteAddrKey struct{}
+	forwardedKey  struct{}
 )
+
+// forwarded is what Traefik says about the client: proxyHeader carries the
+// key that proves the request came through dockarr's Traefik, and Traefik
+// sets X-Real-Ip to the client's address (it replaces any the client sent).
+type forwarded struct{ key, ip string }
+
+const proxyHeader = "X-Dockarr-Proxy"
 
 // UserInfo is the public view of an account.
 type UserInfo struct {
@@ -110,7 +118,7 @@ func (s *Server) registerAuth() {
 		} else if n > 0 {
 			return nil, huma.Error409Conflict("setup has already been completed")
 		}
-		ip := clientIP(ctx)
+		ip := s.clientIP(ctx)
 		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many attempts, try again later")
 		}
@@ -139,7 +147,7 @@ func (s *Server) registerAuth() {
 		OperationID: "auth-login", Method: http.MethodPost, Path: "/api/auth/login", Tags: tags,
 		Summary: "Sign in", Errors: []int{401, 429},
 	}, func(ctx context.Context, in *credentials) (*sessionOutput, error) {
-		ip := clientIP(ctx)
+		ip := s.clientIP(ctx)
 		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}
@@ -183,7 +191,7 @@ func (s *Server) registerAccount() {
 		DefaultStatus: http.StatusNoContent, Errors: []int{403, 429},
 	}, func(ctx context.Context, in *passwordInput) (*struct{}, error) {
 		u, _ := userFrom(ctx)
-		ip := clientIP(ctx)
+		ip := s.clientIP(ctx)
 		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}
@@ -254,6 +262,9 @@ func (s *Server) lookupUser(ctx context.Context, c *http.Cookie) (store.User, bo
 // sessionMiddleware attaches the signed-in user and enforces secured operations.
 func (s *Server) sessionMiddleware(ctx huma.Context, next func(huma.Context)) {
 	ctx = huma.WithValue(ctx, remoteAddrKey{}, ctx.RemoteAddr())
+	if k := ctx.Header(proxyHeader); k != "" {
+		ctx = huma.WithValue(ctx, forwardedKey{}, forwarded{k, ctx.Header("X-Real-Ip")})
+	}
 	c, _ := huma.ReadCookie(ctx, sessionCookie)
 	if u, ok := s.lookupUser(ctx.Context(), c); ok {
 		ctx = huma.WithValue(ctx, ctxKey{}, u)
@@ -284,9 +295,21 @@ func userFrom(ctx context.Context) (store.User, bool) {
 	return u, ok
 }
 
-// clientIP is the remote IP without port. X-Forwarded-For is deliberately
-// ignored, since anyone can send it. Behind Traefik every browser shares its IP.
-func clientIP(ctx context.Context) string {
+// clientIP is the client's IP, for throttling sign-ins. Through dockarr's
+// Traefik (it sends the stack's proxy key) that's the address Traefik saw;
+// otherwise the remote IP without port. X-Forwarded-For alone is ignored,
+// since anyone can send it.
+func (s *Server) clientIP(ctx context.Context) string {
+	if f, ok := ctx.Value(forwardedKey{}).(forwarded); ok && s.Stack != nil {
+		if ip := net.ParseIP(f.ip); ip != nil {
+			if cfg, err := s.Stack.Config(ctx); err == nil && cfg.Services["traefik"] != nil {
+				key := cfg.Services["traefik"].Values["proxy_key"]
+				if key != "" && subtle.ConstantTimeCompare([]byte(f.key), []byte(key)) == 1 {
+					return ip.String()
+				}
+			}
+		}
+	}
 	if r, ok := ctx.Value(remoteAddrKey{}).(string); ok {
 		if host, _, err := net.SplitHostPort(r); err == nil {
 			return host
