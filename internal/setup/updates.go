@@ -3,6 +3,7 @@ package setup
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -93,6 +94,11 @@ func (s *Service) Updates(ctx context.Context) Updates {
 	return out
 }
 
+// checkWithin is how long one app's check may take: LinuxServer's images
+// have thousands of tags, listed a page at a time, and the registry may ask
+// dockarr to wait between pages.
+const checkWithin = 3 * time.Minute
+
 // CheckUpdates reads each app's tags from its registry, keeps what's newer,
 // and sends a notification for each version it hasn't sent before.
 func (s *Service) CheckUpdates(ctx context.Context) Updates {
@@ -118,10 +124,13 @@ func (s *Service) CheckUpdates(ctx context.Context) Updates {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			cctx, cancel := context.WithTimeout(ctx, time.Minute)
+			cctx, cancel := context.WithTimeout(ctx, checkWithin)
 			defer cancel()
 			current := stack.TagOf(mf, e.cfg.Services[mf.ID], arch)
 			tags, err := s.registry.Tags(cctx, mf.Image)
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				err = fmt.Errorf("its registry took over %s to list the versions", checkWithin)
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

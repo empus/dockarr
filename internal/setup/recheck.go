@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/empus/dockarr/internal/notify"
@@ -67,21 +69,30 @@ func (s *Service) RecheckAfterUpgrade(ctx context.Context) {
 // being set up has its own list in Settings, so it records nothing.
 func (s *Service) checkEvents(ctx context.Context, d *stepDef, checks []Check) {
 	var open []store.Event
+	var labels []string // "Step: Check: " of each failed check
 	if s.setting(ctx, doneKey(d.id)) == "true" {
 		for _, c := range checks {
 			if c.Status == Fail {
-				open = append(open, store.Event{App: "Settings", Kind: store.EventProblem,
-					Message: d.title + ": " + c.Label + ": " + c.Detail})
+				label := d.title + ": " + c.Label + ": "
+				labels = append(labels, label)
+				open = append(open, store.Event{App: "Settings", Kind: store.EventProblem, Message: label + c.Detail})
 			}
 		}
 	}
-	opened, _, err := s.store.SyncEvents(ctx, "checks/"+d.id, open, 6*time.Hour)
+	opened, closed, err := s.store.SyncEvents(ctx, "checks/"+d.id, open, 6*time.Hour)
 	if err != nil {
 		slog.Warn("failed checks not stored", "step", d.id, "err", err)
 		return
 	}
+	// A check that was already failing and now says something else (a
+	// count changed, a new version words it differently) isn't news.
+	still := func(e store.Event) bool {
+		return slices.ContainsFunc(labels, func(l string) bool {
+			return strings.HasPrefix(e.Message, l) && slices.ContainsFunc(closed, func(c store.Event) bool { return strings.HasPrefix(c.Message, l) })
+		})
+	}
 	for _, e := range opened {
-		if e.Count == 1 {
+		if e.Count == 1 && !still(e) {
 			m := notify.Message{Kind: notify.Problem, Title: "Settings → " + d.title, Text: e.Message}
 			if err := s.Notify(ctx, m); err != nil {
 				slog.Warn("notification not sent", "err", err)
