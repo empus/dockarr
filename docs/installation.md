@@ -120,6 +120,8 @@ On Linux with the release image, use **Update dockarr…** on the Apps page when
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
+Run it from any folder, as the same or another user: it finds the checkout dockarr was installed from (on Linux from the running container, on a Mac from its login item) and updates that. If dockarr is installed but not from a checkout it can read, it stops and asks for `--dir`.
+
 Either way only dockarr restarts; the media stack keeps running. Your data is kept, and the database is migrated on start. If the new version changes how the stack is defined, the Stack page shows the change for you to apply. dockarr never applies it on its own.
 
 **Going back to an earlier version:** `… | bash -s -- --ref vX.Y.Z`. If the newer version changed the database, the older one won't start on it. Restore a copy of `/opt/dockarr` from before the upgrade.
@@ -169,7 +171,7 @@ Pass them after `bash -s --`, for example `curl -fsSL …/install.sh | bash -s -
 | `--ref vX.Y.Z` | Install that version, newer or older. A branch name builds from source |
 | `--build` | Build from source instead of downloading the image (Linux). Remembered for upgrades until you pass `--ref vX.Y.Z` |
 | `--data DIR` | dockarr's data folder (default `/opt/dockarr`, or `~/dockarr-data` on a Mac) |
-| `--dir DIR` | Where the source goes (default `~/dockarr`) |
+| `--dir DIR` | Where the source goes (default: the checkout the installed dockarr runs from, or `~/dockarr`) |
 | `--yes` | Don't ask before going ahead |
 | `--verbose` | Show every command's output |
 | `--uninstall` | Remove dockarr (see [Uninstall](#uninstall)) |

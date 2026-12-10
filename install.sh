@@ -13,7 +13,9 @@ set -euo pipefail
 REPO_URL="${DOCKARR_REPO:-https://github.com/empus/dockarr.git}"
 IMAGE_REPO="${DOCKARR_IMAGE_REPO:-ghcr.io/empus/dockarr}"
 REF="${DOCKARR_REF:-}"
-SRC="${DOCKARR_SRC:-$HOME/dockarr}"
+SRC="${DOCKARR_SRC:-}" SRC_GIVEN=0
+[ -z "$SRC" ] || SRC_GIVEN=1
+SRC=${SRC:-$HOME/dockarr}
 DATA="${DOCKARR_HOME:-}"
 YES=0 VERBOSE=0 BUILD=0 BUILD_WHY="" STICKY=0 ACTION=install
 PORT=8484
@@ -27,7 +29,8 @@ Usage: install.sh [options]
 
   --ref REF      Version (vX.Y.Z) or branch to install (default: the newest release)
   --build        Build from source instead of downloading the image (Linux)
-  --dir DIR      Where the source goes (default: ~/dockarr)
+  --dir DIR      Where the source goes (default: where the installed dockarr
+                 came from, or ~/dockarr)
   --data DIR     Where dockarr keeps its data (default: /opt/dockarr on Linux,
                  ~/dockarr-data on macOS)
   --yes          Don't ask before going ahead
@@ -260,7 +263,7 @@ confirm_plan() {
 # Asks for the sudo password once, then keeps it fresh until the end, so no
 # prompt ever lands in the middle of a step.
 sudo_init() {
-	[ "$(id -u)" != 0 ] || return 0
+	[ "$(id -u)" != 0 ] && [ -z "$KEEP_PID" ] || return 0
 	have sudo || die "Run this as root, or install sudo first."
 	if ! sudo -n true 2>/dev/null; then
 		(: </dev/tty) 2>/dev/null || die "sudo needs a password, and there's no terminal to ask on."
@@ -468,8 +471,27 @@ decide_build() {
 	[ -z "$why" ] || BUILD=1 BUILD_WHY=$why
 }
 
+# An upgrade uses the checkout the running dockarr was started from, read
+# from its compose label, wherever it is and whoever runs this. A dockarr
+# container that didn't come from a checkout stops here, rather than a second
+# copy being set up next to it.
+linux_find_source() {
+	[ "$SRC_GIVEN" = 0 ] && have docker || return 0
+	local f='{{index .Config.Labels "com.docker.compose.project.working_dir"}}' dir
+	if ! docker version >/dev/null 2>&1; then
+		as_root true 2>/dev/null || sudo_init
+	fi
+	dir=$(docker inspect -f "$f" dockarr 2>/dev/null || as_root docker inspect -f "$f" dockarr 2>/dev/null) || return 0
+	if [ "${dir##*/}" = deploy ] && [ -f "$dir/compose.yaml" ] && [ -d "${dir%/deploy}/.git" ]; then
+		SRC=${dir%/deploy}
+		return 0
+	fi
+	die "dockarr is installed${dir:+ from $dir}, but that isn't a dockarr checkout this script can read. Run it again with --dir and the folder you installed dockarr from."
+}
+
 linux_install() {
 	[ "$(id -u)" = 0 ] || have sudo || die "Run this as root, or install sudo first."
+	linux_find_source
 	local c
 	for c in git curl; do have "$c" || PKGS+=("$c"); done
 	[ ${#PKGS[@]} = 0 ] || have apt-get || die "Please install ${PKGS[*]}, then run this again."
@@ -555,6 +577,7 @@ linux_install() {
 }
 
 linux_uninstall() {
+	linux_find_source
 	[ -f "$SRC/deploy/compose.yaml" ] || die "No dockarr source in $SRC (use --dir)."
 	linux_data_dir
 	header uninstaller
@@ -583,6 +606,17 @@ mac_plist() { echo "$HOME/Library/LaunchAgents/$LABEL.plist"; }
 # The data folder is kept in the login item, so upgrades keep using it.
 # PlistBuddy prints "File Doesn't Exist" on stdout, so only read a plist that
 # exists, and ignore anything that isn't an absolute path.
+# The checkout the login item runs dockarr from, unless --dir says otherwise.
+mac_find_source() {
+	[ "$SRC_GIVEN" = 0 ] && [ -f "$(mac_plist)" ] || return 0
+	local bin
+	bin=$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:3' "$(mac_plist)" 2>/dev/null) || true
+	case "$bin" in
+		*/bin/dockarr) [ -d "${bin%/bin/dockarr}/.git" ] && { SRC=${bin%/bin/dockarr}; return 0; } ;;
+	esac
+	die "dockarr's login item runs ${bin:-something} that isn't in a dockarr checkout. Run this again with --dir and the folder you installed dockarr from."
+}
+
 mac_data_dir() {
 	[ -n "$DATA" ] && return
 	[ ! -f "$(mac_plist)" ] || DATA=$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DOCKARR_CONFIG_DIR' "$(mac_plist)" 2>/dev/null || true)
@@ -645,6 +679,7 @@ EOF
 
 mac_install() {
 	[ "$(id -u)" != 0 ] || die "On macOS, run this as your own user, not with sudo."
+	mac_find_source
 	mac_data_dir
 	brew_path
 	# Docker Desktop's CLI may not be linked into /usr/local/bin yet.
@@ -694,6 +729,7 @@ mac_install() {
 }
 
 mac_uninstall() {
+	mac_find_source
 	mac_data_dir
 	header uninstaller
 	STEP_N=1
@@ -723,7 +759,7 @@ main() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--ref) REF=${2:?--ref needs a value}; shift ;;
-			--dir) SRC=${2:?--dir needs a value}; shift ;;
+			--dir) SRC=${2:?--dir needs a value} SRC_GIVEN=1; shift ;;
 			--data) DATA=${2:?--data needs a value}; shift ;;
 			--build) BUILD=1 STICKY=1 ;;
 			--yes | -y) YES=1 ;;
