@@ -28,7 +28,7 @@ Your media can be **on a NAS** (dockarr mounts its share, over NFS or SMB) or **
 The installer sets up Docker itself on Debian, Ubuntu and their derivatives. The Settings → Host step checks the CPU, memory and free space against these numbers.
 
 - **On Proxmox**, use a full VM rather than an LXC container: Docker and NFS mounts inside unprivileged LXC containers are fragile. For the scratch disk, set `discard=on`, `ssd=1`, `iothread=1` and `backup=0`.
-- **Ports:** dockarr uses 8484. With a domain, Traefik needs 80 and 443. Plex in the stack uses 32400, and Live TV uses 8000, 9191, 1935, 8554 and 8888. Every app's web UI port is in Stack. If another program already uses one, Settings → Host says which and **Use free ports** moves the stack's to free ones, and dockarr won't start an app on a port that's taken.
+- **Ports:** dockarr uses 8484. With a domain, Traefik needs 80 and 443. Plex in the stack uses 32400, and Live TV uses 8000, 9191, 1935, 8554 and 8888. Every app's web UI port is in Stack. If another program already uses one, Settings → Host says which and **Use free ports** moves the stack's to free ones, and dockarr won't start an app on a port that's taken. Likewise for container names: if you already run, say, a container named `plex`, **Rename ours** gives the stack's another name.
 - **On a Mac:** macOS 14 or later (Apple silicon or Intel), an administrator account, and at least 6 GB of memory for Docker Desktop (Settings → Resources).
 
 ## Install on Linux

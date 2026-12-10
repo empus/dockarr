@@ -145,7 +145,7 @@ export const plex: Schemas['PlexState'] = {
   user: 'alex',
   choice: 'stack',
   stackOn: true,
-  servers: [{ id: 'stack', name: 'dockarr', address: '192.0.2.10', port: 32400, online: true }],
+  servers: [{ id: 'stack', name: 'dockarr', address: '192.0.2.10', port: 32400, online: true, here: true }],
 }
 
 const apps = ['dockarr', 'qbittorrent', 'sabnzbd', 'prowlarr', 'radarr', 'sonarr', 'plex', 'bazarr', 'seerr', 'tautulli']

@@ -468,3 +468,42 @@ func TestScratchUsenetFolder(t *testing.T) {
 		t.Fatalf("made %q", made)
 	}
 }
+
+// A container outside the stack with a stack app's name is reported, never
+// touched, and Rename ours gives the stack's a free name.
+func TestNameClashes(t *testing.T) {
+	ctx := context.Background()
+	ps := "sonarr\tmedia\tlinuxserver/sonarr\texited\ndockarr-sonarr\t\tbusybox\trunning\nradarr\tdockarr-stack\tlscr.io/linuxserver/radarr\trunning\n"
+	d := &fakeDocker{other: func(args []string) (string, error) {
+		if args[0] == "ps" && args[1] == "--all" {
+			return ps, nil
+		}
+		return "", nil
+	}}
+	s := newService(t, d)
+	c := s.namesCheck(ctx, nil)
+	if c.Status != Fail || c.Fix != "rename" || !strings.Contains(c.Detail, "Sonarr's name is taken by sonarr (from compose project media, image linuxserver/sonarr, exited); dockarr-sonarr-2 is free") || strings.Contains(c.Detail, "Radarr") {
+		t.Fatalf("names = %+v", c)
+	}
+	if err := s.clashError(ctx, []string{"sonarr"}); err == nil || !strings.Contains(err.Error(), "Rename ours") {
+		t.Errorf("preflight: %v", err)
+	}
+	if err := s.renameContainers(ctx, io.Discard, nil, Input{}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := s.stack.Config(ctx)
+	if got := cfg.Services["sonarr"].Values["container_name"]; got != "dockarr-sonarr-2" {
+		t.Errorf("renamed to %q", got)
+	}
+	if c := s.namesCheck(ctx, nil); c.Status != OK {
+		t.Errorf("after renaming: %+v", c)
+	}
+	e, _ := s.env(ctx)
+	if h := s.plexHere(ctx, e); h != nil {
+		t.Errorf("found Plex in %+v", h)
+	}
+	ps = "my-plex\tmedia\tplexinc/pms-docker:latest\texited\n"
+	if h := s.plexHere(ctx, e); h == nil || h.Name != "my-plex" || h.Clash || h.Project != "media" {
+		t.Errorf("Plex here = %+v", h)
+	}
+}

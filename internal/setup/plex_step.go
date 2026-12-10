@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/plex"
+	"github.com/empus/dockarr/internal/stack"
 	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/tautulli"
 )
@@ -54,6 +55,17 @@ type PlexServer struct {
 	Address string `json:"address" doc:"Its address on your network, empty if Plex doesn't know one"`
 	Port    int    `json:"port"`
 	Online  bool   `json:"online"`
+	// Here: its address is this machine's.
+	Here bool `json:"here" doc:"It runs on this machine"`
+}
+
+// PlexHere is a Plex container on this machine that isn't the stack's.
+type PlexHere struct {
+	Name    string `json:"name"`
+	Project string `json:"project,omitempty" doc:"Its compose project, if any"`
+	State   string `json:"state"`
+	// Clash: it has the stack's Plex container name, so the stack's can't start.
+	Clash bool `json:"clash" doc:"It has the name the stack's Plex would use"`
 }
 
 // PlexState is the Plex step's account and server choice.
@@ -63,6 +75,7 @@ type PlexState struct {
 	Servers  []PlexServer `json:"servers"`
 	Choice   string       `json:"choice" doc:"The server in use: a server ID, \"stack\", or empty"`
 	StackOn  bool         `json:"stackOn" doc:"Plex Media Server is turned on in the stack"`
+	Here     *PlexHere    `json:"here,omitempty" doc:"A Plex container on this machine that isn't the stack's"`
 	Error    string       `json:"error,omitempty"`
 }
 
@@ -107,6 +120,7 @@ func (s *Service) Plex(ctx context.Context) (PlexState, error) {
 	if st.StackOn && e.global("plex_host") != "" {
 		st.Choice = inStack
 	}
+	st.Here = s.plexHere(ctx, e)
 	token := e.global("plex_token")
 	if token == "" {
 		return st, nil
@@ -133,12 +147,36 @@ func (s *Service) Plex(ctx context.Context) (PlexState, error) {
 			continue
 		}
 		c, _ := sv.LAN()
-		st.Servers = append(st.Servers, PlexServer{ID: sv.ID, Name: sv.Name, Address: c.Address, Port: c.Port, Online: sv.Presence})
+		here := c.Address != "" && c.Address == e.global("lan_ip")
+		st.Servers = append(st.Servers, PlexServer{ID: sv.ID, Name: sv.Name, Address: c.Address, Port: c.Port, Online: sv.Presence, Here: here})
 		if st.Choice == "" && c.Address != "" && c.Address == e.global("plex_host") {
 			st.Choice = sv.ID
 		}
 	}
 	return st, nil
+}
+
+// plexHere finds a Plex container on this machine that isn't the stack's:
+// one with the stack's Plex container name, else one running a Plex image.
+func (s *Service) plexHere(ctx context.Context, e *env) *PlexHere {
+	others, err := s.otherContainers(ctx, nil)
+	if err != nil {
+		return nil
+	}
+	mf, _ := s.stack.Catalog().Get("plex")
+	name := stack.ContainerNameOf(mf, e.cfg)
+	i := slices.IndexFunc(others, func(o otherContainer) bool { return o.Name == name })
+	if i < 0 {
+		i = slices.IndexFunc(others, func(o otherContainer) bool {
+			img := strings.ToLower(o.Image)
+			return strings.Contains(img, "pms-docker") || strings.Contains(img, "/plex:") || strings.HasSuffix(img, "/plex")
+		})
+	}
+	if i < 0 {
+		return nil
+	}
+	o := others[i]
+	return &PlexHere{Name: o.Name, Project: o.Project, State: o.State, Clash: o.Name == name}
 }
 
 // plexSignIn waits for the user to approve the PIN, then keeps the token.

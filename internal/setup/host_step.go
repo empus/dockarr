@@ -60,8 +60,8 @@ func (s *Service) checkHost(ctx context.Context, w io.Writer, e *env) []Check {
 	}
 
 	// Published ports bind on the machine itself (the Mac with Docker Desktop).
-	ports := s.portsCheck(ctx, w)
-	return append(out, disk, ports, s.clockCheck(ctx))
+	ports, names := s.portsCheck(ctx, w), s.namesCheck(ctx, w)
+	return append(out, disk, ports, names, s.clockCheck(ctx))
 }
 
 func (s *Service) platformCheck(dockerOS string) Check {

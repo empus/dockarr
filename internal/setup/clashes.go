@@ -3,6 +3,7 @@ package setup
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -14,9 +15,11 @@ import (
 )
 
 // A stack service can't start when something outside the stack already
-// uses what it needs on this machine: a host port. These find those clashes
-// for the Host step's checks and before every apply, so they're explained
-// instead of failing inside docker compose.
+// uses what it needs on this machine: a host port, or its container's name.
+// These find those clashes for the Host step's checks and before every
+// apply, so they're explained instead of failing inside docker compose.
+// dockarr never changes the other program or container; it can move the
+// stack's port or rename the stack's container.
 
 // portClash is a host port of a stack service that something other than the
 // stack already listens on. Key is the service's port setting, empty when
@@ -169,11 +172,130 @@ func (s *Service) freePorts(ctx context.Context, w io.Writer, _ *env, _ Input) e
 	return nil
 }
 
-// clashError explains clashes that stop the services in ids from starting.
-func (s *Service) clashError(ctx context.Context, ids []string) error {
-	ports, err := s.portClashes(ctx, nil, ids)
-	if err != nil || len(ports) == 0 {
-		return nil // can't tell: let docker compose try
+// otherContainer is a container on this machine that isn't the stack's.
+type otherContainer struct{ Name, Project, Image, State string }
+
+func (c otherContainer) String() string {
+	from := "not from a compose project"
+	if c.Project != "" {
+		from = "from compose project " + c.Project
 	}
-	return fmt.Errorf("something on this machine already uses port %s. Stop it, or move the stack's port: Settings → Host → Use free ports, or the app's ports in Stack", s.describeAll(ports))
+	return fmt.Sprintf("%s (%s, image %s, %s)", c.Name, from, c.Image, c.State)
+}
+
+// otherContainers lists the containers, running or not, that aren't in the
+// stack's compose project.
+func (s *Service) otherContainers(ctx context.Context, w io.Writer) ([]otherContainer, error) {
+	out, err := s.docker.Run(ctx, w, "ps", "--all", "--format",
+		`{{.Names}}	{{.Label "com.docker.compose.project"}}	{{.Image}}	{{.State}}`)
+	if err != nil {
+		return nil, err
+	}
+	var list []otherContainer
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) == 4 && f[0] != "" && f[1] != stack.Project {
+			list = append(list, otherContainer{f[0], f[1], f[2], f[3]})
+		}
+	}
+	return list, nil
+}
+
+// nameClash is a stack service whose container name another container
+// already has; Free is a name nothing uses, to rename the stack's to.
+type nameClash struct {
+	ID, Free string
+	Other    otherContainer
+}
+
+// nameClashes finds the enabled services in ids (all when nil) whose
+// container name a container outside the stack already has.
+func (s *Service) nameClashes(ctx context.Context, w io.Writer, ids []string) ([]nameClash, error) {
+	cfg, err := s.stack.Config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	others, err := s.otherContainers(ctx, w)
+	if err != nil {
+		return nil, err
+	}
+	taken := map[string]bool{}
+	for _, o := range others {
+		taken[o.Name] = true
+	}
+	for _, mf := range s.stack.Catalog().Services {
+		taken[stack.ContainerNameOf(&mf, cfg)] = true
+	}
+	var out []nameClash
+	for _, mf := range s.stack.Catalog().Services {
+		sc := cfg.Services[mf.ID]
+		if sc == nil || !sc.Enabled || ids != nil && !slices.Contains(ids, mf.ID) {
+			continue
+		}
+		name := stack.ContainerNameOf(&mf, cfg)
+		i := slices.IndexFunc(others, func(o otherContainer) bool { return o.Name == name })
+		if i < 0 {
+			continue
+		}
+		free := "dockarr-" + mf.ID
+		for n := 2; taken[free]; n++ {
+			free = fmt.Sprintf("dockarr-%s-%d", mf.ID, n)
+		}
+		taken[free] = true
+		out = append(out, nameClash{ID: mf.ID, Free: free, Other: others[i]})
+	}
+	return out, nil
+}
+
+func (s *Service) describeNames(cs []nameClash) string {
+	var parts []string
+	for _, c := range cs {
+		parts = append(parts, fmt.Sprintf("%s's name is taken by %s; %s is free", s.AppName(c.ID), c.Other, c.Free))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// namesCheck finds stack container names that other containers have.
+func (s *Service) namesCheck(ctx context.Context, w io.Writer) Check {
+	c := Check{ID: "names", Label: "Container names free"}
+	clashes, err := s.nameClashes(ctx, w, nil)
+	switch {
+	case err != nil:
+		c.Status, c.Detail = Skip, "couldn't list the containers: "+err.Error()
+	case len(clashes) > 0:
+		c.Status, c.Fix = Fail, "rename"
+		c.Detail = s.describeNames(clashes) + ". dockarr never touches the other container: remove it yourself, or rename the stack's (Rename ours does it, or set Container name in Stack)."
+	default:
+		c.Status, c.Detail = OK, "no other container has a stack app's name"
+	}
+	return c
+}
+
+// renameContainers gives each stack container whose name another container
+// has the free name suggested. Deployed apps get it when next applied.
+func (s *Service) renameContainers(ctx context.Context, w io.Writer, _ *env, _ Input) error {
+	clashes, err := s.nameClashes(ctx, w, nil)
+	if err != nil {
+		return fmt.Errorf("list the containers: %w", err)
+	}
+	for _, c := range clashes {
+		if err := s.stack.UpdateService(ctx, c.ID, nil, map[string]string{catalog.ContainerNameKey: c.Free}); err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "%s's container will be %s (%s keeps its name)\n", s.AppName(c.ID), c.Free, c.Other.Name)
+	}
+	return nil
+}
+
+// clashError explains clashes that stop the services in ids from starting.
+// When it can't tell, it lets docker compose try.
+func (s *Service) clashError(ctx context.Context, ids []string) error {
+	var errs []error
+	if names, err := s.nameClashes(ctx, nil, ids); err == nil && len(names) > 0 {
+		errs = append(errs, fmt.Errorf("%s. dockarr never touches the other container: remove it, or rename the stack's with Settings → Host → Rename ours, or Container name in Stack", s.describeNames(names)))
+	}
+	if ports, err := s.portClashes(ctx, nil, ids); err == nil && len(ports) > 0 {
+		errs = append(errs, fmt.Errorf("something on this machine already uses port %s. Stop it, or move the stack's port: Settings → Host → Use free ports, or the app's ports in Stack", s.describeAll(ports)))
+	}
+	return errors.Join(errs...)
 }

@@ -1257,7 +1257,7 @@ export interface paths {
         put?: never;
         /**
          * Run one of a step's actions, then its checks
-         * @description Actions: host/freeports, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
+         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -3232,6 +3232,14 @@ export interface components {
             /** Format: double */
             year: number;
         };
+        PlexHere: {
+            /** @description It has the name the stack's Plex would use */
+            clash: boolean;
+            name: string;
+            /** @description Its compose project, if any */
+            project?: string;
+            state: string;
+        };
         PlexInfo: {
             /**
              * Format: int64
@@ -3288,6 +3296,8 @@ export interface components {
         PlexServer: {
             /** @description Its address on your network, empty if Plex doesn't know one */
             address: string;
+            /** @description It runs on this machine */
+            here: boolean;
             id: string;
             name: string;
             online: boolean;
@@ -3304,6 +3314,8 @@ export interface components {
             /** @description The server in use: a server ID, "stack", or empty */
             choice: string;
             error?: string;
+            /** @description A Plex container on this machine that isn't the stack's */
+            here?: components["schemas"]["PlexHere"];
             servers: components["schemas"]["PlexServer"][];
             signedIn: boolean;
             /** @description Plex Media Server is turned on in the stack */

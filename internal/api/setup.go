@@ -67,7 +67,7 @@ func (s *Server) registerSetup() {
 	register(s, admin, huma.Operation{
 		OperationID: "run-setup-action", Method: http.MethodPost, Path: "/api/setup/steps/{id}/{action}", Tags: tags,
 		Summary: "Run one of a step's actions, then its checks",
-		Description: "Actions: host/freeports, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, " +
+		Description: "Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, " +
 			"downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, " +
 			"plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, " +
 			"notify/test, notify/seerr. The action \"check\" is served by run-setup-check.",

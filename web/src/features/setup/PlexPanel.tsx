@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { usePlex, usePlexPin, type SetupInput } from '../../api/setup'
 import { Button } from '../../components/ui/Button'
 import { Led } from '../../components/ui/Led'
+import { Notice } from '../../components/ui/Notice'
 import { Stage, stageStates } from '../../components/ui/Stages'
 import { useHotkeys } from '../../lib/hotkeys'
 import { useRole } from '../../api/useRole'
@@ -121,45 +122,57 @@ export function PlexPanel({
         {!signedIn ? (
           <p className="muted">After you sign in: one of your servers, or a new one in the stack.</p>
         ) : (
-          <fieldset className={styles.servers} disabled={locked}>
-            <legend className="sr-only">Which Plex server should the apps use?</legend>
-            <label className={styles.server}>
-              <input
-                type="radio"
-                name="plex"
-                value={STACK}
-                checked={choice === STACK}
-                onChange={() => setPicked(STACK)}
-              />
-              <span className={styles.name}>
-                A new Plex Media Server in the stack
-                {data.choice === STACK && <span className={styles.tag}>in use</span>}
-              </span>
-              <span className={styles.desc}>
-                Signed in to your account, with TV Shows and Movies libraries for your share. It reads your media but
-                never changes it.
-              </span>
-            </label>
-            {data.servers.map((s) => (
-              <label key={s.id} className={styles.server}>
+          <>
+            {data.here && (
+              <Notice tone="warn">
+                Plex already runs on this machine, in the container {data.here.name}
+                {data.here.project ? ` (compose project ${data.here.project})` : ''}, {data.here.state}. To keep using
+                it, pick it below, even if it shows as offline.
+                {data.here.clash &&
+                  ` A new Plex in the stack can’t start while that container is named ${data.here.name}: remove it yourself, or rename the stack’s container under Plex Media Server’s settings in Stack.`}
+              </Notice>
+            )}
+            <fieldset className={styles.servers} disabled={locked}>
+              <legend className="sr-only">Which Plex server should the apps use?</legend>
+              <label className={styles.server}>
                 <input
                   type="radio"
                   name="plex"
-                  value={s.id}
-                  checked={choice === s.id}
-                  onChange={() => setPicked(s.id)}
+                  value={STACK}
+                  checked={choice === STACK}
+                  onChange={() => setPicked(STACK)}
                 />
                 <span className={styles.name}>
-                  <Led tone={s.online ? 'ok' : 'off'} label={s.online ? 'online' : 'offline'} />
-                  {s.name}
-                  {data.choice === s.id && <span className={styles.tag}>in use</span>}
+                  A new Plex Media Server in the stack
+                  {data.choice === STACK && <span className={styles.tag}>in use</span>}
                 </span>
                 <span className={styles.desc}>
-                  Your server, {s.address ? `at ${s.address}:${s.port}` : 'with no address on your network yet'}
+                  Signed in to your account, with TV Shows and Movies libraries for your share. It reads your media but
+                  never changes it.
                 </span>
               </label>
-            ))}
-          </fieldset>
+              {data.servers.map((s) => (
+                <label key={s.id} className={styles.server}>
+                  <input
+                    type="radio"
+                    name="plex"
+                    value={s.id}
+                    checked={choice === s.id}
+                    onChange={() => setPicked(s.id)}
+                  />
+                  <span className={styles.name}>
+                    <Led tone={s.online ? 'ok' : 'off'} label={s.online ? 'online' : 'offline'} />
+                    {s.name}
+                    {s.here && <span className={styles.tag}>this machine</span>}
+                    {data.choice === s.id && <span className={styles.tag}>in use</span>}
+                  </span>
+                  <span className={styles.desc}>
+                    Your server, {s.address ? `at ${s.address}:${s.port}` : 'with no address on your network yet'}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </>
         )}
       </Stage>
 
