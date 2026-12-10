@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/empus/dockarr/internal/safehttp"
 )
 
 // Client calls Tautulli's API, caching answers briefly so several charts
@@ -33,7 +35,7 @@ type cached struct {
 
 // New returns a client that finds Tautulli with locate.
 func New(locate func(ctx context.Context) (string, string, error)) *Client {
-	return &Client{HTTP: &http.Client{Timeout: 60 * time.Second}, Locate: locate, cache: map[string]cached{}}
+	return &Client{HTTP: safehttp.Client(60 * time.Second), Locate: locate, cache: map[string]cached{}}
 }
 
 // ErrNoKey means dockarr hasn't given Tautulli its API key yet.

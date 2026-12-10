@@ -59,10 +59,13 @@ func (s *Server) registerPasskeys() {
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "passkey-login-begin", Method: http.MethodPost, Path: "/api/auth/passkey/begin", Tags: tags,
-		Summary: "Start a passkey sign-in", Errors: []int{503},
+		Summary: "Start a passkey sign-in", Errors: []int{429, 503},
 	}, func(ctx context.Context, _ *struct{}) (*optionsOutput, error) {
 		if s.Passkeys == nil {
 			return nil, disabled
+		}
+		if !s.starts.Attempt(s.clientIP(ctx)) {
+			return nil, huma.Error429TooManyRequests("too many passkey sign-ins started, try again in a minute")
 		}
 		opts, err := s.Passkeys.BeginLogin()
 		return options(opts, err)
@@ -75,7 +78,7 @@ func (s *Server) registerPasskeys() {
 		if s.Passkeys == nil {
 			return nil, disabled
 		}
-		ip := clientIP(ctx)
+		ip := s.clientIP(ctx)
 		if !s.limiter.Attempt(ip) {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}

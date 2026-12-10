@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/wiring"
 )
 
@@ -61,7 +62,7 @@ type title struct {
 
 // New returns a client that finds Seerr with locate.
 func New(locate Locate) *Client {
-	return &Client{locate: locate, hc: &http.Client{Timeout: 15 * time.Second}, titles: map[string]title{}}
+	return &Client{locate: locate, hc: safehttp.Client(15 * time.Second), titles: map[string]title{}}
 }
 
 const pageSize = 20

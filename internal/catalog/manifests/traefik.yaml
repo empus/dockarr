@@ -32,6 +32,9 @@ env:
   TRAEFIK_PROVIDERS_FILE_DIRECTORY: /config/dynamic
   TRAEFIK_PROVIDERS_FILE_WATCH: "true"
   CF_DNS_API_TOKEN: '{{ global "cloudflare_api_token" }}'
+  # Sent to dockarr with each request, so it can trust the client address
+  # Traefik passes on (for sign-in throttling). Read by the file below.
+  DOCKARR_PROXY_KEY: '{{ secret "proxy_key" }}'
 files:
   # The apps' routes. Traefik reloads this when it changes. Apps published
   # through the Cloudflare tunnel (Seerr) are left out: their name points
@@ -46,6 +49,10 @@ files:
               stsIncludeSubdomains: true
               contentTypeNosniff: true
               referrerPolicy: same-origin
+          dockarr-proxy:
+            headers:
+              customRequestHeaders:
+                X-Dockarr-Proxy: '{{ "{{" }} env "DOCKARR_PROXY_KEY" {{ "}}" }}'
       {{- $routes := routes }}
       {{- if $routes }}
         routers:
@@ -54,6 +61,9 @@ files:
             rule: Host(`{{ .Host }}`)
             entryPoints: [websecure]
             service: {{ .ID }}
+      {{- if eq .ID "dockarr" }}
+            middlewares: [dockarr-proxy]
+      {{- end }}
       {{- end }}{{ end }}
         services:
       {{- range $routes }}{{ if not .Public }}
@@ -63,4 +73,6 @@ files:
                 - url: {{ .URL }}
       {{- end }}{{ end }}
       {{- end }}
+settings:
+  - {key: proxy_key, label: dockarr proxy key, type: secret, generate: true, help: Generated for you. Traefik sends it to dockarr so dockarr can trust the client address Traefik passes on.}
 notes: Settings → Domain creates the DNS records and starts it. The certificate can take a couple of minutes the first time. acme.json in its app data folder holds the certificate; keep it.

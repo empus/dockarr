@@ -139,3 +139,17 @@ func authData(flags byte, attested []byte) []byte {
 	rp := sha256.Sum256([]byte("dockarr.test"))
 	return append(append(rp[:], flags, 0, 0, 0, 0), attested...)
 }
+
+// One client can start only so many passkey sign-ins a minute, so it can't
+// fill the pending ceremonies and lock everyone else out.
+func TestPasskeyStartsThrottled(t *testing.T) {
+	pk, err := auth.NewPasskeys(testOrigin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := newTestClient(t, New(Deps{Store: openStore(t), Passkeys: pk}).Handler())
+	for range 20 {
+		tc.call("POST", "/api/auth/passkey/begin", nil, 200)
+	}
+	tc.call("POST", "/api/auth/passkey/begin", nil, 429)
+}

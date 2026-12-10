@@ -6,7 +6,7 @@ How to use dockarr day to day. Features land phase by phase; this page covers wh
 
 - The first visit asks you to create the admin account, with the one-time **setup code** the installer printed. It's also in dockarr's log and in `setup-code` in its data folder (`sudo cat /opt/dockarr/setup-code`), until the account exists. After that you sign in with it.
 - Sessions last 30 days per browser. **Sign out** is on the [Account](#account) page, in the account menu and in the command palette.
-- After 5 sign-in attempts (password, passkey, or the current password when changing it) from the same IP without one succeeding, that IP is locked out for 15 minutes.
+- After 5 sign-in attempts (password, passkey, or the current password when changing it) from the same address without one succeeding, that address is locked out for 15 minutes. Through dockarr's HTTPS name (Traefik), that's each browser's own address, so one person's failures don't lock out the rest.
 - With passkeys set up, choose **Sign in with a passkey**. No username is needed.
 
 ## Passkeys

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/wiring"
 )
 
@@ -40,7 +41,7 @@ type Hub struct {
 
 // New returns a hub that finds the apps with locate.
 func New(locate Locate) *Hub {
-	hc := &http.Client{Timeout: 10 * time.Second}
+	hc := safehttp.Client(10 * time.Second)
 	return &Hub{locate: locate, hc: hc, qbit: &qbit{hc: hc}, sab: sab{hc: hc},
 		Interval: 2 * time.Second, ArrEvery: 10 * time.Second,
 		subs: map[chan Snapshot]struct{}{}, poke: make(chan struct{}, 1)}

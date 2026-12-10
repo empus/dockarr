@@ -196,7 +196,7 @@ dockarr/
 In order. Each lands on its own branch with tests and docs.
 
 1. ✅ **Account password:** change it (current password, same throttling), and sign out other sessions.
-2. **Hardening:** throttle unauthenticated passkey sign-in starts; take the client IP from Traefik's `X-Forwarded-For` only when the request comes from Traefik; don't follow redirects to another host with an app's API key.
+2. ✅ **Hardening:** throttle unauthenticated passkey sign-in starts; take the client IP from Traefik's `X-Forwarded-For` only when the request comes from Traefik; don't follow redirects to another host with an app's API key.
 3. **Downloads that need a manual import** (Radarr and Sonarr hold a release matched only by ID): show them as *Needs import* with the release name and what the app thinks it is, **Import** through the app's manual import, **Wrong release** (blocklist and search again, files left in the client), and a notification.
 4. **Prebuilt images:** a release workflow publishes `ghcr.io/empus/dockarr:vX.Y.Z` (amd64 and arm64, with build provenance) on every tag; `install.sh` pulls it on Linux (`--build`, a branch, or a failed pull builds from source) and gets step-by-step progress, one plan screen and a summary box.
 5. **Self-update** from dockarr's UI for image installs, through a helper container; source builds are told to re-run the installer.

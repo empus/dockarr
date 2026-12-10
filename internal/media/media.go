@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/plex"
+	"github.com/empus/dockarr/internal/safehttp"
 	"github.com/empus/dockarr/internal/tautulli"
 	"github.com/empus/dockarr/internal/wiring"
 )
@@ -74,7 +75,7 @@ const ttl = 2 * time.Minute
 // New returns a service that reaches the apps through w and Tautulli
 // through t.
 func New(w *wiring.Wirer, t *tautulli.Client) *Service {
-	return &Service{Locate: w.Access, Plex: w.Plex, Tautulli: t, HTTP: &http.Client{Timeout: 8 * time.Second},
+	return &Service{Locate: w.Access, Plex: w.Plex, Tautulli: t, HTTP: safehttp.Client(8 * time.Second),
 		cache: map[string]cachedDetails{}}
 }
 
