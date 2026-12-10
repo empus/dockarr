@@ -120,7 +120,7 @@ func New(d Deps) *Server {
 	s.mux.Handle("GET /api/stream/stats", s.requireRole(viewer, s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireRole(viewer, s.streamDownloads))
 	s.mux.Handle("GET /api/stream/tasks/{id}", s.requireRole(viewer, s.streamTask))
-	s.mux.Handle("GET /api/stream/logs/{id}", s.requireRole(viewer, s.streamLogs))
+	s.mux.Handle("GET /api/stream/logs/{id}", s.requireRole(operator, s.streamLogs)) // app logs can hold keys and addresses
 	if d.Web != nil {
 		s.mux.Handle("/", spaHandler(d.Web))
 	}

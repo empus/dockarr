@@ -116,6 +116,7 @@ func TestRoleMatrix(t *testing.T) {
 	adm.t = t
 	adm.call("GET", "/api/users", nil, 200)
 	clients["operator"].call("GET", "/api/users", nil, 403)
+	clients["viewer"].call("GET", "/api/stream/logs/sonarr", nil, 403) // logs can hold keys and addresses
 
 	var status struct{ User UserInfo }
 	json.Unmarshal(clients["viewer"].call("GET", "/api/auth/status", nil, 200), &status)

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useContainer } from '../../api/queries'
+import { useRole } from '../../api/useRole'
 import { useAppPorts, useAppRoutes } from '../../api/stack'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -9,6 +10,7 @@ import { Icon } from '../../components/ui/Icon'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
 import { Panel } from '../../components/ui/Panel'
+import { RoleNote } from '../../components/ui/RoleNote'
 import { Meter } from '../../components/ui/Meter'
 import { appUrl } from '../../lib/appUrl'
 import { formatBytes, formatPercent } from '../../lib/format'
@@ -35,6 +37,7 @@ export function AppDetailPage() {
   const tab = useSearch({ from: '/apps/$name' }).tab ?? 'logs'
   const navigate = useNavigate({ from: '/apps/$name' })
   const { data: c, error } = useContainer(name)
+  const { canOperate } = useRole()
   const live = useStats()[c?.id ?? '']
   // The stack's port for its web UI (qBittorrent's is published by gluetun), else its first published port.
   const webPort = useAppPorts()[name] ?? c?.ports[0]?.split(':')[0]
@@ -124,7 +127,11 @@ export function AppDetailPage() {
       <div className={wide && tab === 'logs' ? `${styles.body} ${styles.wide}` : styles.body}>
         <div className={styles.primary}>
           {tab === 'logs' ? (
-            <LogViewer name={c.name} wide={wide} onWide={setWide} />
+            canOperate ? (
+              <LogViewer name={c.name} wide={wide} onWide={setWide} />
+            ) : (
+              <RoleNote>read app logs, which can contain keys and addresses</RoleNote>
+            )
           ) : tab === 'settings' ? (
             <AppSettings name={c.name} project={c.project} service={c.service} />
           ) : (

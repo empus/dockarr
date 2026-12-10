@@ -146,8 +146,8 @@ Everyone, whatever their role, manages their own appearance, password, passkeys 
 | Role | Can |
 |---|---|
 | **admin** | Everything, including Settings, the Stack, applying changes, updates, restores, DNS and domain, and users |
-| **operator** | Day-to-day work: approve or decline requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, run checks, test indexers, check for updates and **Back up now** |
-| **viewer** | See every page, but change nothing |
+| **operator** | Day-to-day work: approve or decline requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, read app logs, run checks, test indexers, check for updates and **Back up now** |
+| **viewer** | See every page except app logs (they can contain keys and addresses), but change nothing |
 
 Buttons and shortcuts a role can't use are hidden or greyed out, with a short note saying so. dockarr enforces the same rules on the server.
 
