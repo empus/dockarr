@@ -3,6 +3,7 @@ module github.com/empus/dockarr
 go 1.27.4
 
 require (
+	filippo.io/age v1.3.1
 	github.com/aymanbagabas/go-udiff v0.4.2
 	github.com/coder/websocket v1.8.13
 	github.com/danielgtaylor/huma/v2 v2.41.0
@@ -16,6 +17,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect

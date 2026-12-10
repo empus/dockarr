@@ -18,12 +18,22 @@ import (
 
 // copyToShare copies new backups (as "<app>/<file>") into the backup folder
 // on the data share, as the stack user, and keeps the newest backup_keep of
-// each app's there. Missing folders are created; files other than
+// each app's there. With backup_encrypt, the copies are age-encrypted
+// (<file>.age) with the backup passphrase. Missing folders are created; files other than
 // dockarr's backups are never touched.
 func (s *Service) copyToShare(ctx context.Context, w io.Writer, e *env, files []string) error {
 	rel := strings.Trim(e.global("backup_share_dir"), "/")
 	if e.global("backup_share") != "true" || rel == "" || len(files) == 0 {
 		return nil
+	}
+	if e.global("backup_encrypt") == "true" {
+		fmt.Fprintln(w, "Encrypting the copies")
+		enc, cleanup, err := encryptBackups(s.stack.Paths().Backups, files, e.global("backup_passphrase"))
+		defer cleanup()
+		if err != nil {
+			return err
+		}
+		files = enc
 	}
 	fmt.Fprintf(w, "Copying to %s on the share\n", rel)
 	src := "/b"
@@ -47,7 +57,7 @@ for f in ` + quoted(files) + `; do
   app=${f%%/*}
   [ -d "$cur/$app" ] || mkdir "$cur/$app" || exit 1
   cp ` + host.Quote(src) + `/"$f" "$cur/$app/.part" && mv "$cur/$app/.part" "$cur/$f" || exit 1
-  ls -1 "$cur/$app" | grep -E "^$app-[0-9]{8}-[0-9]{6}\.(tar\.gz|db)$" | sort -r | tail -n +` + strconv.Itoa(max(e.globalInt("backup_keep"), 1)+1) + ` | while read -r old; do rm "$cur/$app/$old"; done
+  ls -1 "$cur/$app" | grep -E "^$app-[0-9]{8}-[0-9]{6}\.(tar\.gz|db)(\.age)?$" | sort -r | tail -n +` + strconv.Itoa(max(e.globalInt("backup_keep"), 1)+1) + ` | while read -r old; do rm "$cur/$app/$old"; done
 done`
 	if s.mac() {
 		_, err := s.machine.Shell(ctx, w, "cd "+host.Quote(e.global("data_dir"))+" || exit 1\n"+script)

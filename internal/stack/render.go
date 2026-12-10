@@ -76,7 +76,7 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 		r.Issues = append(r.Issues, Issue{svc, fmt.Sprintf(format, args...)})
 	}
 	for _, s := range cat.Global {
-		if s.Required && cfg.Global[s.Key] == "" {
+		if s.Required && cfg.Global[s.Key] == "" && catalog.Visible(s, cfg.Global) {
 			issue("global", "%s is required", s.Label)
 		}
 	}

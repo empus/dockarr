@@ -258,3 +258,15 @@
   required: true
   when: {backup_share: ["true"]}
   help: Inside the data share. Created if it doesn't exist.
+- key: backup_encrypt
+  label: Encrypt the copies
+  type: bool
+  default: "false"
+  when: {backup_share: ["true"]}
+  help: The copies on the share are encrypted with a passphrase, in age's format (decrypt one with age -d). The backups on this server aren't, so restoring here doesn't need it.
+- key: backup_passphrase
+  label: Passphrase
+  type: secret
+  required: true
+  when: {backup_share: ["true"], backup_encrypt: ["true"]}
+  help: At least 12 characters. Keep a copy somewhere other than this server; without it the copies can't be read. A new passphrase applies to new copies.

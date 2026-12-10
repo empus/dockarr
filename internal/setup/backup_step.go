@@ -44,6 +44,12 @@ func (s *Service) checkBackups(_ context.Context, _ io.Writer, e *env) []Check {
 	share := Check{ID: "share", Label: "A copy on the share", Status: Skip, Detail: "off"}
 	if e.global("backup_share") == "true" {
 		share.Status, share.Detail = OK, "in "+e.global("data_dir")+"/"+e.global("backup_share_dir")+", created if missing"
+		if e.global("backup_encrypt") == "true" {
+			share.Detail += "; encrypted with your passphrase"
+			if err := passphraseOK(e.global("backup_passphrase")); err != nil {
+				share.Status, share.Detail = Fail, err.Error()
+			}
+		}
 	}
 	return []Check{schedule, latest, share}
 }

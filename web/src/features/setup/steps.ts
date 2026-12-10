@@ -446,7 +446,7 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     forms: [
       { title: 'Schedule', global: ['backup_daily', 'backup_hour', 'backup_keep'] },
-      { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir'] },
+      { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir', 'backup_encrypt', 'backup_passphrase'] },
     ],
     actions: [{ action: 'run', label: 'Back up now', keys: 'b' }],
     page: { to: '/backups', label: 'the Backups page' },
