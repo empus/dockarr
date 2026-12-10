@@ -2,57 +2,151 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--inset);
 }
 
+@media (max-width: 600px) {
+  .section {
+    padding: 14px 12px;
+  }
+}
+
 .title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.count {
+  color: var(--muted);
+  font: 600 11px var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .sub {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 13px;
+  font-weight: 600;
 }
 
+/* Fields side by side, as many as fit. */
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px 14px;
+  align-items: start;
 }
 
-.row {
+.narrow {
+  max-width: 320px;
+}
+
+/* A network's notes. */
+.about {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--line-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.about dt {
+  color: var(--muted);
+}
+
+.about dd {
+  margin: 0;
+  max-width: 70ch;
+}
+
+@media (max-width: 600px) {
+  .about {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .about dd + dt {
+    margin-top: 6px;
+  }
+}
+
+/* One server: host, port and TLS on a line, then its password. */
+.server {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.serverMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.serverMain > :last-child {
+  min-height: var(--control-h);
+}
+
+.serverMore {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 10px;
 }
 
-.row > :first-child {
-  flex: 1 1 200px;
+.serverMore > :first-child {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+@media (max-width: 480px) {
+  .serverMain {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+
+  .serverMain > :last-child {
+    grid-column: 1 / -1;
+    min-height: auto;
+  }
 }
 
 .port {
-  width: 96px;
+  width: 100%;
 }
 
 .channel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
   margin: 0;
-  padding: 12px 14px;
+  padding: 14px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
+  background: var(--panel);
 }
 
 .legend {
@@ -61,16 +155,38 @@
   font-weight: 600;
 }
 
-.switches {
+.suggest {
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent-line);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.suggest p,
+.suggest ul {
+  margin: 0;
+}
+
+.suggest ul {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+
+.addRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.addRow > :first-child {
+  flex: 0 1 280px;
 }
 
 .alerts {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .alertHead {
@@ -81,38 +197,114 @@
   gap: 8px;
 }
 
+/* Switches with their help, in columns. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 12px 18px;
 }
 
-.check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.check input {
-  margin-top: 3px;
-}
-
-.progress {
+/* The steps of guided setup, as a breadcrumb to jump between. */
+.crumbs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--muted);
-  font-size: 13px;
 }
 
-.here {
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color var(--ease),
+    background var(--ease);
+}
+
+.crumb:hover {
+  border-color: var(--line-hover);
+  background: var(--chip);
+}
+
+.crumb:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.crumb[data-state='current'] {
+  border-color: var(--accent);
   color: var(--text);
   font-weight: 600;
+}
+
+.crumb[data-state='current'] .num {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.crumb[data-state='done'] .num {
+  color: var(--ok);
+}
+
+.crumb[data-state='bad'] {
+  border-color: var(--err);
+}
+
+.crumb[data-state='bad'] .num {
+  color: var(--err);
+}
+
+@media (pointer: coarse) {
+  .crumb {
+    min-height: 40px;
+  }
+}
+
+/* The save bar: on/off on the left, the buttons on the right. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.proxy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
 }
 
 .report {
@@ -144,6 +336,7 @@
 
 .steps li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }

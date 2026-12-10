@@ -30,11 +30,19 @@ export function useBots() {
 }
 
 export function usePresets() {
-  return useQuery({ queryKey: [...key, 'presets'], queryFn: () => unwrap(api.GET('/api/chat/presets')), staleTime: Infinity })
+  return useQuery({
+    queryKey: [...key, 'presets'],
+    queryFn: () => unwrap(api.GET('/api/chat/presets')),
+    staleTime: Infinity,
+  })
 }
 
 export function useCommands() {
-  return useQuery({ queryKey: [...key, 'commands'], queryFn: () => unwrap(api.GET('/api/chat/commands')), staleTime: Infinity })
+  return useQuery({
+    queryKey: [...key, 'commands'],
+    queryFn: () => unwrap(api.GET('/api/chat/commands')),
+    staleTime: Infinity,
+  })
 }
 
 /** Every bot's live state, kept current over the chat stream. */
@@ -91,7 +99,7 @@ export function useRawLog(id: number, live: boolean) {
   return useQuery({
     queryKey: [...key, 'raw', id],
     queryFn: () => unwrap(api.GET('/api/chat/bots/{id}/raw', { params: { path: { id } } })),
-    refetchInterval: live ? 2000 : false,
+    refetchInterval: live ? 1000 : false,
   })
 }
 
@@ -100,6 +108,16 @@ export function useAudit(id: number) {
     queryKey: [...key, 'audit', id],
     queryFn: () => unwrap(api.GET('/api/chat/bots/{id}/audit', { params: { path: { id }, query: { limit: 200 } } })),
     refetchInterval: 15_000,
+  })
+}
+
+/** Whether bots can connect through Gluetun's proxy, and if not, why. */
+export function useVpnProxy(enabled = true) {
+  return useQuery({
+    queryKey: [...key, 'vpn-proxy'],
+    enabled,
+    queryFn: () => unwrap(api.GET('/api/chat/vpn-proxy')),
+    refetchInterval: 10_000,
   })
 }
 

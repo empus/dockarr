@@ -437,6 +437,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/vpn-proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether bots can connect through Gluetun's proxy, and if not, why */
+        get: operations["get-chat-vpn-proxy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers": {
         parameters: {
             query?: never;
@@ -3129,6 +3146,8 @@ export interface components {
         };
         RawLine: {
             line: string;
+            /** @description dockarr's own note (connecting, a failure), not an IRC line */
+            note?: boolean;
             /** @description Sent by the bot */
             out: boolean;
             /** Format: date-time */
@@ -3159,6 +3178,8 @@ export interface components {
         Request: {
             /** Format: date-time */
             created: string;
+            /** @description Sonarr or Radarr is downloading it now */
+            downloading: boolean;
             /** Format: int64 */
             id: number;
             is4k: boolean;
@@ -4062,6 +4083,17 @@ export interface components {
             server?: string;
             /** @description The tunnel's state from gluetun: running, stopped, … */
             tunnel?: string;
+        };
+        VpnProxy: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/VpnProxy.json
+             */
+            readonly $schema?: string;
+            /** @description Why not */
+            problem?: string;
+            ready: boolean;
         };
         Wanted: {
             /** @enum {string} */
@@ -5514,6 +5546,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BotStatus"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-chat-vpn-proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnProxy"];
                 };
             };
             /** @description Error */

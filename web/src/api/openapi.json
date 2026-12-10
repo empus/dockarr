@@ -3997,6 +3997,10 @@
           "line": {
             "type": "string"
           },
+          "note": {
+            "description": "dockarr's own note (connecting, a failure), not an IRC line",
+            "type": "boolean"
+          },
           "out": {
             "description": "Sent by the bot",
             "type": "boolean"
@@ -4093,6 +4097,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "downloading": {
+            "description": "Sonarr or Radarr is downloading it now",
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -4163,6 +4171,7 @@
           "title",
           "status",
           "media",
+          "downloading",
           "seasons",
           "is4k",
           "requestedBy",
@@ -6357,6 +6366,31 @@
         ],
         "type": "object"
       },
+      "VpnProxy": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/api/schemas/VpnProxy.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "problem": {
+            "description": "Why not",
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready"
+        ],
+        "type": "object"
+      },
       "Wanted": {
         "additionalProperties": false,
         "properties": {
@@ -8342,6 +8376,42 @@
           }
         ],
         "summary": "Every bot's live state",
+        "tags": [
+          "irc"
+        ]
+      }
+    },
+    "/api/chat/vpn-proxy": {
+      "get": {
+        "operationId": "get-chat-vpn-proxy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VpnProxy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Whether bots can connect through Gluetun's proxy, and if not, why",
         "tags": [
           "irc"
         ]

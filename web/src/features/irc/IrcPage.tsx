@@ -1,6 +1,14 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useBots, useBotStatuses, useCopyBot, useDeleteBot, type BotStatus, type BotView } from '../../api/irc'
+import {
+  useBots,
+  useBotStatuses,
+  useCopyBot,
+  useDeleteBot,
+  usePresets,
+  type BotStatus,
+  type BotView,
+} from '../../api/irc'
 import { useRole } from '../../api/useRole'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -16,6 +24,7 @@ import { CommandsTable } from './CommandsTable'
 import { draftOf, newDraft } from './draft'
 import { LogPanel } from './LogPanel'
 import { botTone } from './status'
+import { SeerrGate } from './SeerrGate'
 import { UsersPanel } from './UsersPanel'
 import styles from './IrcPage.module.css'
 
@@ -35,11 +44,12 @@ const tabs: { id: IrcTab; label: string; keys: string }[] = [
   { id: 'log', label: 'Log', keys: '4' },
 ]
 
-/** dockarr's IRC bots: their live state, settings, users and logs. */
+/** dockarr's IRC Bots: their live state, settings, users and logs. */
 export function IrcPage() {
   const { bot: wanted, tab = 'status', add } = useSearch({ from: '/irc' })
   const navigate = useNavigate({ from: '/irc' })
   const { data: bots, error } = useBots()
+  const { data: presets } = usePresets()
   const statuses = useBotStatuses()
   const { canAdmin } = useRole()
   const copy = useCopyBot()
@@ -51,9 +61,14 @@ export function IrcPage() {
   const status = statuses?.find((s) => s.id === bot?.id)
   const go = (search: { bot?: number; tab?: IrcTab; add?: true }) => navigate({ search })
   useHotkeys([
-    ...(canAdmin ? [{ keys: 'n', label: 'Add an IRC bot', group: 'IRC bots', run: () => go({ add: true }) }] : []),
+    ...(canAdmin ? [{ keys: 'n', label: 'Add an IRC bot', group: 'IRC Bots', run: () => go({ add: true }) }] : []),
     ...(bot
-      ? tabs.map((t) => ({ keys: t.keys, label: `${t.label} tab`, group: 'IRC bots', run: () => go({ bot: bot.id, tab: t.id }) }))
+      ? tabs.map((t) => ({
+          keys: t.keys,
+          label: `${t.label} tab`,
+          group: 'IRC Bots',
+          run: () => go({ bot: bot.id, tab: t.id }),
+        }))
       : []),
   ])
 
@@ -64,7 +79,7 @@ export function IrcPage() {
     <>
       <PageHeader
         eyebrow={`${bots.length} bot${bots.length === 1 ? '' : 's'}`}
-        title="IRC bots"
+        title="IRC Bots"
         actions={
           canAdmin && (
             <Button variant="primary" shortcut="n" onClick={() => go({ add: true })}>
@@ -76,24 +91,38 @@ export function IrcPage() {
       {add || bots.length === 0 ? (
         canAdmin ? (
           <div className={styles.stack}>
-            <p className={styles.intro}>
-              A bot joins your IRC channels, posts dockarr's alerts there and answers commands: status, downloads,
-              requests and more. Each bot has its own users, linked to Seerr users, so requests from IRC are made as
-              the right person. Setup goes through the network, the bot's name, its login and its channels; then you
-              add its users.
-            </p>
-            <BotForm
-              guided
-              initial={newDraft()}
-              onCancel={bots.length ? () => go({}) : undefined}
-              onSaved={(b) => {
-                setWelcome(true)
-                go({ bot: b.id, tab: 'users' })
-              }}
-            />
+            <div className={styles.intro}>
+              <p>
+                <strong>An IRC bot brings dockarr to your IRC channels.</strong> It:
+              </p>
+              <ul>
+                <li>posts dockarr's alerts in the channels you choose;</li>
+                <li>answers commands: status, downloads, search, requests and more;</li>
+                <li>makes requests as the right person, since each of its users is linked to a Seerr user.</li>
+              </ul>
+              <p>
+                Setup takes six short steps, from the network to the commands. Then you add the bot's users. Every
+                setting can be changed later, and changes reach IRC straight away.
+              </p>
+            </div>
+            <SeerrGate>
+              {presets ? (
+                <BotForm
+                  guided
+                  initial={newDraft(presets)}
+                  onCancel={bots.length ? () => go({}) : undefined}
+                  onSaved={(b) => {
+                    setWelcome(true)
+                    go({ bot: b.id, tab: 'users' })
+                  }}
+                />
+              ) : (
+                <p className="muted">Loading…</p>
+              )}
+            </SeerrGate>
           </div>
         ) : (
-          <p className="muted">No IRC bots yet. An admin can add one.</p>
+          <p className="muted">No IRC Bots yet. An admin can add one.</p>
         )
       ) : (
         <div className={styles.layout}>
@@ -108,7 +137,10 @@ export function IrcPage() {
                 <h2 className={styles.botName}>{bot.name}</h2>
                 {canAdmin && (
                   <span className={styles.actions}>
-                    <Button size="sm" onClick={() => copy.mutate(bot.id, { onSuccess: (b) => go({ bot: b.id, tab: 'settings' }) })}>
+                    <Button
+                      size="sm"
+                      onClick={() => copy.mutate(bot.id, { onSuccess: (b) => go({ bot: b.id, tab: 'settings' }) })}
+                    >
                       Copy
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setDeleting(bot)}>
@@ -133,7 +165,11 @@ export function IrcPage() {
                 ))}
               </div>
               {tab === 'status' &&
-                (status ? <BotStatusView status={status} /> : <p className="muted">Waiting for the bot's state…</p>)}
+                (status ? (
+                  <BotStatusView bot={bot} status={status} />
+                ) : (
+                  <p className="muted">Waiting for the bot's state…</p>
+                ))}
               {tab === 'settings' &&
                 (canAdmin ? (
                   <BotForm key={bot.id} bot={bot} initial={draftOf(bot)} onSaved={() => undefined} />
@@ -183,9 +219,7 @@ function BotLink({ bot, status, current }: { bot: BotView; status?: BotStatus; c
       <Led tone={tone} label={label} />
       <span>
         <strong>{bot.name}</strong>
-        <span className={styles.sub}>
-          {c?.nick ? `${c.nick} on ${c.network || c.server}` : label}
-        </span>
+        <span className={styles.sub}>{c?.nick ? `${c.nick} on ${c.network || c.server}` : label}</span>
       </span>
     </Link>
   )

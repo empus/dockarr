@@ -9,6 +9,9 @@ export type Draft = {
   saved: Record<string, boolean>
 }
 
+/** The network a new bot starts on. */
+export const defaultNetwork = 'undernet'
+
 export const defaultConfig = (): BotConfig => ({
   network: 'custom',
   servers: [],
@@ -29,7 +32,12 @@ export const defaultConfig = (): BotConfig => ({
   highlight: [],
 })
 
-export const newDraft = (): Draft => ({ name: '', enabled: true, config: defaultConfig(), secrets: {}, saved: {} })
+/** A new bot, on the default network once the presets have loaded. */
+export function newDraft(presets: Preset[] = []): Draft {
+  const d: Draft = { name: '', enabled: true, config: defaultConfig(), secrets: {}, saved: {} }
+  const p = presets.find((x) => x.id === defaultNetwork)
+  return p ? withPreset(d, p, presets) : d
+}
 
 export const draftOf = (b: BotView): Draft => ({
   name: b.name,
@@ -48,15 +56,23 @@ export const newChannel = (name: string): ChannelConfig => ({
   longToPm: true,
 })
 
-/** Applies a network preset: its servers, login method and name. */
+/** Applies a network preset: its servers and login methods. A network
+ *  without SASL turns SASL off. */
 export function applyPreset(c: BotConfig, p: Preset): BotConfig {
   return {
     ...c,
     network: p.id,
     servers: p.servers.length ? structuredClone(p.servers) : c.servers,
-    sasl: p.sasl ? (c.sasl === 'none' ? 'plain' : c.sasl) : c.sasl === 'external' ? 'external' : 'none',
+    sasl: p.sasl || p.id === 'custom' ? c.sasl : 'none',
     services: p.services as BotConfig['services'],
   }
+}
+
+/** Applies a preset to a draft, naming the bot after the network unless it
+ *  already has a name of its own. */
+export function withPreset(d: Draft, p: Preset, presets: Preset[]): Draft {
+  const named = d.name !== '' && !presets.some((x) => x.name === d.name)
+  return { ...d, name: named || p.id === 'custom' ? d.name : p.name, config: applyPreset(d.config, p) }
 }
 
 /** The secret names, as the API knows them. */
@@ -69,3 +85,38 @@ export const lines = (s: string) =>
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
+
+const has = (d: Draft, secret: string) => (secret in d.secrets ? !!d.secrets[secret] : !!d.saved[secret])
+
+/** What's missing in each section, so the steps can say so before saving.
+ *  The server checks everything again. */
+export const problems: Record<string, (d: Draft) => string | undefined> = {
+  network: (d) => {
+    const c = d.config
+    if (c.servers.length === 0) return 'Add a server.'
+    if (c.servers.some((s) => !s.host)) return 'Give every server a host name.'
+    if (c.servers.some((s) => !(s.port >= 1 && s.port <= 65535))) return 'Give every server a port from 1 to 65535.'
+  },
+  identity: (d) => {
+    if (!d.name.trim()) return 'Give the bot a name.'
+    if (!d.config.nick) return 'Give the bot a nick.'
+    if (!/^[A-Za-z[\]\\^_{|}`][A-Za-z0-9[\]\\^_{|}`-]*$/.test(d.config.nick))
+      return 'A nick starts with a letter and has no spaces or dots.'
+    if (!d.config.ident) return 'Give the bot an ident.'
+  },
+  login: (d) => {
+    const c = d.config
+    if (c.sasl === 'plain' && !c.saslUser) return 'Give the SASL account name, or turn SASL off.'
+    if (c.sasl === 'plain' && !has(d, 'sasl')) return 'Give the SASL password, or turn SASL off.'
+    if (c.sasl === 'external' && !c.clientCert) return 'Paste the client certificate, or turn SASL off.'
+    if (c.sasl === 'external' && !has(d, 'clientKey')) return "Paste the client certificate's key, or turn SASL off."
+    if (c.services !== 'none' && has(d, 'services') && !c.servicesUser && c.services !== 'nickserv')
+      return 'Give the services account name.'
+  },
+  connection: (d) => {
+    if (d.config.connectVia === 'socks5' && !/^[^\s:]+:\d+$/.test(d.config.socksAddr ?? ''))
+      return 'Give the SOCKS5 proxy as host:port.'
+  },
+  channels: () => undefined,
+  commands: (d) => (d.config.commandChar.trim() ? undefined : 'Set a command character.'),
+}

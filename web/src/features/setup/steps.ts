@@ -453,7 +453,7 @@ export const stepConfig: Record<string, StepConfig> = {
       { action: 'seerr', label: 'Send Seerr’s requests here', keys: 's', onlyAsFix: true },
     ],
     panel: 'irc',
-    panelTitle: 'IRC bots',
+    panelTitle: 'IRC Bots',
     panelLast: true,
   },
   backups: {

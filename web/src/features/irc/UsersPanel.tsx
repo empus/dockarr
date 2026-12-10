@@ -1,21 +1,25 @@
 import { useState } from 'react'
-import { useBotUsers, useDeleteUser, type BotUser } from '../../api/irc'
+import { useBotUsers, useDeleteUser, type BotUser, type UserView } from '../../api/irc'
 import { useRole } from '../../api/useRole'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { ListPanel, listStyles as styles } from '../../components/ui/ListPanel'
+import { Icon } from '../../components/ui/Icon'
+import { ListPanel, listStyles } from '../../components/ui/ListPanel'
 import { useHotkeys } from '../../lib/hotkeys'
 import { UserDialog } from './UserDialog'
+import styles from './IrcPage.module.css'
 
-/** A bot's users, with their accounts, roles and Seerr links. */
+const roleTone = (role: string) => (role === 'owner' || role === 'admin' ? 'accent' : 'default')
+
+/** A bot's users as cards: their accounts, role, Seerr link and channel modes, with edit and remove. */
 export function UsersPanel({ bot, channels }: { bot: number; channels: string[] }) {
   const { data: users = [], error, isLoading } = useBotUsers(bot)
   const remove = useDeleteUser(bot)
   const { canAdmin } = useRole()
   const [editing, setEditing] = useState<BotUser | null | undefined>(undefined)
   const [removing, setRemoving] = useState<BotUser | null>(null)
-  useHotkeys(canAdmin ? [{ keys: 'a', label: 'Add a bot user', group: 'IRC bots', run: () => setEditing(null) }] : [])
+  useHotkeys(canAdmin ? [{ keys: 'a', label: 'Add a bot user', group: 'IRC Bots', run: () => setEditing(null) }] : [])
 
   return (
     <ListPanel
@@ -29,7 +33,7 @@ export function UsersPanel({ bot, channels }: { bot: number; channels: string[] 
       }
     >
       {error ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={listStyles.error}>
           {error.message}
         </p>
       ) : isLoading ? (
@@ -39,36 +43,20 @@ export function UsersPanel({ bot, channels }: { bot: number; channels: string[] 
           No users yet. Without users, the bot answers only the commands anyone may use. Add yourself as owner first.
         </p>
       ) : (
-        <ul className={styles.list}>
+        <ul className={styles.cards}>
           {users.map((u) => (
-            <li key={u.id} className={styles.item}>
-              <span className={styles.name}>{u.handle}</span>
-              <Badge tone={u.role === 'owner' || u.role === 'admin' ? 'accent' : 'default'}>{u.role}</Badge>
-              {u.accounts.map((a) => (
-                <Badge key={a}>{a}</Badge>
-              ))}
-              {u.mask && <Badge tone="info">{u.mask}</Badge>}
-              {u.seerrMissing ? (
-                <span className={styles.error}>Seerr user {u.seerrName || u.seerrId} no longer exists: link another</span>
-              ) : (
-                <span className={styles.result}>Seerr: {u.seerrName}</span>
-              )}
-              {canAdmin && (
-                <span className={styles.actions}>
-                  <Button size="sm" onClick={() => setEditing(u)}>
-                    Edit
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(u)}>
-                    Remove
-                  </Button>
-                </span>
-              )}
-            </li>
+            <UserCard
+              key={u.id}
+              user={u}
+              canEdit={canAdmin}
+              onEdit={() => setEditing(u)}
+              onRemove={() => setRemoving(u)}
+            />
           ))}
         </ul>
       )}
       {remove.error && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={listStyles.error}>
           {remove.error.message}
         </p>
       )}
@@ -90,5 +78,77 @@ export function UsersPanel({ bot, channels }: { bot: number; channels: string[] 
         <p className="muted">The bot stops recognising them. Their requests in Seerr stay.</p>
       </ConfirmDialog>
     </ListPanel>
+  )
+}
+
+function UserCard({
+  user: u,
+  canEdit,
+  onEdit,
+  onRemove,
+}: {
+  user: UserView
+  canEdit: boolean
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  const modes = [
+    ...u.autoOp.map((c) => `op in ${c}`),
+    ...u.autoVoice.filter((c) => !u.autoOp.includes(c)).map((c) => `voice in ${c}`),
+  ]
+  return (
+    <li className={styles.card}>
+      <div className={styles.cardHead}>
+        <span className={styles.avatar} aria-hidden="true">
+          <Icon name="user" size={16} />
+        </span>
+        <strong className={styles.cardName}>{u.handle}</strong>
+        <Badge tone={roleTone(u.role)}>{u.role}</Badge>
+        {canEdit && (
+          <span className={styles.cardActions}>
+            <Button size="sm" variant="ghost" aria-label={`Edit ${u.handle}`} tip={`Edit ${u.handle}`} onClick={onEdit}>
+              <Icon name="edit" size={14} />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Remove ${u.handle}`}
+              tip={`Remove ${u.handle}…`}
+              onClick={onRemove}
+            >
+              <Icon name="trash" size={14} />
+            </Button>
+          </span>
+        )}
+      </div>
+      <dl className={styles.cardFacts}>
+        {u.accounts.length > 0 && (
+          <>
+            <dt>{u.accounts.length === 1 ? 'Account' : 'Accounts'}</dt>
+            <dd className={styles.mono}>{u.accounts.join(', ')}</dd>
+          </>
+        )}
+        {u.mask && (
+          <>
+            <dt>Mask</dt>
+            <dd className={styles.mono}>{u.mask}</dd>
+          </>
+        )}
+        <dt>Seerr</dt>
+        <dd>
+          {u.seerrMissing ? (
+            <span className={styles.err}>{u.seerrName || `user ${u.seerrId}`} no longer exists: link another</span>
+          ) : (
+            u.seerrName
+          )}
+        </dd>
+        {modes.length > 0 && (
+          <>
+            <dt>Modes</dt>
+            <dd>{modes.join(', ')}</dd>
+          </>
+        )}
+      </dl>
+    </li>
   )
 }

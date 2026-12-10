@@ -56,7 +56,12 @@ export function UserDialog({
         <h2 className={dialog.title}>{user ? `Edit ${user.handle}` : 'Add a user'}</h2>
         <div className={dialog.fields}>
           <Field label="Handle">
-            <Input value={form.handle} maxLength={32} required onChange={(e) => set({ handle: e.target.value.trim() })} />
+            <Input
+              value={form.handle}
+              maxLength={32}
+              required
+              onChange={(e) => set({ handle: e.target.value.trim() })}
+            />
           </Field>
           <Field label="Services accounts">
             <TextArea
@@ -67,11 +72,15 @@ export function UserDialog({
             />
           </Field>
           <span className={dialog.help}>
-            Their account on this network, so the bot knows them whatever their nick. On networks without account
-            names, their registered nick.
+            Their account on this network, so the bot knows them whatever their nick. On networks without account names,
+            their registered nick.
           </span>
           <Field label="Host mask (no services)">
-            <Input value={form.mask ?? ''} placeholder="*!*@their.host" onChange={(e) => set({ mask: e.target.value.trim() })} />
+            <Input
+              value={form.mask ?? ''}
+              placeholder="*!*@their.host"
+              onChange={(e) => set({ mask: e.target.value.trim() })}
+            />
           </Field>
           <span className={dialog.help}>Weaker than an account, so a mask match never counts above operator.</span>
           <Select
@@ -87,7 +96,9 @@ export function UserDialog({
             options={seerrOptions}
             onChange={(v) => set({ seerrId: Number(v) })}
           />
-          <span className={dialog.help}>Their requests are made as this Seerr user, with its permissions and limits.</span>
+          <span className={dialog.help}>
+            Their requests are made as this Seerr user, with its permissions and limits.
+          </span>
           {seerr.error && <p className={dialog.error}>{seerr.error.message}</p>}
           {channels.length > 0 && (
             <div className={styles.grid} role="group" aria-label="Automatic channel status">
@@ -95,7 +106,11 @@ export function UserDialog({
                 <div key={ch}>
                   <span className="label">{ch}</span>
                   <label className={styles.check}>
-                    <input type="checkbox" checked={form.autoOp.includes(ch)} onChange={(e) => toggle('autoOp', ch, e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={form.autoOp.includes(ch)}
+                      onChange={(e) => toggle('autoOp', ch, e.target.checked)}
+                    />
                     Auto-op
                   </label>
                   <label className={styles.check}>
