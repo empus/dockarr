@@ -690,6 +690,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The event log, newest first
+         * @description open: problems and warnings not over yet; all: everything the apps and dockarr reported; actions: what people changed (admins only). Events are kept 90 days.
+         */
+        get: operations["list-events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the events up to an ID as seen, for the unread count */
+        post: operations["see-events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many problems you haven't seen, and which apps have open ones */
+        get: operations["event-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss an open problem or warning
+         * @description It opens again if it's reported again.
+         */
+        post: operations["dismiss-event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/heal": {
         parameters: {
             query?: never;
@@ -1712,6 +1786,15 @@ export interface components {
             /** Format: date-time */
             time: string;
         };
+        AppProblems: {
+            app: string;
+            /** @description The app's service ID, when it's one of the stack's */
+            id?: string;
+            /** Format: int64 */
+            problems: number;
+            /** Format: int64 */
+            warnings: number;
+        };
         AppRoute: {
             /** @description Service ID, or dockarr */
             id: string;
@@ -2483,6 +2566,49 @@ export interface components {
             message: string;
             /** @description False when the fix didn't work and it needs you */
             ok: boolean;
+            /**
+             * Format: date-time
+             * @description When it last happened
+             */
+            time: string;
+        };
+        EventStatus: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EventStatus.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description The newest event's ID, to mark as seen
+             */
+            lastId: number;
+            /** @description Each app with open problems or warnings, by name */
+            open: components["schemas"]["AppProblems"][];
+            /**
+             * Format: int64
+             * @description Problems since you last looked at the Events page
+             */
+            unread: number;
+        };
+        EventView: {
+            /** @description Who did it, for actions */
+            actor?: string;
+            /** @description The app's name, or empty for dockarr itself */
+            app: string;
+            /**
+             * Format: int64
+             * @description How many times it happened (repeats within 6 hours are merged)
+             */
+            count: number;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "problem" | "warning" | "fixed" | "repair" | "action";
+            message: string;
+            /** @description A problem or warning that isn't over yet */
+            open: boolean;
             /**
              * Format: date-time
              * @description When it last happened
@@ -3377,6 +3503,16 @@ export interface components {
              * @description Monitored episodes that have aired
              */
             total: number;
+        };
+        "See-eventsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/See-eventsRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            id: number;
         };
         SeerrUser: {
             displayName: string;
@@ -6444,6 +6580,148 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-events": {
+        parameters: {
+            query?: {
+                view?: "open" | "all" | "actions";
+                app?: string;
+                /** @description Only events older than this (Unix milliseconds), to page back */
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventView"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "see-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["See-eventsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "event-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "dismiss-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

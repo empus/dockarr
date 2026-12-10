@@ -92,6 +92,38 @@ type ChatAudit struct {
 	Result  string
 }
 
+// Event kinds.
+const (
+	EventProblem = "problem" // something is broken and needs you
+	EventWarning = "warning" // an app warns about something
+	EventFixed   = "fixed"   // a problem is over
+	EventRepair  = "repair"  // dockarr repaired something by itself
+	EventAction  = "action"  // someone changed something
+)
+
+// Event is something that happened in the stack, or that someone did.
+type Event struct {
+	ID      int64
+	Time    time.Time // when it last happened
+	App     string    // the app's name for people, or "" for dockarr itself
+	Kind    string    // one of the Event* kinds
+	Source  string    // what reported it, e.g. "heal", "health" or "audit"
+	Message string
+	Actor   string // who did it, for actions
+	Count   int    // how many times it happened (repeats are merged)
+	Open    bool   // a problem or warning that isn't over yet
+}
+
+// EventQuery picks events. Zero fields match any.
+type EventQuery struct {
+	Kinds  []string
+	App    string
+	Source string
+	Open   bool      // only open ones
+	Before time.Time // only older ones
+	Limit  int       // at most this many (default 50)
+}
+
 // Store is implemented by every supported database engine.
 type Store interface {
 	// CountUsers returns how many accounts exist (0 means first-run setup).
@@ -175,6 +207,34 @@ type Store interface {
 	AddChatAudit(ctx context.Context, a ChatAudit) error
 	// ChatAuditLog returns a bot's newest records, newest first.
 	ChatAuditLog(ctx context.Context, botID int64, limit int) ([]ChatAudit, error)
+
+	// AddEvent records e, or, when the newest event with the same app, kind,
+	// source, message and actor happened within merge, updates that one's
+	// time and open state and counts it again. It returns the stored event
+	// and whether it's new.
+	AddEvent(ctx context.Context, e Event, merge time.Duration) (Event, bool, error)
+	// CloseEvents marks source's open events of app ("" for every app) as
+	// over, and returns how many it closed.
+	CloseEvents(ctx context.Context, source, app string) (int64, error)
+	// CloseEvent marks one event as over, or returns ErrNotFound.
+	CloseEvent(ctx context.Context, id int64) error
+	// SyncEvents makes open the events of source that are open now, and
+	// only those: it adds (or reopens, within merge) each of open that isn't
+	// open yet and closes the rest. It returns the ones it opened and closed.
+	SyncEvents(ctx context.Context, source string, open []Event, merge time.Duration) (opened, closed []Event, err error)
+	// Events returns the events q picks, newest first.
+	Events(ctx context.Context, q EventQuery) ([]Event, error)
+	// EventsSeen returns the newest event ID the user has seen, or 0.
+	EventsSeen(ctx context.Context, userID int64) (int64, error)
+	// SetEventsSeen records that the user has seen events up to id. It
+	// never moves back.
+	SetEventsSeen(ctx context.Context, userID, id int64) error
+	// CountEventsAfter returns how many events of kind came after id.
+	CountEventsAfter(ctx context.Context, id int64, kind string) (int, error)
+	// LastEventID returns the newest event's ID, or 0.
+	LastEventID(ctx context.Context) (int64, error)
+	// PruneEvents removes events that are over and older than before.
+	PruneEvents(ctx context.Context, before time.Time) error
 
 	// Backup writes a consistent copy of the whole database to a new file at
 	// path, while the app keeps running.

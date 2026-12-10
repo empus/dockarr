@@ -24,6 +24,7 @@ import (
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/setup"
+	"github.com/empus/dockarr/internal/store"
 	"github.com/empus/dockarr/internal/wiring"
 )
 
@@ -43,12 +44,16 @@ type Event struct {
 	Count   int       `json:"count" doc:"How many times it happened (repeats within 6 hours are merged)"`
 }
 
-// Job runs the self-heal rounds and keeps their events in memory.
+// Job runs the self-heal rounds. It keeps their recent events in memory
+// for the Overview and stores every event in the event log (events.go).
 type Job struct {
 	setup  *setup.Service
 	wirer  *wiring.Wirer
 	notify func(context.Context, notify.Message) error // nil sends nothing
 	dl     Downloads
+	store  store.Store // nil stores nothing
+
+	pruned, checked time.Time // when old events were last removed, and the apps' health checks read
 
 	round   sync.Mutex // held while a round runs
 	mu      sync.Mutex
@@ -59,12 +64,13 @@ type Job struct {
 }
 
 // New returns the job; start it with Run.
-func New(s *setup.Service, w *wiring.Wirer, d Downloads) *Job {
-	return &Job{setup: s, wirer: w, notify: s.Notify, dl: d}
+func New(s *setup.Service, w *wiring.Wirer, d Downloads, st store.Store) *Job {
+	return &Job{setup: s, wirer: w, notify: s.Notify, dl: d, store: st}
 }
 
 // Run runs a round every minute until ctx ends.
 func (j *Job) Run(ctx context.Context) {
+	j.startEvents(ctx)
 	t := time.NewTimer(firstRun)
 	defer t.Stop()
 	for {
@@ -94,6 +100,7 @@ func (j *Job) Once(ctx context.Context) bool {
 	j.watchImports(ctx)
 	qbitOK := j.setup.Heal(ctx, j.note)
 	j.wirer.Heal(ctx, qbitOK, j.note)
+	j.housekeep(ctx)
 	j.mu.Lock()
 	j.lastRun = time.Now()
 	j.mu.Unlock()
@@ -118,6 +125,14 @@ func (j *Job) noteTopic(topic, app, msg string, ok bool) {
 	fresh := j.record(app, msg, ok)
 	kind, send := j.alert(app, msg, ok, fresh)
 	j.mu.Unlock()
+	switch {
+	case !ok:
+		j.keep(app, store.EventProblem, msg, false)
+	case kind == notify.Fixed:
+		j.keep(app, store.EventFixed, msg, true)
+	default:
+		j.keep(app, store.EventRepair, msg, false)
+	}
 	if send && j.notify != nil {
 		go j.send(notify.Message{Kind: kind, Title: app, Text: msg, Topic: topic})
 	}

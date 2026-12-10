@@ -17,6 +17,7 @@ import { needsAttention } from '../apps/status'
 import { ActivityPanel } from '../stats/ActivityPanel'
 import { IrcSummary } from '../irc/IrcSummary'
 import { DownloadsSummary } from './DownloadsSummary'
+import { AttentionPanel } from './AttentionPanel'
 import { HealPanel } from './HealPanel'
 import { ServiceTile } from './ServiceTile'
 import { StorageSummary } from './StorageSummary'
@@ -177,6 +178,8 @@ export function OverviewPage() {
         <IrcSummary />
         {(on('qbittorrent') || on('sabnzbd')) && <DownloadsSummary />}
       </div>
+
+      <AttentionPanel />
 
       {plexStats && <ActivityPanel link />}
 

@@ -33,6 +33,23 @@ type ChatUser struct {
 	Data   string
 }
 
+type Event struct {
+	ID      int64
+	At      int64
+	App     string
+	Kind    string
+	Source  string
+	Message string
+	Actor   string
+	Count   int64
+	Open    bool
+}
+
+type EventSeen struct {
+	UserID int64
+	SeenID int64
+}
+
 type Passkey struct {
 	ID         []byte
 	UserID     int64

@@ -147,7 +147,7 @@ func run() error {
 		Log: filepath.Join(cfg.ConfigDir, "update.log"), HostLog: filepath.Join(cfg.HostDir, "update.log")}
 	stk.Preflight = wizard.Preflight
 	hub := downloads.New(wirer.Access)
-	healer := heal.New(wizard, wirer, hub)
+	healer := heal.New(wizard, wirer, hub, st)
 	seerr := requests.New(wirer.Access)
 	chatSys := &chatSystem{docker: dc, setup: wizard, wirer: wirer, healer: healer,
 		tautulli: tautulli.New(func(ctx context.Context) (string, string, error) { return wirer.Endpoint(ctx, "tautulli") })}

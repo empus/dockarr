@@ -1,4 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import { useEventStatus } from '../../api/events'
 import { usePlexActivity, useTautulliOn } from '../../api/plexStats'
 import { diskTone, usedPct, useStorage } from '../../api/storage'
 import { useAuthStatus, useContainers, useSignOut } from '../../api/queries'
@@ -16,6 +17,7 @@ import styles from './TopBar.module.css'
 /**
  * The bar above every page: search, how the stack is doing (apps running,
  * CPU, memory, network, how full the media share is, Plex streams), and the account
+ * bell (problems you haven't seen, on the Events page), and the account
  * menu (your account, light or dark mode, shortcuts, signing out). It tucks away while scrolling down and comes
  * back on the way up.
  */
@@ -29,6 +31,7 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
   const stats = Object.values(useStats())
   const plexOn = useTautulliOn()
   const playing = usePlexActivity(plexOn).data?.stream_count ?? 0
+  const unread = useEventStatus().data?.unread ?? 0
 
   const running = containers.filter((c) => c.state === 'running').length
   const cpu = stats.reduce((n, s) => n + s.cpu, 0)
@@ -106,6 +109,17 @@ export function TopBar({ onSearch, onShortcuts }: { onSearch: () => void; onShor
           </Link>
         )}
       </div>
+
+      <Tooltip content={unread ? `${unread} new problem${unread === 1 ? '' : 's'}` : 'Events'} keys="g e">
+        <Link
+          to="/events"
+          className={styles.bell}
+          aria-label={unread ? `Events: ${unread} new problem${unread === 1 ? '' : 's'}` : 'Events'}
+        >
+          <Icon name="bell" size={16} />
+          {unread > 0 && <span className={styles.unread}>{unread > 9 ? '9+' : unread}</span>}
+        </Link>
+      </Tooltip>
 
       <Menu
         label="Account"

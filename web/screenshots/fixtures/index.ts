@@ -1,5 +1,6 @@
 import { containerDetail, containers } from './containers.ts'
 import { recent, wantedPage } from './downloads.ts'
+import { events, eventStatus } from './events.ts'
 import * as misc from './misc.ts'
 import { activity, history, plexMedia, plexUsers, summary } from './plex.ts'
 import { domain, indexers, plex, setup, tunnel, vpn } from './setup.ts'
@@ -36,6 +37,8 @@ export const fixtures: Fixtures = {
   '/api/stats/history': (q) => history(q),
   '/api/stats/activity': activity,
   '/api/livetv/sources': [],
+  '/api/events': (q) => events(q),
+  '/api/events/status': eventStatus,
 }
 
 export { misc }

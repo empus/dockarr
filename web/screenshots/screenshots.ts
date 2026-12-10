@@ -50,6 +50,15 @@ const shots: Shot[] = [
   { name: 'apps', path: '/apps', view: desktop },
   { name: 'app', path: '/apps/sonarr', view: desktop },
   { name: 'logs', path: '/logs', view: desktop },
+  {
+    name: 'events',
+    path: '/events',
+    view: desktop,
+    then: async (page) => {
+      await page.getByRole('radio', { name: 'All' }).click()
+      await page.waitForTimeout(400)
+    },
+  },
   { name: 'account', path: '/account', view: desktop, full: true },
   { name: 'overview-phone', path: '/', view: phone },
   { name: 'downloads-phone', path: '/downloads', view: phone },

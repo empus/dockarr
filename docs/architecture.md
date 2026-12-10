@@ -334,7 +334,7 @@ All of these find apps like the wiring does (`wiring.Wirer.Access` or `Endpoint`
 
 ## Self-heal
 
-How each repair looks to users is in [reference](reference.md#self-heal). `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs, and keeps the last 50 events in memory (`GET /api/heal`). **Each repair acts only after confirming its cause is gone**, because a failed test lengthens the apps' backoff and trackers lock accounts after failed logins. Self-heal never applies stack changes and never deletes anything.
+How each repair looks to users is in [reference](reference.md#self-heal). `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs, and keeps the last 50 events in memory for the Overview (`GET /api/heal`) and every event in the event log (below). **Each repair acts only after confirming its cause is gone**, because a failed test lengthens the apps' backoff and trackers lock accounts after failed logins. Self-heal never applies stack changes and never deletes anything.
 
 | Repair | File | What it does |
 |---|---|---|
@@ -351,6 +351,7 @@ How each repair looks to users is in [reference](reference.md#self-heal). `inter
 | NAS | `internal/nas`, `setup/nas_monitor.go` | Reads the NAS through its provider and alerts once per pool or disk problem |
 
 - **NAS providers** (`internal/nas`: `unifi.go`, `truenas.go`, `unraid.go`, `synology.go`) only read, never follow redirects, and time out after 10 seconds. A refused key (`ErrAuth`) isn't tried again until the settings change; other failures are told only after 5 minutes. A Synology is read every 15 minutes (`nas.Every`). TrueNAS needs `https`, since it revokes a key sent in the clear. The TrueNAS, Unraid and Synology providers are tested against documented answers, not real devices.
+- **Event log** (`heal/events.go`, `api/events.go`, the `events` table): every self-heal note is stored as a `problem` (open), `fixed` (closes that app's open problems) or `repair`; a repeat within 6 hours updates the same row and counts it. At start dockarr closes what was left open, since the watchers start afresh and reopen the same row within a few minutes if it's still wrong. Every 5 minutes `wiring.AppHealth` reads Sonarr, Radarr and Prowlarr's `/health` and SABnzbd's `mode=warnings`; `store.SyncEvents` keeps each app's open rows (source `health/<app>`) equal to what it reports, so an app that didn't answer keeps its own. An audit middleware records each non-GET API call by a signed-in user (operation summary, method, path, status; never the body), except signing in and out, tests and marking events seen. Rows that are over are pruned after 90 days; `event_seen` holds each user's last seen ID for the bell, which counts problems after it.
 - **Notifications** (`heal/notify.go`, `internal/notify`): a problem is sent once per app and message until that app has an `ok` event; other repairs only with `notify_repairs`. Targets are secret settings; only Discord's own webhook URLs are accepted, and errors never include URLs or keys. The step's checks send nothing.
 
 ## IRC Bots

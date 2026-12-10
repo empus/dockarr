@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Led } from '../../components/ui/Led'
+import { ProblemBadge } from '../events/ProblemBadge'
 import { OpenApp } from '../../components/ui/OpenApp'
 import { Switch } from '../../components/ui/Switch'
 import { containerStatus } from '../apps/status'
@@ -67,6 +68,7 @@ export function ServiceRow({
             {change && <Badge tone={changeBadge[change.action].tone}>{changeBadge[change.action].text}</Badge>}
             {svc.enabled && issues.length > 0 && <Badge tone="err">needs setup</Badge>}
             {svc.enabled && offBadge && <Badge tone="err">{offBadge}</Badge>}
+            {svc.enabled && <ProblemBadge id={svc.id} />}
           </div>
           <div className={styles.desc}>{svc.description}</div>
           <div className={`mono ${styles.meta}`}>

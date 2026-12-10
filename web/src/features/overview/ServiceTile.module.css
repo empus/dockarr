@@ -42,6 +42,7 @@
 
 .name {
   overflow: hidden;
+  margin-right: auto;
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;

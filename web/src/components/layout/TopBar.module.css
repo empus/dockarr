@@ -80,6 +80,37 @@ a.stat:hover {
   color: var(--text);
 }
 
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+
+.bell:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.unread {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--err);
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
 .avatar {
   display: grid;
   place-items: center;
@@ -128,6 +159,7 @@ a.stat:hover {
 
 @media (pointer: coarse) {
   .logo,
+  .bell,
   .avatar {
     width: 40px;
     height: 40px;

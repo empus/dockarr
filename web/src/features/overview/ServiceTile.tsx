@@ -8,6 +8,7 @@ import { Meter } from '../../components/ui/Meter'
 import { sustainedLevel, useBusyLevels, type Busy } from '../../lib/busy'
 import { formatBytes, formatPercent } from '../../lib/format'
 import { containerStatus } from '../apps/status'
+import { ProblemBadge } from '../events/ProblemBadge'
 import styles from './ServiceTile.module.css'
 
 /** Dashboard tile for one container. The tile links to its detail page; the
@@ -49,6 +50,7 @@ export function ServiceTile({
               {pill}
             </span>
           )}
+          <ProblemBadge id={c.name} />
           <Led tone={status.tone} label={status.label} />
         </span>
         {stats ? (

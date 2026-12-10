@@ -19,11 +19,12 @@ The landing page (`g o`) shows at a glance:
 
 - **Headline numbers:** apps running, the apps' and the machine's CPU and memory, and network traffic. Cards turn amber or red when they stay busy.
 - **Status cards:** the VPN (exit IP, location, forwarded port), the media share (how full, and when it'll be full), the NAS's health, downloads, and public access to Seerr.
+- **Needs attention:** the problems and warnings open now (see [Events](#events)); hidden when there are none.
 - **Playing now:** what Plex is streaming, and how (direct play or transcode).
 - **Self-heal:** what dockarr fixed by itself, and anything it couldn't.
 - **Services:** a tile per app with live CPU and memory. Click one for its page; the corner icons open the app's own web UI.
 
-The header on every page has search (`⌘K`), the running count, CPU, memory, traffic, the share's fill level and the Plex streams playing.
+The header on every page has search (`⌘K`), the running count, CPU, memory, traffic, the share's fill level, the Plex streams playing, and a bell with the number of new problems since you last opened [Events](#events).
 
 ## Settings
 
@@ -111,6 +112,18 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 
 **Logs** (`g l`, operators and admins) shows every app's log in one place, live and in time order: the stack's containers and dockarr's own, the last 200 lines of each to start. Filter by text (`/`), level, or app (pick one, or click an app's name on a line), pause with **Following** (`f`), wrap long lines (`w`), or download what's shown.
 
+## Events
+
+![The event log](images/events.png)
+
+**Events** (`g e`, or the bell) is dockarr's event log, kept for 90 days:
+
+- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes). Each closes by itself once it's over. Operators can **Dismiss** one, which hides it until it's reported again.
+- **All:** everything reported, open or over, with what self-heal repaired.
+- **Changes** (admins): what each person changed in dockarr (an action, its address, and whether it worked), never what they typed.
+
+Pick an app, or click its name on a line, to see only its events. Opening the page clears the bell. Apps with open problems or warnings get a badge on the Overview, Apps and Stack pages.
+
 ## Stack
 
 ![Review changes: an update to Bazarr and its compose.yaml diff](images/stack.png)
@@ -121,7 +134,7 @@ The result is a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/
 
 ## Self-heal and notifications
 
-Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, and Sonarr and Radarr giving up on a working download client or indexer. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did. See [Self-heal](reference.md#self-heal).
+Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, and Sonarr and Radarr giving up on a working download client or indexer. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did, and [Events](#events) keeps it. See [Self-heal](reference.md#self-heal).
 
 dockarr tells you on **Discord**, **Pushover** or both (Settings → Notifications) about what it can't fix:
 
@@ -188,7 +201,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `l` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Logs, IRC Bots, Settings, Account |
+| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `l` `e` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Logs, Events, IRC Bots, Settings, Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

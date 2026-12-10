@@ -100,7 +100,7 @@ func New(d Deps) *Server {
 		return s.Wirer.Endpoint(ctx, "tautulli")
 	})
 	s.media = media.New(d.Wirer, s.tautulli)
-	s.api.UseMiddleware(s.sessionMiddleware)
+	s.api.UseMiddleware(s.sessionMiddleware, s.auditMiddleware)
 
 	s.registerAuth()
 	s.registerAccount()
@@ -125,6 +125,7 @@ func New(d Deps) *Server {
 	s.registerStorage()
 	s.registerMedia()
 	s.registerChat()
+	s.registerEvents()
 	s.mux.Handle("GET /api/stream/stats", s.requireRole(viewer, s.streamStats))
 	s.mux.Handle("GET /api/stream/downloads", s.requireRole(viewer, s.streamDownloads))
 	s.mux.Handle("GET /api/stream/chat", s.requireRole(viewer, s.streamChat))

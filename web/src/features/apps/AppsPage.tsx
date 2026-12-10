@@ -6,6 +6,7 @@ import { useCheckUpdates, useUpdates } from '../../api/updates'
 import { useStats } from '../../api/useStats'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
+import { ProblemBadge } from '../events/ProblemBadge'
 import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
 import { Led } from '../../components/ui/Led'
@@ -148,6 +149,7 @@ export function AppsPage() {
                             <Led tone={s.tone} label={s.label} />
                             {c.name}
                             {newer.has(c.name) && <Badge tone="accent">update</Badge>}
+                            <ProblemBadge id={c.name} />
                           </Link>
                         </td>
                         <td className={`muted ${styles.status}`}>{c.status}</td>

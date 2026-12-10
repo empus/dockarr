@@ -19,7 +19,7 @@ import (
 // listed here, so widening either is a deliberate change.
 func TestEveryOperationDeclaresAccess(t *testing.T) {
 	wantPublic := []string{"auth-login", "auth-setup", "auth-status", "passkey-login-begin", "passkey-login-finish"}
-	viewerWrites := []string{"auth-logout", "auth-password", "auth-signout-others", "create-passkey", "delete-passkey", "passkey-register-begin"}
+	viewerWrites := []string{"auth-logout", "auth-password", "auth-signout-others", "create-passkey", "delete-passkey", "passkey-register-begin", "see-events"}
 	var open []string
 	n := 0
 	for path, item := range New(Deps{}).OpenAPI().Paths {
@@ -98,6 +98,7 @@ func TestRoleMatrix(t *testing.T) {
 		{"POST", "/api/users", map[string]string{}, "admin"},
 		{"PUT", "/api/users/0/role", map[string]string{}, "admin"},
 		{"DELETE", "/api/users/0", nil, "admin"},
+		{"POST", "/api/events/0/dismiss", nil, "operator"},
 	}
 	rank := map[string]int{"viewer": 1, "operator": 2, "admin": 3}
 	for _, tc := range cases {
