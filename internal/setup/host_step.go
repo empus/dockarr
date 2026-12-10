@@ -117,13 +117,14 @@ func parseDF(line string) (total, avail int64, ok bool) {
 	return d.Total, d.Free, ok
 }
 
-// listening returns the TCP ports in LISTEN state from /proc/net/tcp{,6}.
-func listening(procNet string) map[int]bool {
+// listening returns the ports in a state (0A: TCP's LISTEN, 07: a bound
+// UDP socket) from /proc/net/{tcp,udp}{,6}.
+func listening(procNet, state string) map[int]bool {
 	out := map[int]bool{}
 	sc := bufio.NewScanner(strings.NewReader(procNet))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
-		if len(f) < 4 || f[3] != "0A" {
+		if len(f) < 4 || f[3] != state {
 			continue
 		}
 		if _, hexPort, ok := strings.Cut(f[1], ":"); ok {
@@ -135,7 +136,7 @@ func listening(procNet string) map[int]bool {
 	return out
 }
 
-var publishedPort = regexp.MustCompile(`:(\d+)->`)
+var publishedPort = regexp.MustCompile(`:(\d+)->\d+/(tcp|udp)`)
 
 // publicIP asks TraceURL (Cloudflare's trace format: "ip=…" and "ts=<unix
 // seconds with fraction>" lines) for this machine's public IP, and returns how

@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -82,6 +83,10 @@ func (s *Service) listenPort(ctx context.Context, p vpnPlan) int {
 	return 0
 }
 
+// qbitPeersKey is qBittorrent's port for incoming peers, published (and
+// set as its listen port) while it isn't routed through the VPN.
+const qbitPeersKey = "port_6881"
+
 // vpnInterface is gluetun's tunnel interface (its VPN_INTERFACE default).
 const vpnInterface = "tun0"
 
@@ -97,6 +102,9 @@ func (s *Service) syncPort(ctx context.Context, w io.Writer, e *env, _ Input) er
 	}
 	p := s.plan(e)
 	port := s.listenPort(ctx, p)
+	if !p.qbit {
+		port, _ = strconv.Atoi(e.service(qbit, qbitPeersKey))
+	}
 	if p.qbit && p.native() && port == 0 {
 		return errors.New("gluetun has no forwarded port yet")
 	}
@@ -106,14 +114,16 @@ func (s *Service) syncPort(ctx context.Context, w io.Writer, e *env, _ Input) er
 		iface = vpnInterface
 	}
 	prefs := fmt.Sprintf(`{"current_network_interface":%q,"random_port":false,"upnp":false,"queueing_enabled":true,"max_active_downloads":%d`, iface, max)
-	switch {
-	case port > 0:
+	if port > 0 {
 		prefs += fmt.Sprintf(`,"listen_port":%d`, port)
+	}
+	switch {
+	case !p.qbit:
+		fmt.Fprintf(w, "qBittorrent doesn't use the VPN: letting it use any interface, listening on port %d, and %d active downloads\n", port, max)
+	case port > 0:
 		fmt.Fprintf(w, "Setting qBittorrent's listen port to %d, on the VPN's interface %s, and %d active downloads\n", port, iface, max)
-	case p.qbit:
-		fmt.Fprintf(w, "Binding qBittorrent to the VPN's interface %s (no forwarded port), and %d active downloads\n", iface, max)
 	default:
-		fmt.Fprintf(w, "qBittorrent doesn't use the VPN: letting it use any interface, and %d active downloads\n", max)
+		fmt.Fprintf(w, "Binding qBittorrent to the VPN's interface %s (no forwarded port), and %d active downloads\n", iface, max)
 	}
 	if _, err := s.qbitAPI(ctx, "app/setPreferences", "--post-data=json="+prefs+"}"); err != nil {
 		return err
@@ -184,10 +194,16 @@ func (s *Service) portCheck(ctx context.Context, e *env, pr qbitPrefs) Check {
 	p := s.plan(e)
 	if !p.qbit {
 		c.Label = "Uses your own connection"
-		if pr.Interface == vpnInterface {
+		want, _ := strconv.Atoi(e.service(qbit, qbitPeersKey))
+		switch {
+		case pr.Interface == vpnInterface:
 			c.Status, c.Detail = Fail, "it's still bound to the VPN's interface ("+vpnInterface+"), which it doesn't have now. Sync port fixes it."
-		} else {
-			c.Status, c.Detail, c.Fix = OK, fmt.Sprintf("any interface, port %d", pr.ListenPort), ""
+		case pr.ListenPort != want:
+			c.Status, c.Detail = Fail, fmt.Sprintf("it listens on port %d, but the port published for incoming peers is %d. Sync port fixes it.", pr.ListenPort, want)
+		default:
+			c.Status, c.Fix = OK, ""
+			c.Detail = fmt.Sprintf("any interface, port %d (TCP and UDP), published on this machine. Forward it on your router to %s so peers can connect in; UPnP doesn't work from inside a container.",
+				want, cmp.Or(e.global("lan_ip"), "this machine"))
 		}
 		return c
 	}

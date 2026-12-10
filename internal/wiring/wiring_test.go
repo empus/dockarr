@@ -329,33 +329,34 @@ func md5hex(s string) string {
 }
 
 func TestFingerprint(t *testing.T) {
+	cat, _ := catalog.Load()
 	cfg := &stack.Config{
 		Global:   map[string]string{"recycle_days": "7", "tz": "Etc/UTC"},
 		Services: map[string]*stack.ServiceConfig{"sonarr": {Enabled: true, Values: map[string]string{"rename": "true"}}},
 	}
-	before := Fingerprint(cfg)
+	before := Fingerprint(cat, cfg)
 	cfg.Global["tz"] = "Australia/Brisbane" // not sent to the apps
-	if Fingerprint(cfg) != before {
+	if Fingerprint(cat, cfg) != before {
 		t.Error("an unwired setting changed the fingerprint")
 	}
 	// A Live TV app that's off doesn't count, so adding them to the catalog
 	// doesn't change an existing install's fingerprint.
 	cfg.Services["tunarr"] = &stack.ServiceConfig{Values: map[string]string{"subdomain": "tunarr"}}
-	if Fingerprint(cfg) != before {
+	if Fingerprint(cat, cfg) != before {
 		t.Error("a Live TV app that's off changed the fingerprint")
 	}
 	cfg.Services["tunarr"].Enabled = true
-	if Fingerprint(cfg) == before {
+	if Fingerprint(cat, cfg) == before {
 		t.Error("turning on a Live TV app didn't change the fingerprint")
 	}
 	delete(cfg.Services, "tunarr")
 	cfg.Services["sonarr"].Values["rename"] = "false"
-	if Fingerprint(cfg) == before {
+	if Fingerprint(cat, cfg) == before {
 		t.Error("an app setting didn't change the fingerprint")
 	}
 	cfg.Services["sonarr"].Values["rename"] = "true"
 	cfg.Global["recycle_days"] = "30"
-	if Fingerprint(cfg) == before {
+	if Fingerprint(cat, cfg) == before {
 		t.Error("a shared setting didn't change the fingerprint")
 	}
 }

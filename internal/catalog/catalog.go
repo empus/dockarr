@@ -84,8 +84,28 @@ func Visible(s Setting, values map[string]string) bool {
 type Port struct {
 	Container int    `yaml:"container" json:"container"`
 	Host      int    `yaml:"host" json:"host"`
-	Protocol  string `yaml:"protocol" json:"protocol,omitempty" enum:"tcp,udp"`
+	Protocol  string `yaml:"protocol" json:"protocol,omitempty" enum:"tcp,udp,both" doc:"both: TCP and UDP"`
 	Name      string `yaml:"name" json:"name"`
+	// SameInside: the app listens on the host port inside its container too,
+	// because it tells others which port to use (a torrent client's listen
+	// port), so the two can't differ.
+	SameInside bool `yaml:"same_inside" json:"sameInside,omitempty"`
+	// WithoutVPN: published only while the service isn't routed through its
+	// VPN; inside the VPN, the VPN's forwarded port is used instead.
+	WithoutVPN bool `yaml:"without_vpn" json:"withoutVpn,omitempty"`
+	// Help, when set, replaces the port setting's help.
+	Help string `yaml:"help" json:"help,omitempty"`
+}
+
+// Protocols lists the protocols a port is published for.
+func (p Port) Protocols() []string {
+	switch p.Protocol {
+	case "", "tcp":
+		return []string{"tcp"}
+	case "both":
+		return []string{"tcp", "udp"}
+	}
+	return []string{p.Protocol}
 }
 
 // Volume mounts a source (see Source* constants, or an absolute host path).
@@ -341,7 +361,8 @@ func (c *Catalog) prepare(m *Manifest) error {
 		return fmt.Errorf("vpn_port needs vpn and web_port")
 	}
 	for _, p := range m.Ports {
-		if p.Container <= 0 || p.Host <= 0 || p.Host > 65535 || (p.Protocol != "" && p.Protocol != "tcp" && p.Protocol != "udp") {
+		if p.Container <= 0 || p.Host <= 0 || p.Host > 65535 || !slices.Contains([]string{"", "tcp", "udp", "both"}, p.Protocol) ||
+			p.SameInside && p.Host != p.Container || p.WithoutVPN && m.VPN == "" {
 			return fmt.Errorf("invalid port %+v", p)
 		}
 		if m.HostNetwork {
@@ -350,10 +371,14 @@ func (c *Catalog) prepare(m *Manifest) error {
 			}
 			continue // not published, so there's no host side to set
 		}
-		m.Settings = append(m.Settings, Setting{
+		ps := Setting{
 			Key: PortKey(p), Label: "Host port: " + p.Name, Type: TypeInt, Default: strconv.Itoa(p.Host), Required: true,
-			Help: fmt.Sprintf("Port on the host that maps to %d inside the container.", p.Container),
-		})
+			Help: cmp.Or(p.Help, fmt.Sprintf("Port on the host that maps to %d inside the container.", p.Container)),
+		}
+		if p.WithoutVPN {
+			ps.When = map[string][]string{VPNKey: {"false"}}
+		}
+		m.Settings = append(m.Settings, ps)
 	}
 	m.Settings = append(m.Settings, Setting{
 		Key: ContainerNameKey, Label: "Container name", Type: TypeString, Default: m.ID, Required: true,

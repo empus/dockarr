@@ -10,6 +10,15 @@ vpn: gluetun
 web_port: 8080
 ports:
   - {container: 8080, host: 8080, name: Web UI}
+  - container: 6881
+    host: 6881
+    name: Incoming peers
+    protocol: both
+    same_inside: true
+    without_vpn: true
+    help: >-
+      qBittorrent listens on this port, TCP and UDP, inside and outside its container. Forward it on your router to this
+      machine so peers can connect in. Used only without the VPN, which forwards its own port.
 env:
   WEBUI_PORT: "8080"
 volumes:

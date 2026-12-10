@@ -197,26 +197,29 @@ func Render(cat *catalog.Catalog, cfg *Config, p Paths) Rendered {
 
 		owner := cmp.Or(network, mf.ID) // ports of a shared network are published by its owner
 		for _, port := range mf.Ports {
-			proto := port.Protocol
-			if proto == "" {
-				proto = "tcp"
+			if port.WithoutVPN && Routed(mf, cfg) {
+				continue // the VPN's forwarded port is used instead
 			}
 			host := sc.Values[catalog.PortKey(port)]
 			if mf.HostNetwork {
 				host = strconv.Itoa(port.Container)
 			}
-			if prev, dup := hostPorts[host+"/"+proto]; dup {
-				issue(mf.ID, "host port %s/%s is also used by %s", host, proto, prev)
+			inside := strconv.Itoa(port.Container)
+			switch {
+			case port.SameInside:
+				inside = host
+			case port.Container == mf.WebPort:
+				inside = strconv.Itoa(WebPortOf(mf, cfg))
 			}
-			hostPorts[host+"/"+proto] = mf.ID
-			if mf.HostNetwork && !p.NoHostNetwork {
-				continue // already the host's
+			for _, proto := range port.Protocols() {
+				if prev, dup := hostPorts[host+"/"+proto]; dup {
+					issue(mf.ID, "host port %s/%s is also used by %s", host, proto, prev)
+				}
+				hostPorts[host+"/"+proto] = mf.ID
+				if !mf.HostNetwork || p.NoHostNetwork { // else it's already the host's
+					extraPorts[owner] = append(extraPorts[owner], fmt.Sprintf("%s:%s/%s", host, inside, proto))
+				}
 			}
-			inside := port.Container
-			if inside == mf.WebPort {
-				inside = WebPortOf(mf, cfg)
-			}
-			extraPorts[owner] = append(extraPorts[owner], fmt.Sprintf("%s:%d/%s", host, inside, proto))
 		}
 
 		for _, v := range mf.Volumes {

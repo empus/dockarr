@@ -22,30 +22,43 @@ import (
 // stack's port or rename the stack's container.
 
 // portClash is a host port of a stack service that something other than the
-// stack already listens on. Key is the service's port setting, empty when
-// the port can't be moved (a service on the host's network); Free is a port
-// nothing uses, to move it to.
+// stack already uses. Key is the service's port setting, empty when the port
+// can't be moved (a service on the host's network); Free is a port nothing
+// uses, to move it to.
 type portClash struct {
 	ID, Key    string
 	Port, Free int
+	protos     []string
 }
 
-// listeningPorts lists the TCP ports something listens on, on this machine
-// (the Mac with Docker Desktop).
-func (s *Service) listeningPorts(ctx context.Context, w io.Writer) (map[int]bool, error) {
-	script, parse := `cat /proc/net/tcp /proc/net/tcp6 2>/dev/null`, listening
+// udpMark separates the TCP and UDP parts of the port listing.
+const udpMark = "=== udp"
+
+// listeningPorts lists the ports something listens on, on this machine (the
+// Mac with Docker Desktop), as "6881/tcp" and "6881/udp".
+func (s *Service) listeningPorts(ctx context.Context, w io.Writer) (map[string]bool, error) {
+	script := `cat /proc/net/tcp /proc/net/tcp6 2>/dev/null; echo '` + udpMark + `'; cat /proc/net/udp /proc/net/udp6 2>/dev/null`
+	tcp, udp := func(s string) map[int]bool { return listening(s, "0A") }, func(s string) map[int]bool { return listening(s, "07") }
 	if s.mac() {
-		script, parse = `lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null; true`, lsofListening
+		script = `lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null; echo '` + udpMark + `'; lsof -nP -iUDP 2>/dev/null; true`
+		tcp, udp = lsofListening, lsofUDP
 	}
 	raw, err := s.machine.Shell(ctx, w, script)
 	if err != nil {
 		return nil, err
 	}
-	return parse(raw), nil
+	t, u, _ := strings.Cut(raw, udpMark)
+	out := map[string]bool{}
+	for proto, ports := range map[string]map[int]bool{"tcp": tcp(t), "udp": udp(u)} {
+		for p := range ports {
+			out[fmt.Sprintf("%d/%s", p, proto)] = true
+		}
+	}
+	return out, nil
 }
 
-// portClashes finds the TCP host ports of the enabled services in ids (all
-// of them when ids is nil) that something other than the stack listens on.
+// portClashes finds the host ports of the enabled services in ids (all of
+// them when ids is nil) that something other than the stack uses.
 func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([]portClash, error) {
 	cfg, err := s.stack.Config(ctx)
 	if err != nil {
@@ -55,11 +68,10 @@ func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([
 	if err != nil {
 		return nil, err
 	}
-	ours := map[int]bool{} // published by the stack's own containers
+	ours := map[string]bool{} // published by the stack's own containers
 	ps, _ := s.docker.Run(ctx, w, "ps", "--filter", "label=com.docker.compose.project="+stack.Project, "--format", "{{.Ports}}")
 	for _, m := range publishedPort.FindAllStringSubmatch(ps, -1) {
-		p, _ := strconv.Atoi(m[1])
-		ours[p] = true
+		ours[m[1]+"/"+m[2]] = true
 	}
 	taken := map[int]bool{} // every enabled service's host ports
 	var mine []portClash
@@ -69,10 +81,10 @@ func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([
 			continue
 		}
 		for _, p := range mf.Ports {
-			if cmp.Or(p.Protocol, "tcp") != "tcp" {
+			if p.WithoutVPN && stack.Routed(&mf, cfg) {
 				continue
 			}
-			c := portClash{ID: mf.ID, Key: catalog.PortKey(p)}
+			c := portClash{ID: mf.ID, Key: catalog.PortKey(p), protos: p.Protocols()}
 			c.Port, _ = strconv.Atoi(sc.Values[c.Key])
 			if mf.HostNetwork {
 				c.Port, c.Key = p.Container, ""
@@ -83,29 +95,29 @@ func (s *Service) portClashes(ctx context.Context, w io.Writer, ids []string) ([
 			}
 		}
 	}
+	used := func(port int, protos []string) bool {
+		return slices.ContainsFunc(protos, func(proto string) bool {
+			k := fmt.Sprintf("%d/%s", port, proto)
+			return inUse[k] && !ours[k]
+		})
+	}
 	var out []portClash
 	for _, c := range mine {
-		if !inUse[c.Port] || ours[c.Port] {
+		if !used(c.Port, c.protos) {
 			continue
 		}
 		if c.Key != "" {
-			c.Free = freePort(c.Port, inUse, taken)
+			for n := c.Port + 1; n < 65536 && c.Free == 0; n++ {
+				if !taken[n] && !slices.ContainsFunc(c.protos, func(proto string) bool { return inUse[fmt.Sprintf("%d/%s", n, proto)] }) {
+					c.Free = n
+				}
+			}
 			taken[c.Free] = true
 		}
 		out = append(out, c)
 	}
 	slices.SortFunc(out, func(a, b portClash) int { return cmp.Compare(a.Port, b.Port) })
 	return out, nil
-}
-
-// freePort is the first port above from that's in neither set, or 0.
-func freePort(from int, a, b map[int]bool) int {
-	for n := from + 1; n < 65536; n++ {
-		if !a[n] && !b[n] {
-			return n
-		}
-	}
-	return 0
 }
 
 // describe says which port clashes, whose it is, and where it can go.

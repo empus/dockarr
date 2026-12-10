@@ -43,7 +43,7 @@ func (s *Service) Unsent(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	for key, now := range map[string]string{wiredKey: wiring.Fingerprint(e.cfg), qbitKey: qbitFingerprint(e)} {
+	for key, now := range map[string]string{wiredKey: wiring.Fingerprint(s.stack.Catalog(), e.cfg), qbitKey: qbitFingerprint(e)} {
 		last, err := s.stored(ctx, key)
 		if err != nil {
 			return false, err
@@ -73,7 +73,7 @@ func (s *Service) wire(ctx context.Context, w io.Writer, e *env) error {
 	if err := s.wirer.Wire(ctx, w, s.folders(e)); err != nil {
 		return err
 	}
-	s.note(ctx, w, wiredKey, wiring.Fingerprint(e.cfg))
+	s.note(ctx, w, wiredKey, wiring.Fingerprint(s.stack.Catalog(), e.cfg))
 	return nil
 }
 

@@ -27,8 +27,14 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Docker and Compose', 'are recent enough.'],
       ['CPU, memory and disk', 'are enough for the stack, including free space where Docker keeps images.'],
-      ['Ports', "the stack needs aren't used by another program. If one is, Use free ports moves the stack's to free ones."],
-      ['Container names', "aren't taken by containers dockarr didn't create. If one is, Rename ours renames the stack's."],
+      [
+        'Ports',
+        "the stack needs aren't used by another program. If one is, Use free ports moves the stack's to free ones.",
+      ],
+      [
+        'Container names',
+        "aren't taken by containers dockarr didn't create. If one is, Rename ours renames the stack's.",
+      ],
       ['The clock', "is accurate. Trackers and the VPN reject a clock that's far off."],
     ],
     forms: [
@@ -71,7 +77,10 @@ export const stepConfig: Record<string, StepConfig> = {
         'Media on this machine?',
         'a separate disk is still best, but a folder on the media disk works too, e.g. next to the torrents folder.',
       ],
-      ['Prepare folder', 'creates incomplete/ in it for qBittorrent, and usenet/ for SABnzbd. Folders already there are left alone.'],
+      [
+        'Prepare folder',
+        'creates incomplete/ in it for qBittorrent, and usenet/ for SABnzbd. Folders already there are left alone.',
+      ],
       ['Downloads pause', "when it gets too full, and resume when there's room again."],
     ],
     forms: [{ title: 'Your scratch disk', global: ['scratch_dir', 'scratch_pause_pct', 'scratch_resume_pct'] }],
@@ -201,7 +210,10 @@ export const stepConfig: Record<string, StepConfig> = {
         "go to the scratch disk; finished ones to the share's torrents folder, in a folder per category (TV and movies).",
       ],
       ['A few at a time:', 'at most the number of downloads below are active at once; the rest wait in the queue.'],
-      ['The listen port', "follows the VPN's forwarded port, when your provider gives one."],
+      [
+        'The listen port',
+        "follows the VPN's forwarded port, when your provider gives one. Without the VPN, it's the port below, published on this machine for you to forward on your router.",
+      ],
       [
         'The app login',
         "from the Host step is the one username and password for every app's web UI, qBittorrent's included.",
@@ -210,7 +222,7 @@ export const stepConfig: Record<string, StepConfig> = {
     service: 'qbittorrent',
     forms: [
       { title: 'Downloads', keys: ['max_active_downloads'] },
-      { title: 'Through the VPN', keys: ['vpn'] },
+      { title: 'Through the VPN', keys: ['vpn', 'port_6881'] },
     ],
     actions: [
       {

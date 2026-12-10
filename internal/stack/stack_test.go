@@ -318,3 +318,32 @@ func TestContainerName(t *testing.T) {
 		t.Errorf("two services with one name: %v", err)
 	}
 }
+
+// qBittorrent's port for incoming peers is published, TCP and UDP and the
+// same inside, only while it isn't routed through the VPN.
+func TestListenPortWithoutVPN(t *testing.T) {
+	ctx := context.Background()
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	st, _ := sqlite.Open(ctx, filepath.Join(dir, "t.db"))
+	defer st.Close()
+	box, _ := secrets.Open(filepath.Join(dir, "secret.key"))
+	m := NewManager(st, box, cat, Paths{Dir: dir}, &fakeRunner{})
+	published := func() string {
+		f, err := m.Desired(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(append(f.Services["gluetun"].Ports, f.Services["qbittorrent"].Ports...), " ")
+	}
+	if got := published(); strings.Contains(got, "6881") {
+		t.Errorf("on the VPN, published %s", got)
+	}
+	m.UpdateService(ctx, "qbittorrent", nil, map[string]string{"vpn": "false", "port_6881": "51413"})
+	if got := published(); !strings.Contains(got, "51413:51413/tcp") || !strings.Contains(got, "51413:51413/udp") {
+		t.Errorf("without the VPN, published %s", got)
+	}
+}

@@ -12,6 +12,20 @@ import (
 
 var lsofPort = regexp.MustCompile(`:(\d+) \(LISTEN\)`)
 
+var lsofUDPPort = regexp.MustCompile(`UDP \S*:(\d+)\s*$`)
+
+// lsofUDP returns the UDP ports in `lsof -iUDP` output.
+func lsofUDP(out string) map[int]bool {
+	ports := map[int]bool{}
+	for _, l := range strings.Split(out, "\n") {
+		if m := lsofUDPPort.FindStringSubmatch(l); m != nil {
+			p, _ := strconv.Atoi(m[1])
+			ports[p] = true
+		}
+	}
+	return ports
+}
+
 // lsofListening returns the TCP ports in `lsof -iTCP -sTCP:LISTEN` output.
 func lsofListening(out string) map[int]bool {
 	ports := map[int]bool{}

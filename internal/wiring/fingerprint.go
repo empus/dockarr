@@ -19,7 +19,7 @@ var unwired = []string{"tz", "cloudflare_api_token", "lan_ip", "dockarr_subdomai
 // Fingerprint identifies the settings Wire sends to the apps: the shared
 // ones it uses, and whether each app it connects (or connects them to) is
 // on, with its settings. It changes when any of them does.
-func Fingerprint(cfg *stack.Config) string {
+func Fingerprint(cat *catalog.Catalog, cfg *stack.Config) string {
 	h := sha256.New()
 	for _, k := range slices.Sorted(maps.Keys(cfg.Global)) {
 		if !slices.Contains(unwired, k) {
@@ -34,8 +34,18 @@ func Fingerprint(cfg *stack.Config) string {
 			continue
 		}
 		fmt.Fprintf(h, "%s on=%v\n", id, sc.Enabled)
+		// Not sent to the apps: the container's name and a port used only
+		// without the VPN.
+		skip := []string{catalog.ContainerNameKey}
+		if mf, ok := cat.Get(id); ok {
+			for _, p := range mf.Ports {
+				if p.WithoutVPN {
+					skip = append(skip, catalog.PortKey(p))
+				}
+			}
+		}
 		for _, k := range slices.Sorted(maps.Keys(sc.Values)) {
-			if k == catalog.ContainerNameKey { // not sent to the apps
+			if slices.Contains(skip, k) {
 				continue
 			}
 			fmt.Fprintf(h, "%s.%s=%s\n", id, k, sc.Values[k])
