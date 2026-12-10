@@ -26,4 +26,4 @@ updates:
     directory: /
     schedule: { interval: weekly }
     groups:
-      docker: { update-types: [minor, patch, digest] }
+      docker: { update-types: [minor, patch] }

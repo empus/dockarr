@@ -1,4 +1,9 @@
-.PHONY: dev web build test check vuln gen sqlc image lint-install screenshots
+.PHONY: compile dev web build test check vuln gen sqlc image lint-install screenshots
+
+# Plain `make` only compiles the Go code: CodeQL's Go scan runs it to build
+# the project, so it must finish (not start dockarr, as `make dev` does).
+compile:
+	go build ./...
 
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
