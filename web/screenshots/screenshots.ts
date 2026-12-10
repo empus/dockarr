@@ -59,7 +59,8 @@ const shots: Shot[] = [
       await page.waitForTimeout(400)
     },
   },
-  { name: 'account', path: '/account', view: desktop, full: true },
+  { name: 'account', path: '/account?section=appearance', view: desktop, full: true },
+  { name: 'users', path: '/users', view: desktop },
   { name: 'overview-phone', path: '/', view: phone },
   { name: 'downloads-phone', path: '/downloads', view: phone },
   { name: 'settings-phone', path: '/settings?step=vpn', view: phone, then: showStage('Which apps use it') },

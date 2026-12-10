@@ -162,17 +162,16 @@ Commands, roles and alert categories are in the [reference](reference.md#irc-bot
 
 ## Account
 
-![The Account page: appearance, account, password, passkeys and users](images/account.png)
+![The Account page's Appearance section](images/account.png)
 
-**Account** (`g u`) has:
+**Account** (`g u`) has a section at a time, picked from the list at its side (or from a list at the top on a phone):
 
+- **Profile:** your username and role, **Sign out**, and **Sign out other sessions** for every other browser and device.
 - **Appearance:** light, dark or system mode (`L` switches), five themes (each in light and dark), a compact density and a collapsed sidebar. These are saved per browser.
-- **Account:** your username and role, **Sign out**, and **Sign out other sessions** for every other browser and device.
 - **Password:** change it with your current one. This signs you out everywhere else.
 - **Passkeys:** add one per device, or remove one for a lost device.
-- **Users** (admins only): see [Users and roles](#users-and-roles).
 
-Everyone, whatever their role, manages their own appearance, password, passkeys and sessions.
+Everyone, whatever their role, manages their own appearance, password, passkeys and sessions. Admins manage everyone's accounts on the **Users** page (`g p`), which only admins see: see [Users and roles](#users-and-roles).
 
 ### Users and roles
 
@@ -184,7 +183,9 @@ Everyone, whatever their role, manages their own appearance, password, passkeys 
 
 Buttons and shortcuts a role can't use are hidden or greyed out, with a short note saying so. dockarr enforces the same rules on the server.
 
-In the **Users** panel an admin can:
+![The Users page](images/users.png)
+
+On the **Users** page (`g p`, admins only) an admin can:
 
 - **Add user:** a username and a role. dockarr shows a one-time password once: give it to them, and they change it under **Password** after signing in.
 - **Change a role** or **Reset password** (a new one-time password). Either signs that user out everywhere.
@@ -201,7 +202,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `l` `e` `i` `s` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Logs, Events, IRC Bots, Settings, Account |
+| `g` then `o` `a` `q` `c` `r` `d` `b` `t` `l` `e` `i` `s` `p` `u` | Go to Overview, Apps, Downloads, Statistics, Requests, Storage, Backups, Stack, Logs, Events, IRC Bots, Settings, Users (admins), Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

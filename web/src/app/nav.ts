@@ -15,6 +15,7 @@ export type NavItem = {
     | '/irc'
     | '/settings'
     | '/account'
+    | '/users'
   label: string
   /** For the phone's bottom bar, when label is too long. */
   short?: string
@@ -24,6 +25,8 @@ export type NavItem = {
   services?: string[]
   /** Left off the phone's bottom bar, which has room for few; Search finds it. */
   notOnPhone?: boolean
+  /** Only for admins. */
+  admin?: boolean
   /** At the bottom of the sidebar, apart from the pages. */
   bottom?: boolean
 }
@@ -50,5 +53,6 @@ export const navItems: NavItem[] = [
   { to: '/events', label: 'Events', icon: 'bell', keys: 'g e', notOnPhone: true },
   { to: '/irc', label: 'IRC Bots', icon: 'chat', keys: 'g i', notOnPhone: true },
   { to: '/settings', label: 'Settings', icon: 'settings', keys: 'g s' },
+  { to: '/users', label: 'Users', icon: 'users', keys: 'g p', notOnPhone: true, admin: true, bottom: true },
   { to: '/account', label: 'Account', icon: 'user', keys: 'g u', notOnPhone: true, bottom: true },
 ]

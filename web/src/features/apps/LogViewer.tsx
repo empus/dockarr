@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
+import { Select } from '../../components/ui/Field'
 import { Icon } from '../../components/ui/Icon'
 import { Kbd } from '../../components/ui/Kbd'
 import { formatClock } from '../../lib/format'
@@ -158,17 +159,17 @@ export function LogViewer({
           ))}
         </div>
         {apps.length > 0 && (
-          <label className={styles.app}>
-            <span className="sr-only">App</span>
-            <select value={app} onChange={(e) => setApp(e.target.value)}>
-              <option value="all">All apps ({apps.length})</option>
-              {apps.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.app}>
+            <Select
+              label="App"
+              value={app}
+              onChange={setApp}
+              options={[
+                { value: 'all', label: `All apps (${apps.length})` },
+                ...apps.map((a) => ({ value: a, label: a })),
+              ]}
+            />
+          </div>
         )}
         <Button size="sm" aria-pressed={follow} onClick={() => setFollow(!follow)} tip="Follow new lines" shortcut="f">
           {follow ? '● Following' : 'Paused'}

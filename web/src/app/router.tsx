@@ -12,7 +12,8 @@ import { LogsPage } from '../features/logs/LogsPage'
 import { EventsPage } from '../features/events/EventsPage'
 import { RequestsPage } from '../features/requests/RequestsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
-import { AccountPage } from '../features/account/AccountPage'
+import { AccountPage, accountSections, type AccountSection } from '../features/account/AccountPage'
+import { UsersPage } from '../features/account/UsersPage'
 import { SettingsPage } from '../features/setup/SettingsPage'
 import { StackPage } from '../features/stack/StackPage'
 import { validateStatsSearch } from '../features/stats/search'
@@ -86,7 +87,14 @@ const routes = [
   createRoute({ getParentRoute: () => root, path: '/logs', component: LogsPage }),
   createRoute({ getParentRoute: () => root, path: '/events', component: EventsPage }),
   createRoute({ getParentRoute: () => root, path: '/backups', component: BackupsPage }),
-  createRoute({ getParentRoute: () => root, path: '/account', component: AccountPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/account',
+    component: AccountPage,
+    validateSearch: (s: Record<string, unknown>): { section?: AccountSection } =>
+      accountSections.some((a) => a.id === s.section) ? { section: s.section as AccountSection } : {},
+  }),
+  createRoute({ getParentRoute: () => root, path: '/users', component: UsersPage }),
 ] as const
 
 export const router = createRouter({ routeTree: root.addChildren(routes), defaultPreload: 'intent' })

@@ -152,14 +152,8 @@
   text-decoration: underline;
 }
 
-.app select {
-  min-height: var(--control-h);
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--inset);
-  color: var(--text);
-  font: 13px var(--font-mono);
+.app {
+  width: 190px;
 }
 
 .wrap .line {

@@ -5,14 +5,8 @@
   gap: var(--gap);
 }
 
-.app select {
-  min-height: var(--control-h);
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
+.app {
+  width: 200px;
 }
 
 .more {

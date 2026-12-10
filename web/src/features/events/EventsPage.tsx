@@ -4,6 +4,7 @@ import { useRole } from '../../api/useRole'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
+import { Select } from '../../components/ui/Field'
 import { Segmented } from '../../components/ui/Segmented'
 import { EventList } from './EventList'
 import styles from './EventsPage.module.css'
@@ -53,17 +54,14 @@ export function EventsPage() {
       <p className="muted">{intro[view]}</p>
       <div className={styles.toolbar}>
         <Segmented label="Events" value={view} options={views} onChange={setView} />
-        <label className={styles.app}>
-          <span className="sr-only">App</span>
-          <select value={app} onChange={(e) => setApp(e.target.value)}>
-            <option value="">Every app</option>
-            {apps.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.app}>
+          <Select
+            label="App"
+            value={app}
+            onChange={setApp}
+            options={[{ value: '', label: 'Every app' }, ...apps.map((a) => ({ value: a, label: a }))]}
+          />
+        </div>
       </div>
       <Panel index={1} title={app || 'Every app'}>
         {events.error ? (
