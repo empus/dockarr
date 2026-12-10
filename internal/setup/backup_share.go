@@ -63,7 +63,7 @@ done`
 		_, err := s.machine.Shell(ctx, w, "cd "+host.Quote(e.global("data_dir"))+" || exit 1\n"+script)
 		return err
 	}
-	_, err := host.As(ctx, s.docker, w, e.user, []string{e.global("data_dir") + ":/data", s.stack.Paths().HostBackups + ":/b:ro"}, "cd /data || exit 1\n"+script)
+	_, err := host.As(ctx, s.docker, w, "test", e.user, []string{e.global("data_dir") + ":/data", s.stack.Paths().HostBackups + ":/b:ro"}, "cd /data || exit 1\n"+script)
 	return err
 }
 

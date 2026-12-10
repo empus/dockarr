@@ -77,6 +77,7 @@ type diskState struct {
 	level          int       // 0 below the warning, 1 at it, 2 at the full level
 	probed         time.Time // the share's writes last checked (WatchShare)
 	stuck          time.Time // since when the share hasn't taken writes; zero while it does
+	misses         int       // failed write checks in a row
 }
 
 // WatchStorage reads the share and scratch disk every heal round, records

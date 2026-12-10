@@ -9,7 +9,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/empus/dockarr/internal/host"
 )
@@ -114,21 +113,17 @@ const tidyFn = `tidy() {
 // A script on the share that takes longer than shareTimeout fails with
 // errShareStuck, and is killed with everything it started.
 func (s *Service) onShare(ctx context.Context, w io.Writer, e *env, script string) (string, error) {
-	return s.onShareFor(ctx, w, e, shareTimeout, script)
-}
-
-func (s *Service) onShareFor(ctx context.Context, w io.Writer, e *env, limit time.Duration, script string) (string, error) {
-	tctx, cancel := context.WithTimeout(ctx, limit)
+	tctx, cancel := context.WithTimeout(ctx, shareTimeout)
 	defer cancel()
 	var out string
 	var err error
 	if s.mac() {
 		out, err = s.machine.Shell(tctx, w, "cd "+host.Quote(e.global("data_dir"))+" || exit 1\n"+script)
 	} else {
-		out, err = host.As(tctx, s.docker, w, e.user, []string{e.global("data_dir") + ":/data"}, "cd /data || exit 1\n"+script)
+		out, err = host.As(tctx, s.docker, w, "test", e.user, []string{e.global("data_dir") + ":/data"}, "cd /data || exit 1\n"+script)
 	}
 	if err != nil && ctx.Err() == nil && errors.Is(tctx.Err(), context.DeadlineExceeded) {
-		return out, fmt.Errorf("%w (no answer in %s)", errShareStuck, limit)
+		return out, fmt.Errorf("%w (no answer in %s)", errShareStuck, shareTimeout)
 	}
 	return out, err
 }

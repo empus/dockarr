@@ -167,8 +167,9 @@ func shellArgs(script string) []string {
 
 // As runs a script in an unprivileged helper container as user ("uid:gid")
 // with the given bind mounts ("host:container"), the way stack apps see them.
-func As(ctx context.Context, d Docker, w io.Writer, user string, binds []string, script string) (string, error) {
-	args := []string{"run", "--rm", "--user", user, "--label", "io.dockarr.helper=test"}
+// The container is labelled io.dockarr.helper=<kind>.
+func As(ctx context.Context, d Docker, w io.Writer, kind, user string, binds []string, script string) (string, error) {
+	args := []string{"run", "--rm", "--user", user, "--label", "io.dockarr.helper=" + kind}
 	for _, b := range binds {
 		args = append(args, "--volume", b)
 	}

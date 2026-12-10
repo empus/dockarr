@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -14,11 +15,29 @@ import (
 	"github.com/empus/dockarr/internal/downloads"
 )
 
-// stuckMac is a Mac whose share hangs on writes while stuck is set.
-type stuckMac struct{ stuck *bool }
+// stuckMac is a Mac whose share hangs on writes while stuck is set. A check
+// says it started after delay; with noStart it never does.
+type stuckMac struct {
+	stuck   *bool
+	delay   time.Duration
+	noStart bool
+}
 
-func (m stuckMac) Shell(ctx context.Context, _ io.Writer, script string) (string, error) {
-	if *m.stuck && strings.Contains(script, ".dockarr-probe-") {
+func (m stuckMac) Shell(ctx context.Context, w io.Writer, script string) (string, error) {
+	if !strings.Contains(script, ".dockarr-probe-") {
+		return "", nil
+	}
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(m.delay):
+	}
+	if m.noStart {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
+	io.WriteString(w, probeStarted+"\n")
+	if *m.stuck {
 		<-ctx.Done()
 		return "", ctx.Err()
 	}
@@ -29,14 +48,20 @@ func (m stuckMac) ShellInput(ctx context.Context, w io.Writer, _, script string)
 }
 func (stuckMac) OS() string { return "darwin" }
 
-// When the share stops taking writes, the watch says so and pauses the
-// downloads; when it answers again, it says so and resumes them.
+// shortProbes makes the write check's limits test-sized.
+func shortProbes(t *testing.T) {
+	probeTimeout, probeStart = 50*time.Millisecond, 200*time.Millisecond
+	t.Cleanup(func() { probeTimeout, probeStart = 30*time.Second, 2*time.Minute })
+}
+
+// When the share stops taking writes for two checks in a row, the watch says
+// so and pauses the downloads; when it answers again, it says so and resumes
+// them.
 func TestWatchShare(t *testing.T) {
-	probeTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { probeTimeout = 30 * time.Second })
+	shortProbes(t)
 	stuck := false
 	s := newService(t, &fakeDocker{})
-	s.machine = stuckMac{&stuck}
+	s.machine = stuckMac{stuck: &stuck}
 	ctx := context.Background()
 	d := &fakeDownloads{unfinished: []downloads.Download{dl("qbittorrent", "q1"), dl("sabnzbd", "s1")}}
 	var notes []string
@@ -54,6 +79,13 @@ func TestWatchShare(t *testing.T) {
 	}
 	stuck = true
 	round()
+	if len(notes) != 0 || len(d.calls) != 0 || !s.ShareStuck().IsZero() {
+		t.Fatalf("one failed check is only a suspicion: notes %q, calls %q", notes, d.calls)
+	}
+	s.mu.Lock()
+	s.disks.probed = time.Now().Add(-recheckEvery)
+	s.mu.Unlock()
+	s.WatchShare(ctx, d, func(app, msg string, ok bool) { notes = append(notes, msg) })
 	if s.ShareStuck().IsZero() || len(notes) != 2 || !strings.HasPrefix(notes[0], "Not accepting writes") ||
 		!slices.Equal(d.calls, []string{"qbittorrent true q1", "sabnzbd true s1"}) {
 		t.Fatalf("stuck: notes %q, calls %q", notes, d.calls)
@@ -64,6 +96,52 @@ func TestWatchShare(t *testing.T) {
 	if !s.ShareStuck().IsZero() || len(notes) != 1 || !strings.Contains(notes[0], "resumed") ||
 		!slices.Equal(d.calls, []string{"qbittorrent false q1", "sabnzbd false s1"}) {
 		t.Fatalf("recovered: notes %q, calls %q", notes, d.calls)
+	}
+}
+
+// A helper that's slow to start isn't the share's fault: the write's limit
+// counts from when the check starts, and one that never starts says nothing.
+func TestProbeStart(t *testing.T) {
+	shortProbes(t)
+	stuck := false
+	s := newService(t, &fakeDocker{})
+	ctx := context.Background()
+	e, err := s.env(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.machine = stuckMac{stuck: &stuck, delay: 120 * time.Millisecond}
+	if err := s.probeShare(ctx, nil, e); err != nil {
+		t.Fatalf("slow start, quick write: %v", err)
+	}
+	s.machine = stuckMac{stuck: &stuck, noStart: true}
+	if err := s.probeShare(ctx, nil, e); !errors.Is(err, errProbeStart) {
+		t.Fatalf("never started: %v", err)
+	}
+	if failed, known := s.writeFails(ctx, e); failed || known {
+		t.Fatalf("never started counts as failed %v, known %v", failed, known)
+	}
+}
+
+// On Linux, an earlier check's helper still running means its write hasn't
+// finished: that's a failed check, without starting another helper.
+func TestProbeStillRunning(t *testing.T) {
+	ran := false
+	s := newService(t, &fakeDocker{
+		other: func(args []string) (string, error) {
+			if args[0] == "ps" {
+				return "abc123\n", nil
+			}
+			return "", errors.New("unexpected")
+		},
+		as: func([]string, string) (string, error) { ran = true; return "", nil },
+	})
+	e, err := s.env(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed, known := s.writeFails(context.Background(), e); !failed || !known || ran {
+		t.Fatalf("failed %v, known %v, started another %v", failed, known, ran)
 	}
 }
 

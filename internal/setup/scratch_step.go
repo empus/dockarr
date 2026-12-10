@@ -102,7 +102,7 @@ func (s *Service) checkScratch(ctx context.Context, w io.Writer, e *env) []Check
 
 	// Test inside incomplete/ (what qBittorrent uses) in a fresh folder, removing only our own file.
 	t := "incomplete/" + testName("check")
-	out, err := host.As(ctx, s.docker, w, e.user, []string{dir + ":/scratch"}, `cd /scratch || exit 1
+	out, err := host.As(ctx, s.docker, w, "test", e.user, []string{dir + ":/scratch"}, `cd /scratch || exit 1
 if [ ! -d incomplete ]; then echo "missing"; exit 0; fi
 mkdir `+t+` || exit 1
 echo "› Writing a 256 MB test file in `+t+`/" >&2

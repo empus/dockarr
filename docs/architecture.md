@@ -336,7 +336,7 @@ How each repair looks to users is in [reference](reference.md#self-heal). `inter
 | Apps' backoff | `wiring/heal.go` | Tests a backed-off download client or indexer only when it works, then the app clears the backoff. Stops testing a tracker whose failure looks like a login problem |
 | Live TV channels | `wiring/livetv_heal.go` | Turns on new tuner channels in Plex; ones the user turned off stay off |
 | Scratch guard | `setup/guard.go` | Pauses unfinished downloads at `scratch_pause_pct` and resumes exactly those (`guard.paused`) below `scratch_resume_pct` |
-| Share writes | `setup/share_watch.go` | Every 5 minutes writes and removes a `.dockarr-probe-<12 hex>`; over 30 seconds marks the share stuck and pauses downloads (`guard.share_paused`) |
+| Share writes | `setup/share_watch.go` | Every 5 minutes writes and removes a `.dockarr-probe-<12 hex>` in a helper labelled `io.dockarr.helper=probe`. The 30 seconds count from the script's first line, so a slow container start isn't blamed on the share (one that doesn't start in 2 minutes is skipped). Two failures in a row, a minute apart, mark the share stuck and pause downloads (`guard.share_paused`); a probe helper still running counts as a failure without starting another. While stuck or after a failure it checks every round (a minute) and resumes on the first write that works. Slow and failed checks are logged |
 | Held imports | `heal/imports.go` | One notification per held download |
 | Apps' health | `setup/heal_apps.go` | Reports an app unhealthy or restarting for two rounds; only reads |
 | Storage | `setup/storage.go` | Reads `df`, saves one `share_usage` row per day, forecasts when the share fills, alerts at `share_warn_pct` and `share_full_pct` |

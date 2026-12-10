@@ -1,10 +1,14 @@
 package setup
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/empus/dockarr/internal/host"
@@ -17,18 +21,37 @@ const (
 	// probeEvery is how often the self-heal job checks that the share takes
 	// writes. Each check creates and removes one empty file.
 	probeEvery = 5 * time.Minute
+	// recheckEvery is how often it checks after a write failed, until one
+	// works: every heal round.
+	recheckEvery = 50 * time.Second
+	// probeMisses failed checks in a row mean the share is stuck, so one slow
+	// moment (the NAS busy flushing a big import) doesn't pause downloads.
+	probeMisses = 2
+	// probeKind labels the check's helper container (io.dockarr.helper=probe).
+	probeKind = "probe"
+	// probeStarted is the check's first line, written before it touches the
+	// share: the write's time limit starts there, not at docker run.
+	probeStarted = "› Testing a write to the share"
 	// shareGuardKey holds the downloads paused while the share was stuck, by
 	// client, as guardKey does for the scratch disk.
 	shareGuardKey = "guard.share_paused"
 )
 
-// probeTimeout is how long the share has to take an empty file.
-var probeTimeout = 30 * time.Second
+var (
+	// probeTimeout is how long the share has to take an empty file.
+	probeTimeout = 30 * time.Second
+	// probeStart is how long Docker has to start the check's helper.
+	probeStart = 2 * time.Minute
+)
 
 // errShareStuck means a script on the share didn't finish in time: the NAS
 // isn't answering. With a hard NFS mount, whatever was writing stays stuck
 // until it does.
 var errShareStuck = errors.New("the share isn't answering")
+
+// errProbeStart means Docker didn't start the check's helper in time, which
+// says nothing about the share.
+var errProbeStart = errors.New("the write check's helper container didn't start")
 
 // stuckDetail explains a share or disk that stopped taking writes.
 func stuckDetail(e *env) string {
@@ -44,40 +67,148 @@ const stuckNAS = "the share didn't take an empty test file within 30 seconds, so
 	"unmount the share (sudo umount -f) and mount it again."
 
 // probeShare creates and removes an empty file in the downloads folder (or
-// the share's root), the cheapest write that shows the share answers.
+// the share's root), the cheapest write that shows the share answers. The
+// write has probeTimeout from when the script starts, so a slow container
+// start isn't mistaken for the share.
 func (s *Service) probeShare(ctx context.Context, w io.Writer, e *env) error {
-	_, err := s.onShareFor(ctx, w, e, probeTimeout, resolveFn+`T=$(resolve `+host.Quote(e.global("torrents_dir"))+`)
+	cd := "cd /data"
+	if s.mac() {
+		cd = "cd " + host.Quote(e.global("data_dir"))
+	}
+	script := "echo " + host.Quote(probeStarted) + " >&2\n" + cd + " || exit 1\n" + resolveFn + `T=$(resolve ` +
+		host.Quote(e.global("torrents_dir")) + `)
 base=.
 if [ -n "$T" ] && [ -w "$T" ]; then base=$T; fi
-f="$base/`+testName("probe")+`"
-: > "$f" && rm -f "$f" "$base/._${f##*/}"`)
+f="$base/` + testName("probe") + `"
+: > "$f" && rm -f "$f" "$base/._${f##*/}"`
+
+	pctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	started := &marker{line: []byte(probeStarted), seen: make(chan struct{})}
+	startLimit, writeLimit := probeStart, probeTimeout
+	go func() {
+		select {
+		case <-pctx.Done():
+			return
+		case <-time.After(startLimit):
+			cancel(errProbeStart)
+			return
+		case <-started.seen:
+		}
+		select {
+		case <-pctx.Done():
+		case <-time.After(writeLimit):
+			cancel(fmt.Errorf("%w (no answer in %s)", errShareStuck, writeLimit))
+		}
+	}()
+	out := io.Writer(started)
+	if w != nil {
+		out = io.MultiWriter(w, started)
+	}
+	var err error
+	if s.mac() {
+		_, err = s.machine.Shell(pctx, out, script)
+	} else {
+		_, err = host.As(pctx, s.docker, out, probeKind, e.user, []string{e.global("data_dir") + ":/data"}, script)
+	}
+	if cause := context.Cause(pctx); err != nil && cause != nil && ctx.Err() == nil {
+		return cause
+	}
 	return err
+}
+
+// marker closes seen once line has been written to it.
+type marker struct {
+	line []byte
+	seen chan struct{}
+	once sync.Once
+	mu   sync.Mutex
+	tail []byte
+}
+
+func (m *marker) Write(p []byte) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.tail = append(m.tail, p...)
+	if bytes.Contains(m.tail, m.line) {
+		m.once.Do(func() { close(m.seen) })
+	}
+	if n := len(m.tail) - len(m.line); n > 0 {
+		m.tail = m.tail[n:] // enough to find a line split across writes
+	}
+	return len(p), nil
+}
+
+// probing reports whether an earlier check's helper is still running, its
+// write unfinished. It keeps a stuck share from collecting hung containers.
+func (s *Service) probing(ctx context.Context) bool {
+	if s.mac() {
+		return false
+	}
+	out, err := s.docker.Run(ctx, nil, "ps", "-q", "--filter", "label=io.dockarr.helper="+probeKind)
+	return err == nil && strings.TrimSpace(out) != ""
+}
+
+// writeFails checks a write to the share. known is false when the check says
+// nothing about it: not mounted or set up (the Media share step says why), or
+// Docker didn't start the helper.
+func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool) {
+	if s.probing(ctx) {
+		slog.Warn("self-heal: an earlier write check on the share still hasn't finished")
+		return true, true
+	}
+	start := time.Now()
+	err := s.probeShare(ctx, nil, e)
+	took := time.Since(start).Round(time.Second)
+	switch {
+	case errors.Is(err, errShareStuck):
+		slog.Warn("self-heal: a write check on the share didn't finish", "err", err)
+		return true, true
+	case errors.Is(err, errProbeStart):
+		slog.Warn("self-heal: skipped a write check on the share", "err", err)
+		return false, false
+	case err != nil:
+		return false, false
+	case took > 10*time.Second:
+		slog.Info("self-heal: a write check on the share was slow", "took", took)
+	}
+	return false, true
 }
 
 // WatchShare checks every few minutes that the share takes writes. A NAS can
 // keep answering reads while writes hang, and every app writing to the share
-// then hangs with it. When the share stops answering, it tells you and pauses
-// the downloads (so fewer moves and imports get stuck); when it answers again,
-// it says so and resumes the ones it paused.
+// then hangs with it. After probeMisses failed checks in a row (rechecked
+// every heal round), it tells you and pauses the downloads, so fewer moves
+// and imports get stuck; it keeps checking every round, and when a write
+// works again it says so and resumes the ones it paused.
 func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 	e, err := s.env(ctx)
 	if err != nil || e.global("data_dir") == "" {
 		return
 	}
 	s.mu.Lock()
-	due := time.Since(s.disks.probed) >= probeEvery
 	stuck := !s.disks.stuck.IsZero()
+	every := probeEvery
+	if stuck || s.disks.misses > 0 {
+		every = recheckEvery
+	}
+	due := time.Since(s.disks.probed) >= every
 	if due {
 		s.disks.probed = time.Now()
 	}
 	s.mu.Unlock()
 	if due {
-		err := s.probeShare(ctx, nil, e)
-		if err != nil && !errors.Is(err, errShareStuck) {
-			return // not mounted or not set up: the Media share step says why
+		failed, known := s.writeFails(ctx, e)
+		if !known {
+			return
 		}
-		now := err != nil
 		s.mu.Lock()
+		if failed {
+			s.disks.misses++
+		} else {
+			s.disks.misses = 0
+		}
+		now := failed && (stuck || s.disks.misses >= probeMisses)
 		switch {
 		case now && !stuck:
 			s.disks.stuck = time.Now()
@@ -97,7 +228,8 @@ func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 			return
 		}
 		if now && !stuck {
-			note(shareName, "Not accepting writes: "+stuckDetail(e)+" Apps that write to it hang until it answers.", false)
+			note(shareName, fmt.Sprintf("Not accepting writes (%d checks in a row): %s Apps that write to it hang until it answers.",
+				probeMisses, stuckDetail(e)), false)
 		}
 		stuck = now
 	}
