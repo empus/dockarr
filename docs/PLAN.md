@@ -198,12 +198,12 @@ In order. Each lands on its own branch with tests and docs.
 1. ✅ **Account password:** change it (current password, same throttling), and sign out other sessions.
 2. ✅ **Hardening:** throttle unauthenticated passkey sign-in starts; take the client IP from Traefik's `X-Forwarded-For` only when the request comes from Traefik; don't follow redirects to another host with an app's API key.
 3. ✅ **Downloads that need a manual import** (Radarr and Sonarr hold a release matched only by ID): show them as *Needs import* with the release name and what the app thinks it is, **Import** through the app's manual import, **Wrong release** (blocklist and search again, files left in the client), and a notification.
-4. **Prebuilt images:** a release workflow publishes `ghcr.io/empus/dockarr:vX.Y.Z` (amd64 and arm64, with build provenance) on every tag; `install.sh` pulls it on Linux (`--build`, a branch, or a failed pull builds from source) and gets step-by-step progress, one plan screen and a summary box.
+4. ✅ **Prebuilt images:** a release workflow publishes `ghcr.io/empus/dockarr:vX.Y.Z` (amd64 and arm64, with build provenance) on every tag; `install.sh` pulls it on Linux (`--build`, a branch, or a failed pull builds from source) and gets step-by-step progress, one plan screen and a summary box.
 5. **Self-update** from dockarr's UI for image installs, through a helper container; source builds are told to re-run the installer.
 6. ✅ **4K and anime profiles** through Recyclarr, each off by default; Compact 1080p stays the default. 4K is per title in the same Sonarr and Radarr, chosen in Seerr's advanced request options or in the app (no Seerr 4K server); anime series stay in the TV folder (Seerr's anime profile).
 7. ✅ **Retry a failed download** from the Downloads page.
 8. ✅ **Encrypted backups on the share**, optional, with their own passphrase.
-9. **Phone install** (web app manifest and icons) and a mobile pass.
+9. ✅ **Phone install** (web app manifest and icons) and a mobile pass.
 10. **Screenshots** from demo data (`make screenshots`), in the README and docs.
 
 Not doing: a separate review step (see section 5), a container shell (xterm.js), uPlot (charts are SVG), and the data-path diagram.

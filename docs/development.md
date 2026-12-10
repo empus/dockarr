@@ -88,12 +88,46 @@ make check   # gofmt, go vet, sqlc diff, go test, web typecheck + build
 
 ```sh
 make image   # docker build, tagged dockarr:local, with the version from git describe
+docker buildx build --platform linux/amd64,linux/arm64 .   # both release platforms, no push
 ```
+
+The `Dockerfile` cross-builds: the Node and Go stages run on the build machine (`--platform=$BUILDPLATFORM`) and Go compiles for `TARGETOS`/`TARGETARCH`, so building arm64 on an amd64 runner needs no emulation. Only the Docker CLI stage and the final distroless stage are the target platform.
+
+Base images are pinned by the digest of their multi-arch index, so one pin covers both platforms. To bump one, change the tag, then pin the index digest that `docker buildx imagetools inspect <image>:<tag>` prints at the top (`MediaType: …image.index…`), not a single platform's manifest digest.
+
+## Testing the installer
+
+`install.sh` must pass `shellcheck` (`make lint-install`, also in CI) and run on macOS's bash 3.2. Never run it on a machine you care about: on a Mac it adds a login item. A privileged `debian:13` container running systemd, with volumes for `/var/lib/docker` and `/var/lib/containerd`, works as a throwaway Linux host. These variables point it at test copies:
+
+| Variable | Default | |
+|---|---|---|
+| `DOCKARR_REPO` | `https://github.com/empus/dockarr.git` | Git remote to clone, e.g. a local bare clone with test tags |
+| `DOCKARR_IMAGE_REPO` | `ghcr.io/empus/dockarr` | Image repository, e.g. `localhost:5000/dockarr` with a `registry:2` |
+| `DOCKARR_REF`, `DOCKARR_SRC`, `DOCKARR_HOME` | | Same as `--ref`, `--dir` and `--data` |
+
+Run it under `script` to see the terminal output, and without a terminal (or with `NO_COLOR=1`) for the plain output.
 
 ## Releases
 
-- Tag a release on `main`: `git tag -a v0.1.0 -m "v0.1.0" && git push --tags`. Tags are `vX.Y.Z`.
-- `install.sh` installs the newest `v*` tag by default.
-- `make build` and the image embed `git describe` as the version.
-- CI (`.github/workflows/ci.yml`) runs `make check` on every push and pull request.
-- `install.sh` should pass `shellcheck`.
+A release is a `vX.Y.Z` tag on `main`. Pushing it runs `.github/workflows/release.yml`, which builds `ghcr.io/empus/dockarr:vX.Y.Z` for linux/amd64 and linux/arm64 with `VERSION=vX.Y.Z`, pushes it, and pushes a build provenance attestation next to it. There is no `latest` tag: `install.sh` installs the newest `vX.Y.Z` tag and pins it in `deploy/.env`.
+
+1. Check that `main` is up to date and `make check` passes:
+   ```sh
+   git switch main && git pull --ff-only && make check
+   ```
+2. Tag and push the tag:
+   ```sh
+   git tag -a vX.Y.Z -m vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+3. Watch the **Release** workflow (`gh run watch`, or the Actions tab) until it's green.
+4. After the first release only: on GitHub, open the `dockarr` package (the repository's **Packages**), then **Package settings → Change visibility → Public**. Until then, pulls fail and the installer falls back to building from source.
+5. Check the image, then upgrade a test machine:
+   ```sh
+   docker pull ghcr.io/empus/dockarr:vX.Y.Z
+   gh attestation verify oci://ghcr.io/empus/dockarr:vX.Y.Z --repo empus/dockarr
+   curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
+   ```
+   The summary should show the old and new versions.
+
+Never move, delete or reuse a published tag: fix a bad release with a new patch release. `make build` and source builds embed `git describe` as the version. CI (`.github/workflows/ci.yml`) runs `make check`, `shellcheck` and a single-platform image build on every push and pull request.

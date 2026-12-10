@@ -8,6 +8,14 @@ These rules apply to every AI coding agent (Claude Code, Codex, and others) and 
 - Commit only when asked. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`…), in the imperative mood, with a subject of 72 characters or fewer.
 - Never commit secrets, `.env` files, local data (`.dev/`), or build output (`web/dist/`, `bin/`).
 
+## Releases
+
+- Tag a release only when asked, from an up-to-date `main` after `make check` passes, as `vX.Y.Z`.
+- Never move, delete or reuse a published tag. Fix a bad release with a new patch release.
+- Pushing a tag publishes the image (`.github/workflows/release.yml`). Never push images by hand.
+- A change to the image build (`Dockerfile`) or the release workflow updates the release steps in the same change.
+- The steps: [docs/development.md](docs/development.md#releases).
+
 ## Code
 
 - **Keep files under 500 lines.** Split by responsibility before a file gets there.

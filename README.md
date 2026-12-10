@@ -59,7 +59,7 @@ Your media can be on a NAS or on the machine itself. A Linux VM is best for the 
 curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bash
 ```
 
-This installs git and Docker if they're missing, builds dockarr and starts it. Docker is enabled at boot, which brings dockarr and the stack back after a restart.
+This installs git and Docker if they're missing, then downloads the newest release of dockarr (amd64 or arm64) and starts it. Docker is enabled at boot, which brings dockarr and the stack back after a restart. To build from source instead, add `--build` (`… | bash -s -- --build`).
 
 </details>
 
