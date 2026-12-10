@@ -539,8 +539,9 @@ flowchart TD
 Passkeys use WebAuthn through [go-webauthn](https://github.com/go-webauthn/webauthn). Each account can register any number of them, typically one per device, and list or remove each one. Passwords keep working alongside them.
 
 - **Origin binding:**
-  - Passkeys are enabled only when `DOCKARR_URL` is set.
-  - The relying party ID is that URL's host name, and only that exact origin is accepted.
+  - The origin is `DOCKARR_URL` if set, otherwise `https://<dockarr_subdomain>.<domain>` while Traefik is on and both are set (`internal/api/passkey_origin.go`). Without either, passkeys are off.
+  - The relying party ID is the origin's host name, and only that exact origin is accepted. A change to the domain or subdomain takes effect on the next request.
+  - `/api/auth/status` returns the origin as `passkeyOrigin`. The UI offers passkeys only on that origin, and elsewhere (such as `http://192.168.1.10:8484`) links to it.
   - Browsers allow WebAuthn only in a secure context (HTTPS, or `localhost`) and only on a domain name, never an IP address. That's why passkeys need `https://dockarr.example.com`, not `http://192.168.1.10:8484`.
 - **One step, no username:**
   - Registration requires discoverable credentials (resident keys) and user verification (biometric or PIN).
@@ -550,7 +551,7 @@ Passkeys use WebAuthn through [go-webauthn](https://github.com/go-webauthn/webau
 - **Storage:** the `passkeys` table holds the credential ID, owner, name, created and last-used times, and the credential record as opaque JSON. Store engines never interpret it. Sign-in saves the updated record (sign count, flags).
 - **Attestation:** not verified (`none`). Any authenticator the user trusts is accepted, including iCloud Keychain, Google Password Manager, 1Password, Windows Hello and security keys.
 - **Browser side:** the browser's own `PublicKeyCredential.parse*OptionsFromJSON` and `toJSON()` do the encoding, so no client library is needed.
-- **Tests:** `internal/api/passkeys_test.go` drives the real HTTP API with a software authenticator (ES256), covering registration, sign-in, replay rejection and removal.
+- **Tests:** `internal/api/passkeys_test.go` drives the real HTTP API with a software authenticator (ES256), covering registration, sign-in, replay rejection and removal. `passkey_origin_test.go` covers the origin taken from the domain.
 
 ```mermaid
 sequenceDiagram

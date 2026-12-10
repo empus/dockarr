@@ -33,7 +33,8 @@ type Deps struct {
 	Store  store.Store
 	Docker *docker.Client
 	Stats  *docker.Collector
-	// Passkeys is nil when DOCKARR_URL is unset; passkey routes then return 503.
+	// Passkeys is set from DOCKARR_URL. Without it, passkeys use dockarr's
+	// name on the domain (see passkeys), or return 503 when there's none.
 	Passkeys *auth.Passkeys
 	Stack    *stack.Manager
 	Setup    *setup.Service
@@ -66,6 +67,9 @@ type Server struct {
 	tautulli *tautulli.Client
 	// media gathers an item's details from every app.
 	media *media.Service
+	// derived is the passkey setup for dockarr's name on the domain, when
+	// DOCKARR_URL is unset; rebuilt when that name changes.
+	derived derivedPasskeys
 }
 
 const securityScheme = "session"

@@ -4277,8 +4277,12 @@
             "readOnly": true,
             "type": "string"
           },
+          "passkeyOrigin": {
+            "description": "The HTTPS address passkeys work at: DOCKARR_URL, or dockarr's name on the domain",
+            "type": "string"
+          },
           "passkeys": {
-            "description": "Passkey sign-in is available at this address",
+            "description": "Passkeys are set up, at passkeyOrigin",
             "type": "boolean"
           },
           "setupRequired": {

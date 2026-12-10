@@ -69,7 +69,7 @@ Each stage has a folded **DNS records** table (open when a record is in the way)
 
 **The names only work on your network,** because they point to the server's private address. Many routers drop public DNS answers that point to private addresses (DNS rebinding protection), and then the names don't resolve at home. The *Names on your network* check spots this: allow your domain in the router's DNS settings (`rebind-domain-ok=/example.com/` in dnsmasq or OpenWrt, a *private-domain* in pfSense), or add local DNS records. Only Seerr is reachable from the internet, through the tunnel, which answers 404 for any other name.
 
-**Reaching dockarr by name.** With a domain, dockarr is at `https://dockarr.example.com` too (set its subdomain empty to turn this off). For passkeys there, set `DOCKARR_URL` to that address ([installation](installation.md#https-and-passkeys)).
+**Reaching dockarr by name.** With a domain, dockarr is at `https://dockarr.example.com` too (set its subdomain empty to turn this off). Passkeys work at that address ([installation](installation.md#https-and-passkeys)).
 
 ## App wiring
 

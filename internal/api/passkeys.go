@@ -55,19 +55,20 @@ var b64 = base64.RawURLEncoding
 
 func (s *Server) registerPasskeys() {
 	tags := []string{"passkeys"}
-	disabled := huma.Error503ServiceUnavailable("passkeys need dockarr to be reached at the HTTPS address set in DOCKARR_URL")
+	disabled := huma.Error503ServiceUnavailable("passkeys need dockarr at an HTTPS address: its name on your domain (Settings → Domain, with Traefik on) or DOCKARR_URL")
 
 	register(s, public, huma.Operation{
 		OperationID: "passkey-login-begin", Method: http.MethodPost, Path: "/api/auth/passkey/begin", Tags: tags,
 		Summary: "Start a passkey sign-in", Errors: []int{429, 503},
 	}, func(ctx context.Context, _ *struct{}) (*optionsOutput, error) {
-		if s.Passkeys == nil {
+		pk := s.passkeys(ctx)
+		if pk == nil {
 			return nil, disabled
 		}
 		if !s.starts.Attempt(s.clientIP(ctx)) {
 			return nil, huma.Error429TooManyRequests("too many passkey sign-ins started, try again in a minute")
 		}
-		opts, err := s.Passkeys.BeginLogin()
+		opts, err := pk.BeginLogin()
 		return options(opts, err)
 	})
 
@@ -75,7 +76,8 @@ func (s *Server) registerPasskeys() {
 		OperationID: "passkey-login-finish", Method: http.MethodPost, Path: "/api/auth/passkey/finish", Tags: tags,
 		Summary: "Finish a passkey sign-in", Errors: []int{401, 429, 503},
 	}, func(ctx context.Context, in *passkeyLoginInput) (*sessionOutput, error) {
-		if s.Passkeys == nil {
+		pk := s.passkeys(ctx)
+		if pk == nil {
 			return nil, disabled
 		}
 		ip := s.clientIP(ctx)
@@ -83,7 +85,7 @@ func (s *Server) registerPasskeys() {
 			return nil, huma.Error429TooManyRequests("too many failed attempts, try again later")
 		}
 		var user store.User
-		cred, err := s.Passkeys.FinishLogin(in.Body.Credential, func(id int64) (auth.Account, error) {
+		cred, err := pk.FinishLogin(in.Body.Credential, func(id int64) (auth.Account, error) {
 			var err error
 			if user, err = s.Store.UserByID(ctx, id); err != nil {
 				return auth.Account{}, err
@@ -121,7 +123,8 @@ func (s *Server) registerPasskeys() {
 		OperationID: "passkey-register-begin", Method: http.MethodPost, Path: "/api/passkeys/begin", Tags: tags,
 		Summary: "Start adding a passkey", Errors: []int{503},
 	}, func(ctx context.Context, _ *struct{}) (*optionsOutput, error) {
-		if s.Passkeys == nil {
+		pk := s.passkeys(ctx)
+		if pk == nil {
 			return nil, disabled
 		}
 		u, _ := userFrom(ctx)
@@ -129,14 +132,15 @@ func (s *Server) registerPasskeys() {
 		if err != nil {
 			return nil, err
 		}
-		return options(s.Passkeys.BeginRegistration(acct))
+		return options(pk.BeginRegistration(acct))
 	})
 
 	register(s, viewer, huma.Operation{
 		OperationID: "create-passkey", Method: http.MethodPost, Path: "/api/passkeys", Tags: tags,
 		Summary: "Finish adding a passkey", DefaultStatus: http.StatusCreated, Errors: []int{400, 503},
 	}, func(ctx context.Context, in *passkeyCreateInput) (*passkeyOutput, error) {
-		if s.Passkeys == nil {
+		pk := s.passkeys(ctx)
+		if pk == nil {
 			return nil, disabled
 		}
 		u, _ := userFrom(ctx)
@@ -144,7 +148,7 @@ func (s *Server) registerPasskeys() {
 		if err != nil {
 			return nil, err
 		}
-		cred, err := s.Passkeys.FinishRegistration(acct, in.Body.Credential)
+		cred, err := pk.FinishRegistration(acct, in.Body.Credential)
 		if err != nil {
 			return nil, huma.Error400BadRequest("passkey could not be verified", err)
 		}

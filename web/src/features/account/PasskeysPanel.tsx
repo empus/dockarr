@@ -4,11 +4,15 @@ import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Field'
 import { Panel } from '../../components/ui/Panel'
 import { formatDate } from '../../lib/format'
-import { deviceName, passkeysSupported } from '../../lib/passkey'
+import { atPasskeyOrigin, deviceName, passkeysSupported } from '../../lib/passkey'
 import styles from './AccountPage.module.css'
 
-/** List, add and remove the signed-in user's passkeys. */
-export function PasskeysPanel({ index, available }: { index: number; available: boolean }) {
+/**
+ * List, add and remove the signed-in user's passkeys. origin is the address
+ * passkeys work at (DOCKARR_URL or dockarr's name on the domain), if any.
+ */
+export function PasskeysPanel({ index, origin }: { index: number; origin?: string }) {
+  const here = atPasskeyOrigin(origin)
   const passkeys = usePasskeys()
   const add = useAddPasskey()
   const remove = useRemovePasskey()
@@ -61,7 +65,7 @@ export function PasskeysPanel({ index, available }: { index: number; available: 
           </ul>
         )}
 
-        {available && passkeysSupported ? (
+        {here && passkeysSupported ? (
           <form
             className={styles.add}
             onSubmit={(e) => {
@@ -78,12 +82,16 @@ export function PasskeysPanel({ index, available }: { index: number; available: 
           </form>
         ) : (
           <p className={`muted ${styles.note}`}>
-            {available ? (
+            {here ? (
               'This browser does not support passkeys.'
+            ) : origin ? (
+              <>
+                Passkeys work at <a href={origin + '/account'}>{origin}</a>. Open dockarr there to add or use one.
+              </>
             ) : (
               <>
-                Passkeys need dockarr at an HTTPS address with a host name. Set{' '}
-                <code className="mono">DOCKARR_URL</code> (see the installation guide).
+                Passkeys need dockarr at an HTTPS address with a host name: turn on Traefik and set up your domain in
+                Settings → Domain, or set <code className="mono">DOCKARR_URL</code>.
               </>
             )}
           </p>

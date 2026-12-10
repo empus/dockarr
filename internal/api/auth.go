@@ -82,7 +82,8 @@ type sessionOutput struct {
 type statusOutput struct {
 	Body struct {
 		SetupRequired bool      `json:"setupRequired" doc:"True until the first admin account exists"`
-		Passkeys      bool      `json:"passkeys" doc:"Passkey sign-in is available at this address"`
+		Passkeys      bool      `json:"passkeys" doc:"Passkeys are set up, at passkeyOrigin"`
+		PasskeyOrigin string    `json:"passkeyOrigin,omitempty" doc:"The HTTPS address passkeys work at: DOCKARR_URL, or dockarr's name on the domain"`
 		User          *UserInfo `json:"user,omitempty"`
 	}
 }
@@ -100,7 +101,9 @@ func (s *Server) registerAuth() {
 		}
 		out := &statusOutput{}
 		out.Body.SetupRequired = n == 0
-		out.Body.Passkeys = s.Passkeys != nil
+		if out.Body.Passkeys = s.passkeys(ctx) != nil; out.Body.Passkeys {
+			out.Body.PasskeyOrigin = s.passkeyOrigin(ctx)
+		}
 		if u, ok := userFrom(ctx); ok {
 			out.Body.User = &UserInfo{Username: u.Username, Role: u.Role}
 		}

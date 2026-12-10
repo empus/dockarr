@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { useAuthStatus, usePasskeySignIn, useSignIn } from '../../api/queries'
 import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Field'
-import { passkeysSupported } from '../../lib/passkey'
+import { atPasskeyOrigin, passkeysSupported } from '../../lib/passkey'
 import styles from './AuthPage.module.css'
 
 /** First-run admin creation (`setup`) or sign-in. */
 export function AuthPage({ setup }: { setup: boolean }) {
   const signIn = useSignIn(setup)
   const passkey = usePasskeySignIn()
-  const passkeys = useAuthStatus().data?.passkeys && passkeysSupported && !setup
+  const status = useAuthStatus().data
+  const passkeys = status?.passkeys && atPasskeyOrigin(status.passkeyOrigin) && passkeysSupported && !setup
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')

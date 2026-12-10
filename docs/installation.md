@@ -127,13 +127,7 @@ Either way only dockarr restarts; the media stack keeps running. Your data is ke
 
 Passkeys (Touch ID, Face ID, Windows Hello, a phone or a security key) need dockarr on an **HTTPS address with a host name**. Passwords work either way.
 
-**With a domain in Settings → Domain**, dockarr is already at `https://dockarr.<your domain>` on your network, through Traefik. Add to `~/dockarr/deploy/.env`:
-
-```sh
-DOCKARR_URL=https://dockarr.example.com
-```
-
-Run `sudo docker compose -f ~/dockarr/deploy/compose.yaml up -d`, open that address, then add a passkey under **Account → Passkeys**. The name points to a private address, so it isn't reachable from the internet.
+**With a domain in Settings → Domain** and Traefik on, there's nothing to set up: dockarr is at `https://dockarr.<your domain>` on your network, and passkeys work there. Open that address and add a passkey under **Account → Passkeys**. The name points to a private address, so it isn't reachable from the internet. To use another address, set `DOCKARR_URL` to it.
 
 <details>
 <summary><b>Without a domain in dockarr:</b> use your own certificate</summary>
@@ -161,7 +155,7 @@ Run `sudo docker compose -f ~/dockarr/deploy/compose.yaml up -d`, open that addr
 
 </details>
 
-A passkey only works on the host name it was made on. If you change `DOCKARR_URL` to another name, remove your passkeys and add them again.
+A passkey only works on the host name it was made on. If you change dockarr's address (its subdomain, your domain or `DOCKARR_URL`), remove your passkeys and add them again.
 
 ## Reference
 
@@ -223,7 +217,7 @@ dockarr reads these environment variables. Set them in `~/dockarr/deploy/.env` (
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DOCKARR_URL` | *(empty)* | The address you open dockarr at. Required for passkeys |
+| `DOCKARR_URL` | *(empty)* | The address you open dockarr at, for passkeys. Not needed when dockarr is on your domain through Traefik |
 | `DOCKARR_TLS_CERT`, `DOCKARR_TLS_KEY` | *(empty)* | Certificate and key inside the container, e.g. `/config/tls/fullchain.pem`. With both, dockarr serves HTTPS |
 | `DOCKARR_SECURE_COOKIES` | `true` with HTTPS | Override the cookies' `Secure` flag |
 | `DOCKARR_HOME` | `/opt/dockarr` | The data folder on the host |

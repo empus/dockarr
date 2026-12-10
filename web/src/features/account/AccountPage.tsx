@@ -130,7 +130,7 @@ export function AccountPage() {
 
       <PasswordPanel index={3} />
 
-      <PasskeysPanel index={4} available={!!data?.passkeys} />
+      <PasskeysPanel index={4} origin={data?.passkeys ? data.passkeyOrigin : undefined} />
 
       {canAdmin && <UsersPanel index={5} />}
     </>

@@ -8,7 +8,7 @@ Every action has a button, and most have a keyboard shortcut shown on the button
 
 - **First visit:** create the admin account with the one-time **setup code** the installer printed. It's also in `setup-code` in the data folder (`sudo cat /opt/dockarr/setup-code`) until the account exists.
 - **Sessions** last 30 days per browser.
-- **Passkeys** (Touch ID, Face ID, Windows Hello, a phone or a security key) work once dockarr is on an HTTPS address ([setup](installation.md#https-and-passkeys)). Add them on the [Account](#account) page.
+- **Passkeys** (Touch ID, Face ID, Windows Hello, a phone or a security key) work at dockarr's address on your domain, or another HTTPS address ([setup](installation.md#https-and-passkeys)). Add them on the [Account](#account) page.
 - **Lockout:** 5 failed sign-ins from one address lock it out for 15 minutes.
 
 ## Overview

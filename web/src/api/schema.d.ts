@@ -3031,7 +3031,9 @@ export interface components {
              * @example https://example.com/api/schemas/StatusOutputBody.json
              */
             readonly $schema?: string;
-            /** @description Passkey sign-in is available at this address */
+            /** @description The HTTPS address passkeys work at: DOCKARR_URL, or dockarr's name on the domain */
+            passkeyOrigin?: string;
+            /** @description Passkeys are set up, at passkeyOrigin */
             passkeys: boolean;
             /** @description True until the first admin account exists */
             setupRequired: boolean;
