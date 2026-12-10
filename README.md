@@ -11,40 +11,16 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 <details>
 <summary><b>More screenshots</b></summary>
 
-**Downloads:** every download with its progress, source and what Sonarr or Radarr makes of it, including one waiting for a manual import.
+**Downloads:** every download and what Sonarr or Radarr makes of it, with a fix for the ones that need you.
 ![Downloads](docs/images/downloads.png)
 
 **Settings:** one step per part of the stack, with live checks and one-click fixes.
 ![Settings](docs/images/settings.png)
 
-**Statistics:** a week of Plex plays from Tautulli.
-![Statistics](docs/images/statistics.png)
+**On a phone,** added to the home screen like an app.
+<p><img src="docs/images/overview-phone.png" width="260" alt="Overview on a phone"> <img src="docs/images/downloads-phone.png" width="260" alt="Downloads on a phone"></p>
 
-**Requests:** approve or decline what your Plex users asked for in Seerr.
-![Requests](docs/images/requests.png)
-
-**Stack:** pick the apps, then review the exact `compose.yaml` diff before applying.
-![Stack](docs/images/stack.png)
-
-**Backups:** daily backups of every app, with restore.
-![Backups](docs/images/backups.png)
-
-**Apps:** every container, and a new dockarr release to install in one click.
-![Apps](docs/images/apps.png)
-
-**An app:** live logs, resources, and update or roll back.
-![An app's page](docs/images/app.png)
-
-**Command palette** (`⌘K`): jump anywhere or run a command.
-![Command palette](docs/images/palette.png)
-
-**Light mode**, and five themes in each mode.
-![Overview in light mode](docs/images/overview-light.png)
-
-**On a phone:** Overview, Downloads and Settings.
-<p><img src="docs/images/overview-phone.png" width="260" alt="Overview on a phone"> <img src="docs/images/downloads-phone.png" width="260" alt="Downloads on a phone"> <img src="docs/images/settings-phone.png" width="260" alt="Settings on a phone"></p>
-
-The screenshots use made-up demo data. Film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films; the TV shows, users and addresses are fictional.
+More in [Management](docs/management.md). The screenshots use made-up demo data; film titles are the [Blender Foundation's open movies](https://studio.blender.org/films/) (CC BY) and public-domain films.
 
 </details>
 
@@ -92,7 +68,16 @@ Pick the ones you want in **Settings**; dockarr deploys them and connects them t
 
 ## Install
 
-Your media can be on a NAS or on the machine itself. A Linux VM is best for the real stack (4 vCPU, 8 GB RAM, a second disk for downloads); see [requirements](docs/installation.md#requirements).
+Your media can be on a NAS or on the machine itself.
+
+| | Minimum | Recommended |
+|---|---|---|
+| Machine | 64-bit Linux (amd64 or arm64) | A Debian 13 or Ubuntu 24.04 VM |
+| CPU | 2 cores | 4 cores |
+| Memory | 6 GB | 8 GB |
+| Disk | 32 GB | 48–64 GB, plus a 100–150 GB NVMe disk for downloads |
+
+A Mac with Docker Desktop works for trying it out. See [requirements](docs/installation.md#requirements) for the details.
 
 <details open>
 <summary><b>Linux</b> (Debian or Ubuntu)</summary>

@@ -30,7 +30,7 @@ The Stack page runs `docker compose` from your `PATH` against `./.dev/stack`. **
 - Set the data and scratch paths (**Settings → Media share** and **Settings → Scratch disk**) to folders under your home directory (e.g. `.dev/data`), since Docker Desktop only shares `/Users` and a few others by default.
 - Expect a warning that app data couldn't be chowned to PUID:PGID; Docker Desktop maps file ownership itself, so it's harmless there.
 - gluetun needs a real WireGuard key, so apply other apps one at a time (e.g. Sonarr) to try things out.
-- Settings treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#macos).
+- Settings treats the Mac itself as the host (`host.Local`): it checks ports with `lsof`, and **Mount** mounts the NAS into `/Volumes` and points the data share there. Nothing touches `/etc/fstab`. Only the free-space check for Docker's images looks inside Docker Desktop's VM. See [installation](installation.md#install-on-a-mac).
 
 ## Settings steps
 
