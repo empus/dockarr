@@ -36,6 +36,10 @@ type Message struct {
 	Kind  Kind
 	Title string
 	Text  string
+	// Topic says what area it's about (vpn, storage, backups, downloads,
+	// imports, requests, available, chat), for routing it to IRC
+	// channels. Empty means an app.
+	Topic string
 }
 
 // Targets are where messages go; empty fields are off.

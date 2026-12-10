@@ -104,6 +104,7 @@ func (c *Client) join(m *ircmsg.Message) {
 	case ch == nil:
 	case self:
 		// Learn everyone's account (WHOX) or at least host (WHO).
+		c.send(Control, "", "MODE "+name)
 		if whox {
 			c.send(Control, "", fmt.Sprintf("WHO %s %%tnuhaf,%s", name, whoxToken))
 		} else {
@@ -220,7 +221,14 @@ func (c *Client) mode(m *ircmsg.Message) {
 			adding = false
 			continue
 		}
-		if !c.is.modeArgs(mc, adding) || len(args) == 0 {
+		if !c.is.modeArgs(mc, adding) {
+			ch.modes = strings.ReplaceAll(ch.modes, string(mc), "")
+			if adding {
+				ch.modes += string(mc)
+			}
+			continue
+		}
+		if len(args) == 0 {
 			continue
 		}
 		arg := args[0]
@@ -280,12 +288,14 @@ func (c *Client) names(m *ircmsg.Message) {
 	}
 }
 
-// whox reads a WHOX reply: token nick user host account flags.
+// whox reads a WHOX reply to the %tnuhaf query.
 func (c *Client) whox(m *ircmsg.Message) {
 	if len(m.Params) < 7 || m.Params[1] != whoxToken {
 		return
 	}
-	nick, ident, host, account := m.Params[2], m.Params[3], m.Params[4], m.Params[5]
+	// Servers answer in a fixed order, whatever the order asked for:
+	// token, user, host, nick, flags, account.
+	ident, host, nick, account := m.Params[2], m.Params[3], m.Params[4], m.Params[6]
 	if account == "0" {
 		account = "*"
 	}
@@ -321,6 +331,27 @@ func (c *Client) who(m *ircmsg.Message) {
 }
 
 // setAccount records a user's account ("*" or "" when logged out).
+// whoisIdentified tracks a WHOIS reply about nick: 307 (identified for the
+// nick), 330 (logged in to a named account) or 318 (the end). At the end it
+// forgets the WHOIS and reports whether a 307 came without a 330.
+func (c *Client) whoisIdentified(nick, reply string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f := c.is.fold(nick)
+	was, seen := c.identified[f]
+	switch reply {
+	case "307":
+		if !seen {
+			c.identified[f] = true
+		}
+	case "330":
+		c.identified[f] = false
+	default:
+		delete(c.identified, f)
+	}
+	return was
+}
+
 func (c *Client) setAccount(nick, account string) {
 	if account == "" {
 		account = "*"
@@ -346,6 +377,22 @@ func (c *Client) chghost(nick, ident, host string) {
 	}
 	if c.is.fold(nick) == c.is.fold(c.nick) {
 		c.me.ident, c.me.host = ident, host
+	}
+}
+
+// setModes records a channel's modes from RPL_CHANNELMODEIS.
+func (c *Client) setModes(name, modes string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ch := c.chans[c.is.fold(name)]
+	if ch == nil {
+		return
+	}
+	ch.modes = ""
+	for i := 0; i < len(modes); i++ {
+		if modes[i] != '+' && !c.is.modeArgs(modes[i], true) {
+			ch.modes += string(modes[i])
+		}
 	}
 }
 

@@ -121,6 +121,14 @@ func (c *Client) Prefixes(channel, nick string) (string, bool) {
 	return p, ok
 }
 
+// NoColour reports whether a channel blocks colour and formatting (+c).
+func (c *Client) NoColour(channel string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ch := c.chans[c.is.fold(channel)]
+	return ch != nil && strings.Contains(ch.modes, "c")
+}
+
 // IsOp reports whether the bot has op (or higher) in a channel.
 func (c *Client) IsOp(channel string) bool {
 	p, ok := c.Prefixes(channel, c.Nick())

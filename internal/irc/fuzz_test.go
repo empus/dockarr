@@ -12,7 +12,7 @@ func FuzzHandle(f *testing.F) {
 		":srv 005 me PREFIX=(qaohv)~&@%+ CHANMODES=beI,k,l,imnpst EXTBAN=~,a :ok",
 		":a!b@c MODE #ops +ov-k x y z",
 		":srv 353 me = #ops :@+a!b@c d",
-		":srv 354 me 152 n u h 0 H",
+		":srv 354 me 152 u h n H 0",
 		"@account=x;batch=1 :n!u@h PRIVMSG #ops :\x01PING 1\x01",
 		":srv CAP * LS * :sts=port=6697,duration=100",
 		"BATCH +1 chathistory", ":n!u@h KICK #ops me :bye", ":srv 474 me #ops :banned", "ERROR :K-lined",

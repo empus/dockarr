@@ -10,7 +10,7 @@ import (
 // minParams is how many parameters each handled command needs; shorter
 // lines are ignored.
 var minParams = map[string]int{
-	"001": 1, "005": 2, "396": 2, "900": 3, "330": 3, "318": 2, "315": 2, "332": 3, "352": 6, "353": 4, "354": 7,
+	"001": 1, "005": 2, "396": 2, "900": 3, "330": 3, "307": 2, "318": 2, "315": 2, "332": 3, "352": 6, "353": 4, "354": 7,
 	"403": 2, "405": 2, "471": 2, "473": 2, "474": 2, "475": 2, "477": 2, "489": 2,
 	"CAP": 3, "NICK": 1, "JOIN": 1, "PART": 1, "KICK": 2, "MODE": 2, "TOPIC": 2, "INVITE": 2, "CHGHOST": 2,
 	"BATCH": 1, "PRIVMSG": 2, "NOTICE": 2, "ACCOUNT": 1,
@@ -96,15 +96,26 @@ func (c *Client) handle(m *ircmsg.Message) {
 		c.who(m)
 	case "330": // RPL_WHOISACCOUNT: me nick account :is logged in as
 		if len(m.Params) >= 3 {
+			c.whoisIdentified(m.Params[1], "330")
 			c.setAccount(m.Params[1], m.Params[2])
 		}
+	case "307": // RPL_WHOISREGNICK: me nick :has identified for this nick
+		c.whoisIdentified(m.Params[1], "307")
 	case "318": // end of WHOIS
 		if len(m.Params) >= 2 {
-			c.finishLookup(m.Params[1])
+			if c.whoisIdentified(m.Params[1], "318") {
+				c.setAccount(m.Params[1], m.Params[1])
+			} else {
+				c.finishLookup(m.Params[1])
+			}
 		}
 	case "315": // end of WHO
 		if len(m.Params) >= 2 {
 			c.finishLookup(m.Params[1])
+		}
+	case "324": // RPL_CHANNELMODEIS: me #chan +modes args
+		if len(m.Params) >= 3 {
+			c.setModes(m.Params[1], m.Params[2])
 		}
 	case "332":
 		if len(m.Params) >= 3 {
@@ -239,6 +250,7 @@ func (c *Client) message(m *ircmsg.Message) {
 	nuh, _ := m.NUH()
 	msg := Msg{Nick: nick, Ident: nuh.User, Host: nuh.Host, Target: m.Params[0], Text: text, Notice: notice}
 	_, msg.MsgID = m.GetTag("msgid")
+	msg.Bot = m.HasTag("bot")
 	c.mu.Lock()
 	msg.Private = c.is.fold(msg.Target) == c.is.fold(c.nick)
 	u := c.users[c.is.fold(nick)]

@@ -116,7 +116,7 @@ func TestRegisterJoinAndMessages(t *testing.T) {
 	f.expect("JOIN #media")
 	f.send(":dockarr!dockarr@host.test JOIN #ops * :dockarr bot", ":srv 353 dockarr = #ops :@dockarr +Alice Bob")
 	f.expect("WHO #ops %tnuhaf,152")
-	f.send(":srv 354 dockarr 152 Alice alice alice.host alice_acct H", ":srv 354 dockarr 152 Bob bob bob.host 0 H",
+	f.send(":srv 354 dockarr 152 alice alice.host Alice H alice_acct", ":srv 354 dockarr 152 bob bob.host Bob H 0",
 		":srv 315 dockarr #ops :End")
 	f.send(":srv 473 dockarr #media :Cannot join channel (+i)")
 	f.expect("PRIVMSG ChanServ :INVITE #media")

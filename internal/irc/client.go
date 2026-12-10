@@ -115,6 +115,7 @@ type Msg struct {
 	Notice       bool
 	Text         string
 	MsgID        string
+	Bot          bool // sent by a bot (the IRCv3 bot tag); never answered
 }
 
 // EventKind is what an Event is about.
@@ -148,26 +149,30 @@ type Client struct {
 	q   *queue
 	raw *rawLog
 
-	mu        sync.Mutex
-	cfg       Config
-	st        status
-	conn      net.Conn
-	wmu       sync.Mutex // serialises writes to conn
-	nick      string     // current nick
-	me        user       // the bot's own ident and host, as others see them
-	is        isupport
-	caps      map[string]string // capabilities offered, and their values
-	enabled   map[string]bool   // capabilities in use
-	users     map[string]*user  // folded nick → user
-	chans     map[string]*channel
-	batches   map[string]string // open batch reference → type
-	since     time.Time         // when this connection opened
-	lookups   map[string][]chan string
-	sts       map[string]stsPolicy
-	ctcpLast  map[string]time.Time
-	kick      chan string // a reconnect request: "" for the next server, or a host
-	pinged    time.Time   // when the last keep-alive PING went out
-	nickTried time.Time   // when the wanted nick was last asked for
+	mu      sync.Mutex
+	cfg     Config
+	st      status
+	conn    net.Conn
+	wmu     sync.Mutex // serialises writes to conn
+	nick    string     // current nick
+	me      user       // the bot's own ident and host, as others see them
+	is      isupport
+	caps    map[string]string // capabilities offered, and their values
+	enabled map[string]bool   // capabilities in use
+	users   map[string]*user  // folded nick → user
+	chans   map[string]*channel
+	batches map[string]string // open batch reference → type
+	since   time.Time         // when this connection opened
+	lookups map[string][]chan string
+	// identified is a WHOIS in progress: true when the server said the nick
+	// is identified (307) but named no account (330). On networks where
+	// nicks are the accounts, the nick is then the account.
+	identified map[string]bool
+	sts        map[string]stsPolicy
+	ctcpLast   map[string]time.Time
+	kick       chan string // a reconnect request: "" for the next server, or a host
+	pinged     time.Time   // when the last keep-alive PING went out
+	nickTried  time.Time   // when the wanted nick was last asked for
 }
 
 // New returns a client; start it with Run.
@@ -188,6 +193,7 @@ func (c *Client) reset() {
 	c.is = defaultISupport()
 	c.caps, c.enabled = map[string]string{}, map[string]bool{}
 	c.users, c.batches, c.lookups = map[string]*user{}, map[string]string{}, map[string][]chan string{}
+	c.identified = map[string]bool{}
 	c.me = user{ident: c.cfg.Ident}
 	c.chans = map[string]*channel{}
 	for _, ch := range c.cfg.Channels {

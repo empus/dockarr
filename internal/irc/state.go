@@ -20,6 +20,7 @@ type channel struct {
 	why    string            // why the last join failed, while not joined
 	users  map[string]string // folded nick → mode prefixes, e.g. "@+"
 	topic  string
+	modes  string    // modes without arguments, e.g. "cnt"
 	retry  time.Time // when to try joining again
 	tries  int       // failed joins in a row
 }
