@@ -201,14 +201,15 @@ func parseFolders(out string) []folder {
 }
 
 // shareFolder fills the mount and reboot checks with media on a NAS. It
-// reports false, and why, when the share isn't mounted.
-func (s *Service) shareFolder(ctx context.Context, w io.Writer, dir string, mount, fstab *Check) (string, bool) {
+// returns the share's filesystem type, or false, and why, when the share
+// isn't mounted.
+func (s *Service) shareFolder(ctx context.Context, w io.Writer, dir string, mount, fstab *Check) (fstype, why string, ok bool) {
 	src, fstype, inFstab, err := s.shareMount(ctx, w, dir)
 	switch {
 	case err != nil:
 		mount.Status, mount.Detail = Fail, "can't check mounts: "+err.Error()
 		fstab.Status = Skip
-		return "unknown", false
+		return "", "unknown", false
 	case src == "":
 		mount.Status, mount.Detail = Fail, "nothing is mounted at "+dir+". Enter the NAS details to mount it, or, if your media is on this machine, set Where your media lives to that."
 		if s.mac() {
@@ -218,8 +219,8 @@ func (s *Service) shareFolder(ctx context.Context, w io.Writer, dir string, moun
 		if inFstab != "" {
 			mount.Detail, mount.Fix = "it's in /etc/fstab ("+inFstab+") but not mounted. Check the NAS, then run: sudo mount "+dir, ""
 		}
-		return "needs the share mounted", false
-	case strings.HasPrefix(fstype, "nfs") || fstype == "cifs" || fstype == "smb3" || fstype == "smbfs":
+		return "", "needs the share mounted", false
+	case strings.HasPrefix(fstype, "nfs") || smbFS(fstype):
 		mount.Status, mount.Detail, mount.Fix = OK, src+" ("+fstype+")", ""
 	default:
 		mount.Status, mount.Detail, mount.Fix = Warn, "a local "+fstype+" filesystem ("+src+"), not a network share. If your media is meant to be on this machine, set Where your media lives to that.", ""
@@ -234,8 +235,12 @@ func (s *Service) shareFolder(ctx context.Context, w io.Writer, dir string, moun
 	default:
 		fstab.Status, fstab.Detail = OK, "listed in /etc/fstab, and Docker waits for it at boot"
 	}
-	return "", true
+	return fstype, "", true
 }
+
+// smbFS reports whether fstype is an SMB share (cifs or smb3 on Linux,
+// smbfs on a Mac).
+func smbFS(fstype string) bool { return fstype == "cifs" || fstype == "smb3" || fstype == "smbfs" }
 
 func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 	dir := e.global("data_dir")
@@ -259,12 +264,17 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		return result()
 	}
 
+	fstype := ""
 	if e.local() {
 		if !s.localFolder(ctx, w, e, &mount, &fstab) {
 			return skipAll("needs the data folder")
 		}
-	} else if why, ok := s.shareFolder(ctx, w, dir, &mount, &fstab); !ok {
-		return skipAll(why)
+	} else {
+		var why string
+		var ok bool
+		if fstype, why, ok = s.shareFolder(ctx, w, dir, &mount, &fstab); !ok {
+			return skipAll(why)
+		}
 	}
 
 	if err := s.probeShare(ctx, w, e); errors.Is(err, errShareStuck) {
@@ -300,6 +310,9 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		checks[4].Status, checks[4].Detail = OK, "work, so imports are instant and use no extra space"
 	default:
 		checks[4].Status, checks[4].Detail = Fail, "don't work on this share ("+strings.TrimSpace(t["link"])+")"
+		if smbFS(fstype) {
+			checks[4].Detail += ". Over SMB, hardlinks depend on the NAS's SMB server, and many don't support them. Mount the share over NFS instead (see Media share in the docs)."
+		}
 	}
 	owner := t["owner"]
 	s.setShareOwner("")
@@ -308,12 +321,20 @@ func (s *Service) checkNAS(ctx context.Context, w io.Writer, e *env) []Check {
 		checks[5].Status, checks[5].Detail = Skip, "no test file"
 	case s.mac():
 		checks[5].Status, checks[5].Detail = OK, e.storage()+" stores new files as "+owner+"; Docker Desktop shows them to containers as your Mac user"
+	case owner == e.user && smbFS(fstype):
+		checks[5].Status, checks[5].Detail = OK, "every file shows as "+owner+", the uid and gid the share is mounted with"
 	case owner == e.user:
 		checks[5].Status, checks[5].Detail = OK, "new files are owned by "+owner
+	case smbFS(fstype):
+		s.setShareOwner(owner)
+		checks[5].Status, checks[5].Fix = Warn, "owner"
+		checks[5].Detail = "the share is mounted with uid and gid " + owner + ", so every file on it shows as " + owner + ", not the stack user (" + e.user + "). Run as that owner switches the stack to " + owner + ". To keep " + e.user + " instead, unmount the share and remove its /etc/fstab entry, then mount it again here; dockarr never remounts a share itself."
 	default:
 		s.setShareOwner(owner)
 		checks[5].Status, checks[5].Fix = Warn, "owner"
 		checks[5].Detail = e.storage() + " stores every new file as " + owner + ", whoever writes it, so the apps (" + e.user + ") wouldn't own what they write. Run as that owner switches the stack to " + owner + "."
+	}
+	if owner != "" && checks[5].Fix == "owner" {
 		if checks[1].Status == Fail && ownerFixes(owner, folders) {
 			checks[1].Fix = "owner"
 			checks[1].Detail += " Or run as " + owner + ", which owns them or shares their group."

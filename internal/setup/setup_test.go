@@ -33,6 +33,7 @@ import (
 type fakeDocker struct {
 	mu    sync.Mutex
 	calls [][]string
+	stdin []string // what each RunInput call gave
 	shell func(script string) (string, error)
 	as    func(binds []string, script string) (string, error)
 	other func(args []string) (string, error)
@@ -58,6 +59,13 @@ func (f *fakeDocker) Run(_ context.Context, _ io.Writer, args ...string) (string
 		return f.other(args)
 	}
 	return "", errors.New("unexpected docker call")
+}
+
+func (f *fakeDocker) RunInput(ctx context.Context, w io.Writer, stdin string, args ...string) (string, error) {
+	f.mu.Lock()
+	f.stdin = append(f.stdin, stdin)
+	f.mu.Unlock()
+	return f.Run(ctx, w, args...)
 }
 
 // nopRunner pretends every docker compose command works.
@@ -309,10 +317,20 @@ func TestConfiguredFolders(t *testing.T) {
 	}
 }
 
-// fakeMac is a Mac running dockarr natively.
-type fakeMac struct{ shell func(string) (string, error) }
+// fakeMac is a Mac running dockarr natively. stdin, if set, gets what
+// ShellInput is given.
+type fakeMac struct {
+	shell func(string) (string, error)
+	stdin *string
+}
 
 func (m fakeMac) Shell(_ context.Context, _ io.Writer, script string) (string, error) {
+	return m.shell(script)
+}
+func (m fakeMac) ShellInput(_ context.Context, _ io.Writer, stdin, script string) (string, error) {
+	if m.stdin != nil {
+		*m.stdin = stdin
+	}
 	return m.shell(script)
 }
 func (fakeMac) OS() string { return "darwin" }

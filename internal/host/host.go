@@ -8,6 +8,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -34,6 +35,18 @@ type CLI struct{}
 // Run implements Docker.
 func (CLI) Run(ctx context.Context, w io.Writer, args ...string) (string, error) {
 	return run(exec.CommandContext(ctx, "docker", args...), w)
+}
+
+// InputDocker is a Docker that can also give a command standard input.
+type InputDocker interface {
+	RunInput(ctx context.Context, w io.Writer, stdin string, args ...string) (string, error)
+}
+
+// RunInput implements InputDocker.
+func (CLI) RunInput(ctx context.Context, w io.Writer, stdin string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Stdin = strings.NewReader(stdin)
+	return run(cmd, w)
 }
 
 // waitDelay is how long a command's output is waited for once it ends or is
@@ -94,6 +107,9 @@ func Stop() {
 // next to Docker Desktop.
 type Machine interface {
 	Shell(ctx context.Context, w io.Writer, script string) (string, error)
+	// ShellInput is Shell with stdin as the script's standard input, for
+	// secrets, which must never be in a command line.
+	ShellInput(ctx context.Context, w io.Writer, stdin, script string) (string, error)
 	OS() string // "linux" or "darwin"
 }
 
@@ -104,6 +120,15 @@ type DockerHost struct{ Docker Docker }
 // Shell implements Machine.
 func (h DockerHost) Shell(ctx context.Context, w io.Writer, script string) (string, error) {
 	return Shell(ctx, h.Docker, w, script)
+}
+
+// ShellInput implements Machine.
+func (h DockerHost) ShellInput(ctx context.Context, w io.Writer, stdin, script string) (string, error) {
+	d, ok := h.Docker.(InputDocker)
+	if !ok {
+		return "", errors.New("internal error: this docker client can't give a command input")
+	}
+	return d.RunInput(ctx, w, stdin, append([]string{"run", "-i"}, shellArgs(script)[1:]...)...)
 }
 
 // OS implements Machine.
@@ -118,6 +143,13 @@ func (Local) Shell(ctx context.Context, w io.Writer, script string) (string, err
 	return run(exec.CommandContext(ctx, "/bin/sh", "-c", script), w)
 }
 
+// ShellInput implements Machine.
+func (Local) ShellInput(ctx context.Context, w io.Writer, stdin, script string) (string, error) {
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script)
+	cmd.Stdin = strings.NewReader(stdin)
+	return run(cmd, w)
+}
+
 // OS implements Machine.
 func (Local) OS() string { return runtime.GOOS }
 
@@ -125,8 +157,12 @@ func (Local) OS() string { return runtime.GOOS }
 // namespaces, so it sees and changes the real host: its files, mounts and
 // listening ports. Only call it with trusted scripts; quote values with Quote.
 func Shell(ctx context.Context, d Docker, w io.Writer, script string) (string, error) {
-	return d.Run(ctx, w, "run", "--rm", "--privileged", "--pid=host", "--net=host", "--label", "io.dockarr.helper=host",
-		HelperImage, "nsenter", "-t", "1", "-m", "-u", "-i", "-n", "--", "sh", "-c", script)
+	return d.Run(ctx, w, shellArgs(script)...)
+}
+
+func shellArgs(script string) []string {
+	return []string{"run", "--rm", "--privileged", "--pid=host", "--net=host", "--label", "io.dockarr.helper=host",
+		HelperImage, "nsenter", "-t", "1", "-m", "-u", "-i", "-n", "--", "sh", "-c", script}
 }
 
 // As runs a script in an unprivileged helper container as user ("uid:gid")

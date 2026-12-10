@@ -66,7 +66,7 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       [
         'On a NAS:',
-        'on Linux, dockarr mounts the share and adds it to /etc/fstab; on a Mac, it mounts it into /Volumes.',
+        'dockarr mounts the share over NFS, or SMB with a username and password. On Linux it adds it to /etc/fstab; on a Mac it mounts it into /Volumes.',
       ],
       [
         'On this machine:',
@@ -83,7 +83,12 @@ export const stepConfig: Record<string, StepConfig> = {
       ['The checks test', 'writing, reading, hardlinks, ownership and free space, in a temporary folder of their own.'],
     ],
     forms: [
-      { title: 'Where your media lives', global: ['media_storage', 'data_dir'], needed: true, mount: true },
+      {
+        title: 'Where your media lives',
+        global: ['media_storage', 'media_protocol', 'smb_username', 'smb_password', 'data_dir'],
+        needed: true,
+        mount: true,
+      },
       {
         title: 'Your folders in it',
         global: [
@@ -453,7 +458,10 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     forms: [
       { title: 'Schedule', global: ['backup_daily', 'backup_hour', 'backup_keep'] },
-      { title: 'A copy on the share', global: ['backup_share', 'backup_share_dir', 'backup_encrypt', 'backup_passphrase'] },
+      {
+        title: 'A copy on the share',
+        global: ['backup_share', 'backup_share_dir', 'backup_encrypt', 'backup_passphrase'],
+      },
     ],
     actions: [{ action: 'run', label: 'Back up now', keys: 'b' }],
     page: { to: '/backups', label: 'the Backups page' },

@@ -1977,11 +1977,11 @@
             "type": "string"
           },
           "export": {
-            "description": "NFS export path on the NAS (mount)",
+            "description": "NFS export path on the NAS (mount, nfs)",
             "type": "string"
           },
           "options": {
-            "description": "NFS mount options (mount); empty uses the defaults",
+            "description": "NFS mount options (mount, nfs); empty uses the defaults",
             "type": "string"
           },
           "pin": {
@@ -1991,6 +1991,14 @@
           },
           "plex": {
             "description": "Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)",
+            "type": "string"
+          },
+          "protocol": {
+            "description": "How to mount the NAS share (mount); empty means nfs. SMB uses the saved smb_username and smb_password",
+            "enum": [
+              "nfs",
+              "smb"
+            ],
             "type": "string"
           },
           "replace": {
@@ -2003,6 +2011,10 @@
           },
           "server": {
             "description": "NAS host name or IP (mount)",
+            "type": "string"
+          },
+          "share": {
+            "description": "SMB share name on the NAS (mount, smb)",
             "type": "string"
           }
         },

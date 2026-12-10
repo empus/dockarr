@@ -127,6 +127,7 @@ export function StepView({
   const dataDir = stack.global.find((s) => s.key === 'data_dir')?.value ?? '/data'
   // Media on this machine: nothing is mounted, so there's no share to describe.
   const localMedia = stack.global.find((s) => s.key === 'media_storage')?.value === 'local'
+  const smb = stack.global.find((s) => s.key === 'media_protocol')?.value === 'smb'
 
   // The one thing to do next, shown in orange: the action a check asks for
   // (a warning's too, though it doesn't stop the step), or the main action
@@ -231,7 +232,13 @@ export function StepView({
               }
             />
             {f.mount && needsMount && (
-              <NasMountForm target={dataDir} mac={mac} busy={busy} onMount={(input) => onRun('mount', input)} />
+              <NasMountForm
+                target={dataDir}
+                mac={mac}
+                smb={smb}
+                busy={busy}
+                onMount={(input) => onRun('mount', input)}
+              />
             )}
           </Stage>
         ))}
@@ -311,8 +318,8 @@ function ShareSource({ check, dir }: { check?: SetupStep['checks'][number]; dir:
       {check.status === 'ok' ? 'Mounted from ' : 'Not a network share: '}
       <span className="mono">{check.detail}</span> at <span className="mono">{dir}</span>.{' '}
       <span className="muted">
-        To use another share, unmount this one first (and remove it from /etc/fstab, or its launch daemon on a Mac);
-        this step then offers to mount the new one. dockarr never unmounts a share itself.
+        To use another share, or switch between NFS and SMB, unmount this one first (and remove it from /etc/fstab, or
+        its launch daemon on a Mac); this step then offers to mount the new one. dockarr never unmounts a share itself.
       </span>
     </p>
   )

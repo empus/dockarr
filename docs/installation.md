@@ -2,7 +2,7 @@
 
 dockarr runs on a **Linux machine with Docker**, ideally a VM of its own. A **Mac** works for trying it out. One script installs it on either, along with everything it needs.
 
-Your media can be **on a NAS** (dockarr mounts its NFS share) or **on the machine itself** (a local disk or folder). You choose in Settings → Media share.
+Your media can be **on a NAS** (dockarr mounts its share, over NFS or SMB) or **on the machine itself** (a local disk or folder). You choose in Settings → Media share.
 
 - [Requirements](#requirements)
 - [Install on Linux](#install-on-linux)
@@ -69,7 +69,7 @@ On a Mac, dockarr runs natively rather than in a container, so its checks and mo
 Things that differ on a Mac:
 
 - **The defaults** are `/Volumes/media` for the share, `~/dockarr-data/scratch` for downloads in progress, and your own user for PUID and PGID.
-- **Mount** puts a NAS share in `/Volumes/<share>` and mounts it again at startup. You can also mount a share in Finder yourself, including over SMB. See [Media share](reference.md#media-share).
+- **Mount** puts a NAS share, over NFS or SMB, in `/Volumes/<share>` and mounts it again at startup. You can also mount a share in Finder yourself. See [Media share](reference.md#media-share).
 - **The scratch folder** can be anywhere under `/Users` or `/Volumes`.
 - **dockarr reaches the apps** through their published ports on `localhost`. Plex in the stack publishes port 32400 too, and shows up in your Plex account as `docker-desktop`.
 - **Docker Desktop** handles file ownership itself, so dockarr doesn't `chown` anything.
@@ -83,7 +83,7 @@ Settings' guided setup asks for these. Have them ready:
 | What | Notes |
 |---|---|
 | **The scratch disk**, mounted | See [Scratch disk](#scratch-disk). Downloads in progress go there |
-| **Where your media lives** | **On a NAS:** turn on NFS for the share and allow this machine's IP (on a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then turn NFS on for the drive and add the IP). NFS has no password. **On this machine:** a disk mounted through `/etc/fstab` |
+| **Where your media lives** | **On a NAS:** turn on NFS for the share and allow this machine's IP (on a UniFi UNAS: UniFi Drive → Settings → Services → NFS, then turn NFS on for the drive and add the IP). NFS has no password. If the NAS only shares over SMB, choose SMB and have a NAS user that can read and write the share; hardlinks over SMB depend on the NAS, and the checks test them. **On this machine:** a disk mounted through `/etc/fstab` |
 | **Your folder names**, if you already have a library | The defaults are `torrents`, `tv`, `movies` and `usenet` at the top of the share. dockarr uses existing folders as they are, matching names case-insensitively, and never touches others |
 | **An app login** | A username and password that dockarr sets for the web UIs of qBittorrent, Sonarr, Radarr, Prowlarr and Bazarr |
 | **Your VPN login** | Your provider's WireGuard private key (or OpenVPN username and password). On ProtonVPN, create the WireGuard config with **NAT-PMP (Port Forwarding)** on, for a P2P server. The VPN step says where to find each provider's |
@@ -272,7 +272,7 @@ This stops dockarr and removes its container (or, on a Mac, its login item). You
 
 - **The media stack:** `cd /opt/dockarr/stack && sudo docker compose down` (on a Mac, `~/dockarr-data/stack`). This removes its containers, not app data or media.
 - **dockarr's data:** `sudo rm -rf /opt/dockarr` (on a Mac, `~/dockarr-data`).
-- **The NAS mount on Linux:** its `/etc/fstab` entry (marked `# Media share, added by dockarr`) and `/etc/systemd/system/docker.service.d/dockarr-media-share.conf`.
-- **The NAS mount on a Mac:** `sudo launchctl bootout system/io.dockarr.media-share && sudo rm /Library/LaunchDaemons/io.dockarr.media-share.plist`.
+- **The NAS mount on Linux:** its `/etc/fstab` entry (marked `# Media share, added by dockarr`), `/etc/systemd/system/docker.service.d/dockarr-media-share.conf` and, for an SMB share, its login in `/etc/dockarr/`.
+- **The NAS mount on a Mac:** `sudo launchctl bootout system/io.dockarr.media-share && sudo rm /Library/LaunchDaemons/io.dockarr.media-share.plist`. For an SMB share, also its password: `sudo security delete-generic-password -s io.dockarr.media-share /Library/Keychains/System.keychain`.
 
 dockarr never touches containers it didn't create.

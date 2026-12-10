@@ -2031,9 +2031,9 @@ export interface components {
              * @example https://example.com/api/schemas/Input.json
              */
             readonly $schema?: string;
-            /** @description NFS export path on the NAS (mount) */
+            /** @description NFS export path on the NAS (mount, nfs) */
             export?: string;
-            /** @description NFS mount options (mount); empty uses the defaults */
+            /** @description NFS mount options (mount, nfs); empty uses the defaults */
             options?: string;
             /**
              * Format: int64
@@ -2042,10 +2042,17 @@ export interface components {
             pin?: number;
             /** @description Plex server to use: a server ID from GET /api/setup/plex, or "stack" (plex connect) */
             plex?: string;
+            /**
+             * @description How to mount the NAS share (mount); empty means nfs. SMB uses the saved smb_username and smb_password
+             * @enum {string}
+             */
+            protocol?: "nfs" | "smb";
             /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync) */
             replace?: string[];
             /** @description NAS host name or IP (mount) */
             server?: string;
+            /** @description SMB share name on the NAS (mount, smb) */
+            share?: string;
         };
         Issue: {
             message: string;

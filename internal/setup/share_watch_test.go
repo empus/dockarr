@@ -24,6 +24,9 @@ func (m stuckMac) Shell(ctx context.Context, _ io.Writer, script string) (string
 	}
 	return "", nil
 }
+func (m stuckMac) ShellInput(ctx context.Context, w io.Writer, _, script string) (string, error) {
+	return m.Shell(ctx, w, script)
+}
 func (stuckMac) OS() string { return "darwin" }
 
 // When the share stops taking writes, the watch says so and pauses the

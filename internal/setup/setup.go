@@ -54,12 +54,14 @@ type Step struct {
 
 // Input carries the values some actions need.
 type Input struct {
-	Server  string   `json:"server,omitempty" doc:"NAS host name or IP (mount)"`
-	Export  string   `json:"export,omitempty" doc:"NFS export path on the NAS (mount)"`
-	Options string   `json:"options,omitempty" doc:"NFS mount options (mount); empty uses the defaults"`
-	Pin     int      `json:"pin,omitempty" doc:"Plex sign-in PIN to wait for (signin)"`
-	Plex    string   `json:"plex,omitempty" doc:"Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)"`
-	Replace []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync)"`
+	Protocol string   `json:"protocol,omitempty" enum:"nfs,smb" doc:"How to mount the NAS share (mount); empty means nfs. SMB uses the saved smb_username and smb_password"`
+	Server   string   `json:"server,omitempty" doc:"NAS host name or IP (mount)"`
+	Export   string   `json:"export,omitempty" doc:"NFS export path on the NAS (mount, nfs)"`
+	Options  string   `json:"options,omitempty" doc:"NFS mount options (mount, nfs); empty uses the defaults"`
+	Share    string   `json:"share,omitempty" doc:"SMB share name on the NAS (mount, smb)"`
+	Pin      int      `json:"pin,omitempty" doc:"Plex sign-in PIN to wait for (signin)"`
+	Plex     string   `json:"plex,omitempty" doc:"Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)"`
+	Replace  []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync)"`
 }
 
 // ErrBusy means another setup task is running.
