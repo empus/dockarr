@@ -7,6 +7,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"sync"
@@ -23,7 +25,7 @@ const (
 const (
 	keep     = 20     // finished tasks remembered
 	maxLines = 20_000 // output lines kept per task
-	timeout  = time.Hour
+	timeout  = 3 * time.Hour
 )
 
 // Info is a snapshot of a task.
@@ -75,6 +77,9 @@ func (r *Registry) Start(name string, fn func(ctx context.Context, w io.Writer) 
 		defer cancel()
 		w := &Writer{t: t}
 		err := fn(ctx, w)
+		if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("stopped after %s, the longest dockarr lets one task run: %w", timeout, err)
+		}
 		t.mu.Lock()
 		defer t.mu.Unlock()
 		if len(t.partial) > 0 {

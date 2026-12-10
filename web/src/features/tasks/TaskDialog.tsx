@@ -39,6 +39,9 @@ export function TaskDialog({
   const seconds = useElapsed(opened)
 
   useEventSource(taskId && !info ? `/api/stream/tasks/${taskId}` : null, {
+    // The stream sends the whole output from the start on every
+    // (re)connection, so a dropped connection doesn't repeat it.
+    open: () => setLines([]),
     line: (l) => setLines((prev) => [...prev, String(l)]),
     end: (i) => {
       setInfo(i as TaskInfo)

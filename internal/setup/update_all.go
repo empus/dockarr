@@ -46,6 +46,7 @@ func (s *Service) PrepareUpdateAll() (func(context.Context, io.Writer) error, er
 		for i, u := range list {
 			name := s.AppName(u.App)
 			fmt.Fprintf(w, "\n› [%d/%d] %s %s → %s\n", i+1, len(list), name, u.Current, u.Latest)
+			start := time.Now()
 			err := s.updateApp(ctx, w, u.App, u.Latest)
 			if err == nil {
 				err = s.waitUp(ctx, w, u.App)
@@ -53,6 +54,7 @@ func (s *Service) PrepareUpdateAll() (func(context.Context, io.Writer) error, er
 			if err != nil {
 				return fmt.Errorf("%s: %w%s", name, err, s.notDone(list[i+1:]))
 			}
+			fmt.Fprintf(w, "  %s updated in %s\n", name, time.Since(start).Round(time.Second))
 		}
 		fmt.Fprintf(w, "\nAll %d updated.\n", len(list))
 		return nil

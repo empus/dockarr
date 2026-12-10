@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 
 /**
  * Subscribes to a Server-Sent Events URL while mounted. Handlers receive the
- * parsed JSON payload for each named event. EventSource reconnects on its own.
+ * parsed JSON payload for each named event. EventSource reconnects on its own;
+ * an `open` handler runs on every (re)connection.
  */
 export function useEventSource(
   url: string | null,

@@ -14,6 +14,7 @@ import (
 
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/host"
+	"github.com/empus/dockarr/internal/progress"
 )
 
 // Backups are kept on this server in <config>/backups/<app>/, named
@@ -150,11 +151,23 @@ func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) 
 	for _, x := range m.BackupExclude {
 		ex.WriteString(" --exclude " + host.Quote("./"+x))
 	}
+	start := time.Now()
+	stop := progress.Still(w, func(d time.Duration) string {
+		return fmt.Sprintf("  … still backing up %s (%s)", s.AppName(id), d)
+	})
 	_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
 		"--volume", filepath.Join(p.HostAppData, id)+":/src:ro", "--volume", filepath.Join(p.HostBackups, id)+":/dst",
 		host.HelperImage, "sh", "-c", `cd /src || exit 1
 tar -czf /dst/.part`+ex.String()+` . || { rm -f /dst/.part; exit 1; }
 mv /dst/.part /dst/`+name)
+	stop()
+	if err == nil {
+		size := ""
+		if fi, e := os.Stat(filepath.Join(p.Backups, id, name)); e == nil {
+			size = fmt.Sprintf("%.1f MB, ", float64(fi.Size())/1e6)
+		}
+		fmt.Fprintf(w, "  ✓ backed up (%s%s)\n", size, time.Since(start).Round(time.Second))
+	}
 	return name, err
 }
 
