@@ -95,7 +95,10 @@ export function BackupsPage() {
                       <td>{name(id)}</td>
                       <td title={new Date(list[0].time).toLocaleString()}>{ago(list[0])}</td>
                       <td className={table.num}>{formatBytes(list[0].size)}</td>
-                      <td className={table.num}>{list.length}</td>
+                      <td className={table.num}>
+                        {list.length}
+                        <span className={styles.kept}> kept</span>
+                      </td>
                       <td className={styles.actions}>
                         {id === self ? (
                           <span className="muted">Restored by hand (see the docs)</span>

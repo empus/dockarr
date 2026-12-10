@@ -247,6 +247,12 @@
   color: var(--text);
 }
 
+@media (pointer: coarse) {
+  .sort {
+    min-height: 40px;
+  }
+}
+
 .rowButton {
   display: inline-flex;
   gap: 10px;

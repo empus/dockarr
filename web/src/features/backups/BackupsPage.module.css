@@ -10,6 +10,45 @@
   height: 44px;
 }
 
+.kept {
+  display: none;
+}
+
+/* Phones: each app is a block of its own, its buttons on a line below. */
+@media (max-width: 560px) {
+  .scroll thead {
+    display: none;
+  }
+
+  .scroll tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--chip);
+  }
+
+  .scroll tr td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .scroll tr td:first-child,
+  .scroll tr .actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .scroll tr td:first-child {
+    font-weight: 600;
+  }
+
+  .kept {
+    display: inline;
+  }
+}
+
 .picks {
   margin: 0;
   padding: 0;

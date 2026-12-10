@@ -24,3 +24,10 @@
   align-items: center;
   gap: 2px;
 }
+
+@media (pointer: coarse) {
+  .open {
+    width: 40px;
+    height: 40px;
+  }
+}

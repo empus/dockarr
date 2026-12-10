@@ -95,7 +95,10 @@
 }
 
 /* Tables */
+/* Positioned, so the hidden column heading stays inside it instead of
+   widening the page. */
 .scroll {
+  position: relative;
   overflow-x: auto;
 }
 

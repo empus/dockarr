@@ -74,3 +74,19 @@
   padding: 0 8px;
   font-size: 12px;
 }
+
+@media (pointer: coarse) {
+  .button {
+    min-width: var(--control-h);
+    min-height: var(--control-h);
+  }
+}
+
+/* A label too long for a phone wraps instead of running off the screen. */
+@media (max-width: 760px) {
+  .button {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}

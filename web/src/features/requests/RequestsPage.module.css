@@ -31,6 +31,12 @@
   background: var(--panel);
 }
 
+/* The poster keeps its size when a long title wraps beside it. */
+.cover {
+  display: flex;
+  flex: none;
+}
+
 .poster {
   flex: none;
   width: 72px;
