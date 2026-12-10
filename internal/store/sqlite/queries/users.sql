@@ -13,3 +13,6 @@ SELECT id, username, password_hash, role FROM users WHERE username = ?;
 
 -- name: UserByID :one
 SELECT id, username, password_hash, role FROM users WHERE id = ?;
+
+-- name: SetPassword :execrows
+UPDATE users SET password_hash = ? WHERE id = ?;

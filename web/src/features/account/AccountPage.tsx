@@ -1,10 +1,11 @@
-import { useAuthStatus, useSignOut } from '../../api/queries'
+import { useAuthStatus, useSignOut, useSignOutOthers } from '../../api/queries'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { densityPref, sidebarPref } from '../../lib/prefs'
 import { modePref } from '../../lib/theme'
 import { PasskeysPanel } from './PasskeysPanel'
+import { PasswordPanel } from './PasswordPanel'
 import { Segmented } from '../../components/ui/Segmented'
 import { ThemePicker } from './ThemePicker'
 import styles from './AccountPage.module.css'
@@ -15,6 +16,7 @@ export function AccountPage() {
   const [mode, setMode] = modePref.use()
   const { data } = useAuthStatus()
   const signOut = useSignOut()
+  const others = useSignOutOthers()
 
   return (
     <>
@@ -89,18 +91,40 @@ export function AccountPage() {
       </Panel>
 
       <Panel index={2} title="Account">
-        <div className={styles.row}>
-          <div>
-            <div className={styles.name}>{data?.user?.username}</div>
-            <div className="muted">{data?.user?.role}</div>
+        <div className={styles.rows}>
+          <div className={styles.row}>
+            <div>
+              <div className={styles.name}>{data?.user?.username}</div>
+              <div className="muted">{data?.user?.role}</div>
+            </div>
+            <Button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+              Sign out
+            </Button>
           </div>
-          <Button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-            Sign out
-          </Button>
+          <div className={styles.row}>
+            <div>
+              <div className={styles.name}>Other sessions</div>
+              <div className="muted" role="status">
+                {others.isSuccess
+                  ? `Signed out ${others.data} other ${others.data === 1 ? 'session' : 'sessions'}.`
+                  : 'Every other browser and device signed in as you. This one stays signed in.'}
+              </div>
+            </div>
+            <Button onClick={() => others.mutate()} disabled={others.isPending}>
+              Sign out other sessions
+            </Button>
+          </div>
+          {others.error && (
+            <p role="alert" className={styles.error}>
+              {others.error.message}
+            </p>
+          )}
         </div>
       </Panel>
 
-      <PasskeysPanel index={3} available={!!data?.passkeys} />
+      <PasswordPanel index={3} />
+
+      <PasskeysPanel index={4} available={!!data?.passkeys} />
     </>
   )
 }

@@ -6,7 +6,7 @@ How to use dockarr day to day. Features land phase by phase; this page covers wh
 
 - The first visit asks you to create the admin account, with the one-time **setup code** the installer printed. It's also in dockarr's log and in `setup-code` in its data folder (`sudo cat /opt/dockarr/setup-code`), until the account exists. After that you sign in with it.
 - Sessions last 30 days per browser. **Sign out** is on the [Account](#account) page, in the account menu and in the command palette.
-- After 5 sign-in attempts (password or passkey) from the same IP without one succeeding, that IP is locked out for 15 minutes.
+- After 5 sign-in attempts (password, passkey, or the current password when changing it) from the same IP without one succeeding, that IP is locked out for 15 minutes.
 - With passkeys set up, choose **Sign in with a passkey**. No username is needed.
 
 ## Passkeys
@@ -403,14 +403,15 @@ Page-specific keys (lists, tabs, actions) are shown on their buttons and in tool
 
 ## Account
 
-**Account** (`g u`, or the account menu) has three panels:
+**Account** (`g u`, or the account menu) has four panels:
 
 - **Appearance**, saved per browser:
   - **Mode:** *System*, *Light* or *Dark* (the default). *System* follows your device's setting. `L` or the account menu switches between light and dark.
   - **Theme:** dockarr (graphite and orange, the default), Nord, Solarized, Dracula or Gruvbox. Each card previews the theme in the current mode, and each theme has a light and a dark version. The command palette can switch themes too.
   - **Density:** *Comfortable* or *Compact*. Compact tightens spacing and type so more fits on screen.
   - **Sidebar:** expanded, or icons only.
-- **Account:** who is signed in, with **Sign out**.
+- **Account:** who is signed in, with **Sign out**, and **Sign out other sessions**, which signs you out of every other browser and device (this one stays signed in).
+- **Password:** change it by entering the current one and the new one twice (at least 8 characters). Wrong current passwords count towards the sign-in lockout. Changing it signs you out everywhere else.
 - **Passkeys:** see [Passkeys](#passkeys).
 
 ## On a phone
@@ -424,17 +425,15 @@ On narrow screens, the sidebar becomes a bottom tab bar (Overview, Apps, Queue, 
 
 ## Lost the admin password
 
-If you have a passkey, sign in with it. Otherwise, until account management arrives, reset dockarr by deleting its database. **This removes all dockarr settings and accounts**; your containers are unaffected.
+If you have a passkey, sign in with it and change the password on the [Account](#account) page. Otherwise, give the account a new random password from the machine dockarr runs on:
 
 ```sh
-sudo docker stop dockarr
-sudo rm /opt/dockarr/dockarr.db*
-sudo docker start dockarr
+sudo docker exec dockarr /dockarr passwd admin
 ```
 
-On a Mac: `launchctl bootout gui/$(id -u)/io.dockarr.dockarr`, `rm ~/dockarr-data/dockarr.db*`, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.dockarr.dockarr.plist`.
+On a Mac: `DOCKARR_CONFIG_DIR=~/dockarr-data ~/dockarr/bin/dockarr passwd admin`.
 
-The next visit shows the first-run account setup again, which asks for a new setup code: `sudo cat /opt/dockarr/setup-code` (on a Mac, `cat ~/dockarr-data/setup-code`).
+It prints the new password and signs the account out everywhere. Sign in with it, then change it on the Account page.
 
 ## Reporting problems
 

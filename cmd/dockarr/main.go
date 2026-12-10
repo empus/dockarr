@@ -2,8 +2,9 @@
 //
 // Usage:
 //
-//	dockarr            start the server
-//	dockarr openapi    print the OpenAPI spec (used to generate web types)
+//	dockarr                  start the server
+//	dockarr openapi          print the OpenAPI spec (used to generate web types)
+//	dockarr passwd USERNAME  give an account a new random password and print it
 package main
 
 import (
@@ -56,6 +57,15 @@ func main() {
 			slog.Error("encode openapi", "err", err)
 			os.Exit(1)
 		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "passwd" {
+		pw, err := resetPassword(context.Background(), config.Load(), os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "dockarr passwd:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("New password for %s: %s\nSign in with it, then change it on the Account page. Every session was signed out.\n", os.Args[2], pw)
 		return
 	}
 	if err := run(); err != nil {
