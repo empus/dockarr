@@ -122,7 +122,7 @@ curl -fsSL https://raw.githubusercontent.com/empus/dockarr/main/install.sh | bas
 
 Run it from any folder, as the same or another user: it finds the checkout dockarr was installed from (on Linux from the running container, on a Mac from its login item) and updates that. If dockarr is installed but not from a checkout it can read, it stops and asks for `--dir`.
 
-Either way only dockarr restarts; the media stack keeps running. Your data is kept, and the database is migrated on start. If the new version changes how the stack is defined, the Stack page shows the change for you to apply. dockarr never applies it on its own.
+Either way only dockarr restarts; the media stack keeps running. Your data is kept, and the database is migrated on start. If the new version changes how the stack is defined, the Stack page shows the change for you to apply. dockarr never applies it on its own. A few minutes after starting a new version, dockarr re-runs the checks of every Settings step you finished; if the new version expects something different (a folder moved, a setting added), it shows in [Events](management.md#events), on the bell and in your notifications, with the step that fixes it.
 
 **Going back to an earlier version:** `… | bash -s -- --ref vX.Y.Z`. If the newer version changed the database, the older one won't start on it. Restore a copy of `/opt/dockarr` from before the upgrade.
 

@@ -300,6 +300,7 @@ func (s *Service) Prepare(step, name string, in Input) (func(context.Context, io
 		s.mu.Lock()
 		s.results[step] = Step{Checks: checks, CheckedAt: &now}
 		s.mu.Unlock()
+		s.checkEvents(ctx, d, checks)
 		for _, c := range checks {
 			fmt.Fprintf(w, "[%s] %s %s\n", c.Status, c.Label, c.Detail)
 		}
