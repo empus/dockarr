@@ -137,7 +137,9 @@ func (r *run) wireSeerr(ctx context.Context, out io.Writer) error {
 }
 
 // seerrArr adds or updates Sonarr or Radarr in Seerr, with dockarr's quality
-// profile and library folder.
+// profile and library folder. Seerr requests anime series (TMDB's anime
+// keyword) with Sonarr's anime profile and folder: the anime profile while
+// Recyclarr's anime setting is on, else the same profile, and the TV folder.
 func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) error {
 	mf, _ := r.Stack.Catalog().Get(id)
 	conn := map[string]any{"hostname": id, "port": mf.WebPort, "apiKey": r.cfg.Services[id].Values["api_key"], "useSsl": false}
@@ -182,12 +184,22 @@ func (r *run) seerrArr(ctx context.Context, out io.Writer, a api, id string) err
 	for k, v := range conn {
 		body[k] = v
 	}
+	extra := ""
 	if id == "sonarr" {
+		anime := profile
+		if want := r.extraProfile("anime", id); want != "" {
+			if p, ok := seerrProfile(opts.Profiles, nil, -1, want); ok {
+				anime, extra = p, ", anime "+p.Name
+			} else {
+				fmt.Fprintf(out, "  %s has no %s profile yet, so Seerr requests anime with %s; Deploy and connect has Recyclarr add it\n", mf.Name, want, profile.Name)
+			}
+		}
 		body["enableSeasonFolders"], body["seriesType"], body["animeSeriesType"], body["monitorNewItems"] = true, "standard", "anime", "all"
+		body["activeAnimeProfileId"], body["activeAnimeProfileName"], body["activeAnimeDirectory"] = anime.ID, anime.Name, root
 	} else {
 		body["minimumAvailability"] = "released"
 	}
-	fmt.Fprintf(out, "  %s with profile %s, library %s\n", mf.Name, profile.Name, root)
+	fmt.Fprintf(out, "  %s with profile %s%s, library %s\n", mf.Name, profile.Name, extra, root)
 	if cur >= 0 {
 		return a.send(ctx, http.MethodPut, fmt.Sprintf("/settings/%s/%d", id, have[cur].ID), body)
 	}

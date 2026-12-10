@@ -241,7 +241,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
       [
         'Recyclarr',
-        "adds the quality profile below to Sonarr and Radarr, with its file sizes, and keeps it current. CAMs, Remux, 4K and disc images aren't allowed.",
+        "adds the quality profile below to Sonarr and Radarr, with its file sizes, and keeps it current. CAMs, Remux, 4K and disc images aren't allowed. The 4K and anime profiles are optional, for the titles you put on them.",
       ],
       [
         'qbit_manage and Cleanuparr',
@@ -255,7 +255,11 @@ export const stepConfig: Record<string, StepConfig> = {
     service: 'bazarr',
     forms: [
       { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
-      { title: 'Quality and file size', service: 'recyclarr', keys: ['quality', 'movie_size_gb', 'episode_size_gb'] },
+      {
+        title: 'Quality and file size',
+        service: 'recyclarr',
+        keys: ['quality', 'movie_size_gb', 'episode_size_gb', 'uhd', 'anime'],
+      },
       { title: 'Seeding', service: 'qbit_manage', keys: ['seeding'] },
       { title: 'Stalled downloads', service: 'cleanuparr', keys: ['replace_stalled'] },
     ],
@@ -267,7 +271,7 @@ export const stepConfig: Record<string, StepConfig> = {
         keys: 'm',
         onlyAsFix: true,
         confirm:
-          "Sonarr moves every show to the quality profile. Files stay as they are; Sonarr replaces those below the profile's cutoff when it finds a better release.",
+          "Sonarr moves every show to the quality profile, except those on the 4K or anime profile while it's on. Files stay as they are; Sonarr replaces those below the profile's cutoff when it finds a better release.",
       },
       {
         action: 'movemovies',
@@ -275,7 +279,7 @@ export const stepConfig: Record<string, StepConfig> = {
         keys: 'v',
         onlyAsFix: true,
         confirm:
-          "Radarr moves every movie to the quality profile. Files stay as they are; Radarr replaces those below the profile's cutoff (CAMs, 720p, blocked formats) when it finds a better release.",
+          "Radarr moves every movie to the quality profile, except those on the 4K or anime profile while it's on. Files stay as they are; Radarr replaces those below the profile's cutoff (CAMs, 720p, blocked formats) when it finds a better release.",
       },
     ],
     links: ['prowlarr', 'sonarr', 'radarr', 'bazarr', 'qbittorrent', 'cleanuparr', 'qbit_manage'],
@@ -403,7 +407,10 @@ export const stepConfig: Record<string, StepConfig> = {
     points: [
       ['Your Plex account', "becomes Seerr's admin. Your Plex users sign in with their own Plex accounts."],
       ['Plex', 'is connected with its TV and Movies libraries.'],
-      ['Sonarr and Radarr', 'receive requests, with the quality profile Recyclarr adds (Settings → Apps).'],
+      [
+        'Sonarr and Radarr',
+        'receive requests, with the quality profile Recyclarr adds (Settings → Apps), and anime series with its anime profile when that is on.',
+      ],
       ['From anywhere:', 'with the tunnel on, users open its name on your domain; otherwise its port on this server.'],
     ],
     actions: [{ action: 'connect', label: 'Set up Seerr', keys: 'd' }],

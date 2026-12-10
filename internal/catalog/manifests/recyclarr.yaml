@@ -1,6 +1,6 @@
 id: recyclarr
 name: Recyclarr
-description: Keeps Sonarr's and Radarr's 1080p quality profile and file sizes in line, every night.
+description: Keeps Sonarr's and Radarr's quality profiles and file sizes in line, every night.
 category: maintenance
 image: ghcr.io/recyclarr/recyclarr
 tag: 9.0.0
@@ -31,9 +31,17 @@ files:
   #
   # TRaSH: the TRaSH Guides profiles by ID, WEB-1080p for TV and HD Bluray +
   # WEB for movies, with the guide's sizes.
+  #
+  # 4K and anime add TRaSH's guide profiles by ID next to either one: WEB-2160p
+  # and UHD Bluray + WEB, and [Anime] Remux-1080p in both apps. Recyclarr adds
+  # each guide profile's custom formats and its default groups (HDR, unwanted,
+  # streaming services…). Sizes stay one set per app (series and movie): the
+  # 2160p ones are always the guide's, and Compact sets only 1080p and 720p.
   - path: recyclarr.yml
     content: |
       {{- $compact := eq (setting "quality") "compact" }}
+      {{- $uhd := eq (setting "uhd") "true" }}
+      {{- $anime := eq (setting "anime") "true" }}
       {{- if enabled "sonarr" }}
       sonarr:
         sonarr:
@@ -52,7 +60,9 @@ files:
               - {name: WEBDL-720p, {{ $size }}}
               - {name: WEBRip-720p, {{ $size }}}
               - {name: Bluray-720p, {{ $size }}}
+      {{- end }}
           quality_profiles:
+      {{- if $compact }}
             - name: Compact 1080p
               reset_unmatched_scores:
                 enabled: true
@@ -66,6 +76,22 @@ files:
                   qualities: [WEBDL-1080p, WEBRip-1080p, Bluray-1080p]
                 - name: 720p
                   qualities: [WEBDL-720p, WEBRip-720p, Bluray-720p]
+      {{- else }}
+            - trash_id: 72dae194fc92bf828f32cde7744e51a1 # WEB-1080p
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $uhd }}
+            - trash_id: d1498e7d189fbe6c7110ceaabb7473e6 # WEB-2160p
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $anime }}
+            - trash_id: 20e0fc959f1f1704bed501f23bdae76f # [Anime] Remux-1080p
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $compact }}
           custom_formats:
             - trash_ids:
                 # Unwanted: AV1, Bad Dual Groups, BR-DISK, Extras, LQ, LQ (Release Title), Upscaled
@@ -89,11 +115,6 @@ files:
                 - 44e7c4de10ae50265753082e5dc76047
               assign_scores_to:
                 - name: Compact 1080p
-      {{- else }}
-          quality_profiles:
-            - trash_id: 72dae194fc92bf828f32cde7744e51a1 # WEB-1080p
-              reset_unmatched_scores:
-                enabled: true
       {{- end }}
       {{- end }}
       {{- if enabled "radarr" }}
@@ -114,7 +135,9 @@ files:
               - {name: Bluray-720p, {{ $size }}}
               - {name: WEBDL-720p, {{ $size }}}
               - {name: WEBRip-720p, {{ $size }}}
+      {{- end }}
           quality_profiles:
+      {{- if $compact }}
             - name: Compact 1080p
               language: Original
               reset_unmatched_scores:
@@ -131,6 +154,22 @@ files:
                 - name: Bluray-720p
                 - name: WEB 720p
                   qualities: [WEBDL-720p, WEBRip-720p]
+      {{- else }}
+            - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $uhd }}
+            - trash_id: 64fb5f9858489bdac2af690e27c8f42f # UHD Bluray + WEB
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $anime }}
+            - trash_id: 722b624f9af1e492284c4bc842153a38 # [Anime] Remux-1080p
+              reset_unmatched_scores:
+                enabled: true
+      {{- end }}
+      {{- if $compact }}
           custom_formats:
             - trash_ids:
                 # Unwanted: 3D, AV1, Bad Dual Groups, Black and White Editions, BR-DISK,
@@ -161,11 +200,6 @@ files:
                 - 5caaaa1c08c1742aa4342d8c4cc463f2
               assign_scores_to:
                 - name: Compact 1080p
-      {{- else }}
-          quality_profiles:
-            - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
-              reset_unmatched_scores:
-                enabled: true
       {{- end }}
       {{- end }}
 settings:
@@ -179,6 +213,22 @@ settings:
     help: >-
       Compact 1080p keeps files small (movies about 2–6 GB, episodes about 1 GB) and prefers x265. TRaSH Guides 1080p
       prefers the best encodes, often 10–20 GB a movie. Neither allows CAMs. Seerr requests with this profile.
+  - key: uhd
+    label: 4K profile
+    type: bool
+    default: "false"
+    help: >-
+      Adds TRaSH's 4K profiles, WEB-2160p to Sonarr and UHD Bluray + WEB to Radarr, next to the 1080p one. A title is
+      1080p or 4K: pick the 4K profile in Seerr's advanced request options, or on the show or movie in Sonarr or
+      Radarr. 4K files are several times bigger. Turning it off leaves the profile in the apps, no longer updated.
+  - key: anime
+    label: Anime profiles
+    type: bool
+    default: "false"
+    help: >-
+      Adds TRaSH's [Anime] Remux-1080p profile to Sonarr and Radarr. Seerr requests anime series with it, as anime, in
+      the TV folder; anime movies use it when you pick it. Turning it off leaves the profile in the apps, no longer
+      updated.
   - key: movie_size_gb
     label: Largest movie (GB for 2 hours)
     type: int
@@ -192,6 +242,7 @@ settings:
     when: {quality: [compact]}
     help: Sonarr skips bigger releases, scaled by runtime, and prefers ones about half this size. 1 to 50.
 notes: >-
-  Adds the chosen 1080p profile and its file sizes to Sonarr and Radarr, and syncs them after every apply and every
-  night at midnight. Seerr requests with it. Shows and movies you already have keep their profile until you move them
-  (Sonarr's or Radarr's page, or Settings → Apps).
+  Adds the chosen 1080p profile and its file sizes to Sonarr and Radarr, plus the 4K and anime profiles when they're
+  on, and syncs them after every apply and every night at midnight. Seerr requests with the 1080p profile (anime series
+  with the anime one). Shows and movies you already have keep their profile until you move them (Sonarr's or Radarr's
+  page, or Settings → Apps).
