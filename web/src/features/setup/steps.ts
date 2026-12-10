@@ -236,7 +236,7 @@ export const stepConfig: Record<string, StepConfig> = {
       ],
       [
         'Bazarr',
-        'follows Sonarr and Radarr and fetches English subtitles from sources that need no account. Add an OpenSubtitles.com login below for more.',
+        'follows Sonarr and Radarr and fetches subtitles in your languages (English by default) from sources that need no account. Add an OpenSubtitles.com login below for more, especially for languages other than English.',
       ],
       ['Unpackerr', 'unpacks archived downloads for Sonarr and Radarr.'],
       [
@@ -254,7 +254,7 @@ export const stepConfig: Record<string, StepConfig> = {
     ],
     service: 'bazarr',
     forms: [
-      { title: 'OpenSubtitles.com (optional)', keys: ['opensubtitles_username', 'opensubtitles_password'] },
+      { title: 'Subtitles', keys: ['subtitle_languages', 'opensubtitles_username', 'opensubtitles_password'] },
       {
         title: 'Quality and file size',
         service: 'recyclarr',

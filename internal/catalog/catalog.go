@@ -30,6 +30,9 @@ const (
 	TypeEnum    = "enum"
 	TypePath    = "path"    // absolute host path
 	TypeRelPath = "relpath" // folder inside the data share, e.g. "tv"
+	// TypeList is an ordered, comma-separated choice of its options, e.g.
+	// "en,es".
+	TypeList = "list"
 	// TypeTrackerLimits is a JSON list of per-tracker seeding limits (see
 	// TrackerLimit).
 	TypeTrackerLimits = "trackerlimits"
@@ -47,7 +50,7 @@ type Setting struct {
 	Key      string   `yaml:"key" json:"key"`
 	Label    string   `yaml:"label" json:"label"`
 	Help     string   `yaml:"help" json:"help,omitempty"`
-	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,path,relpath,trackerlimits"`
+	Type     string   `yaml:"type" json:"type" enum:"string,secret,bool,int,enum,list,path,relpath,trackerlimits"`
 	Default  string   `yaml:"default" json:"default,omitempty"`
 	Options  []string `yaml:"options" json:"options,omitempty"`
 	Required bool     `yaml:"required" json:"required,omitempty"`
@@ -424,7 +427,7 @@ func (m *Manifest) INITemplate(kind, key string) *template.Template { return m.i
 func checkSettings(owner string, settings []Setting) error {
 	seen := map[string]bool{}
 	for _, s := range settings {
-		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypePath, TypeRelPath, TypeTrackerLimits}
+		valid := []string{TypeString, TypeSecret, TypeBool, TypeInt, TypeEnum, TypeList, TypePath, TypeRelPath, TypeTrackerLimits}
 		switch {
 		case !idPattern.MatchString(s.Key) || seen[s.Key]:
 			return fmt.Errorf("%s: invalid or duplicate setting %q", owner, s.Key)
@@ -432,6 +435,8 @@ func checkSettings(owner string, settings []Setting) error {
 			return fmt.Errorf("%s: setting %s has unknown type %q", owner, s.Key, s.Type)
 		case s.Type == TypeEnum && !slices.Contains(s.Options, s.Default):
 			return fmt.Errorf("%s: enum %s default must be one of its options", owner, s.Key)
+		case s.Type == TypeList && len(s.Options) == 0:
+			return fmt.Errorf("%s: list %s needs options", owner, s.Key)
 		case s.Generate && (s.Type != TypeSecret || s.Default != ""):
 			return fmt.Errorf("%s: only secrets without a default can be generated (%s)", owner, s.Key)
 		case s.Default != "" && Validate(s, s.Default) != nil:

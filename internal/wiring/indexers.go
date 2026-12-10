@@ -144,11 +144,14 @@ func def(p provider) IndexerDef {
 
 // priority reads an indexer's priority, as Prowlarr sent it (a JSON
 // number) or as dockarr set it.
-func priority(p provider) int {
-	if n, ok := p["priority"].(int); ok {
+func priority(p provider) int { return intValue(p["priority"]) }
+
+// intValue reads a number as JSON gave it (a float64) or as dockarr set it.
+func intValue(v any) int {
+	if n, ok := v.(int); ok {
 		return n
 	}
-	return int(num(p["priority"]))
+	return int(num(v))
 }
 
 func protocol(p provider) string {

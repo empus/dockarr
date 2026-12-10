@@ -2741,7 +2741,7 @@ export interface components {
             options?: string[];
             required?: boolean;
             /** @enum {string} */
-            type: "string" | "secret" | "bool" | "int" | "enum" | "path" | "relpath" | "trackerlimits";
+            type: "string" | "secret" | "bool" | "int" | "enum" | "list" | "path" | "relpath" | "trackerlimits";
             value: string;
             /** @description Shown and used only while each listed setting of the same service has one of these values */
             when?: {

@@ -41,6 +41,13 @@ func Validate(s Setting, v string) error {
 		if strings.ContainsAny(v, ":,\\\t") {
 			return errors.New(`must not contain ":", ",", "\\" or tabs`)
 		}
+	case TypeList:
+		items := strings.Split(v, ",")
+		for i, it := range items {
+			if !slices.Contains(s.Options, it) || slices.Contains(items[:i], it) {
+				return fmt.Errorf("%q isn't one of the choices, or is listed twice", it)
+			}
+		}
 	case TypeTrackerLimits:
 		if _, err := ParseTrackerLimits(v); err != nil {
 			return err

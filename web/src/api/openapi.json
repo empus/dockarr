@@ -3753,6 +3753,7 @@
               "bool",
               "int",
               "enum",
+              "list",
               "path",
               "relpath",
               "trackerlimits"
