@@ -18,7 +18,7 @@ import styles from './RequestsPage.module.css'
 const filters: { value: RequestFilter; label: string }[] = [
   { value: 'pending', label: 'Waiting' },
   { value: 'all', label: 'All' },
-  { value: 'processing', label: 'Downloading' },
+  { value: 'processing', label: 'In progress' },
   { value: 'available', label: 'Available' },
   { value: 'failed', label: 'Failed' },
 ]
@@ -26,7 +26,7 @@ const filters: { value: RequestFilter; label: string }[] = [
 const media: Record<SeerrRequest['media'], [string, BadgeTone] | null> = {
   unknown: null,
   pending: null,
-  processing: ['Downloading', 'info'],
+  processing: ['Not in Plex yet', 'default'],
   partial: ['Partly available', 'info'],
   available: ['Available', 'ok'],
   deleted: ['Deleted', 'default'],
@@ -119,7 +119,7 @@ export function RequestsPage() {
         <ul className={styles.list} aria-busy={isFetching}>
           {data.requests.map((r) => {
             const busy = decide.isPending && decide.variables?.id === r.id
-            const m = media[r.media]
+            const m: [string, BadgeTone] | null = r.downloading ? ['Downloading', 'info'] : media[r.media]
             const [label, tone] = status[r.status]
             const details = {
               item: { tmdb: r.tmdbId, type: r.type },

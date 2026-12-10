@@ -33,6 +33,7 @@ type Request struct {
 	Poster      string `json:"poster,omitempty" doc:"TMDB poster path, e.g. /abc.jpg"`
 	Status      string `json:"status" enum:"pending,approved,declined,failed,completed"`
 	Media       string `json:"media" enum:"unknown,pending,processing,partial,available,deleted" doc:"Whether it's in the library yet"`
+	Downloading bool   `json:"downloading" doc:"Sonarr or Radarr is downloading it now"`
 	Seasons     []int  `json:"seasons" doc:"The seasons asked for (TV)"`
 	Is4K        bool   `json:"is4k"`
 	RequestedBy string `json:"requestedBy"`
@@ -102,6 +103,9 @@ func (c *Client) list(ctx context.Context, q url.Values) (Page, error) {
 				TmdbID    int    `json:"tmdbId"`
 				MediaType string `json:"mediaType"`
 				Status    int
+				// What Sonarr or Radarr is downloading for it, from Seerr's download sync.
+				DownloadStatus   []struct{} `json:"downloadStatus"`
+				DownloadStatus4K []struct{} `json:"downloadStatus4k"`
 			}
 			Seasons     []struct{ SeasonNumber int }
 			RequestedBy struct {
@@ -120,7 +124,7 @@ func (c *Client) list(ctx context.Context, q url.Values) (Page, error) {
 	out.Requests = make([]Request, len(raw.Results))
 	for i, r := range raw.Results {
 		req := Request{ID: r.ID, TmdbID: r.Media.TmdbID, Type: r.Media.MediaType, Status: statuses[r.Status], Media: media[r.Media.Status],
-			Seasons: []int{}, Is4K: r.Is4K, RequestedBy: r.RequestedBy.DisplayName, RequestedByID: r.RequestedBy.ID, Created: r.CreatedAt}
+			Downloading: len(r.Media.DownloadStatus)+len(r.Media.DownloadStatus4K) > 0, Seasons: []int{}, Is4K: r.Is4K, RequestedBy: r.RequestedBy.DisplayName, RequestedByID: r.RequestedBy.ID, Created: r.CreatedAt}
 		if req.Media == "" {
 			req.Media = "unknown"
 		}

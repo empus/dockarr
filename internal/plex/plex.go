@@ -228,6 +228,12 @@ func (p *PMS) AddSection(ctx context.Context, name, kind, folder string) error {
 	return p.call(ctx, http.MethodPost, "/library/sections", q, nil)
 }
 
+// ScanFolder has Plex scan one folder of a library for new or changed
+// files, as Sonarr and Radarr do after an import.
+func (p *PMS) ScanFolder(ctx context.Context, section, folder string) error {
+	return p.call(ctx, http.MethodGet, "/library/sections/"+url.PathEscape(section)+"/refresh", url.Values{"path": {folder}}, nil)
+}
+
 // SetPrefs changes server settings, e.g. customConnections.
 func (p *PMS) SetPrefs(ctx context.Context, prefs url.Values) error {
 	return p.call(ctx, http.MethodPut, "/:/prefs", prefs, nil)
