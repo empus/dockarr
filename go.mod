@@ -3,9 +3,9 @@ module github.com/empus/dockarr
 go 1.27.4
 
 require (
-	filippo.io/age v1.3.1
+	filippo.io/age v1.4.0
 	github.com/aymanbagabas/go-udiff v0.4.2
-	github.com/coder/websocket v1.8.13
+	github.com/coder/websocket v1.8.16
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/golang-migrate/migrate/v4 v4.20.1
