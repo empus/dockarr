@@ -14,7 +14,7 @@ import (
 var ErrNotFound = errors.New("that download isn't in its client any more")
 
 // ErrFinished means the download has finished, so its files are kept:
-// dockarr only removes downloads still in progress.
+// dockarr only removes downloads still in progress, or failed ones.
 var ErrFinished = errors.New("that download has finished, so dockarr leaves its files alone; manage it in the client")
 
 // find reads a download from its client now.
@@ -65,16 +65,17 @@ func (h *Hub) Pause(ctx context.Context, client, id string, pause bool) error {
 	return err
 }
 
-// Remove deletes a download that's still in progress, and what it has
-// downloaded so far. One Sonarr or Radarr sent is removed through that app,
+// Remove deletes a download that's still in progress or has failed, and
+// what it has downloaded so far. One Sonarr or Radarr sent is removed through that app,
 // so it knows; with blocklist, the app won't grab that release again and
-// searches for another. A finished download is never removed.
+// searches for another. A finished download is never removed, unless it
+// failed: its files aren't usable.
 func (h *Hub) Remove(ctx context.Context, client, id string, blocklist bool) error {
 	it, err := h.find(ctx, client, id)
 	if err != nil {
 		return err
 	}
-	if it.Progress >= 1 || slices.Contains([]string{Seeding, Done, Processing}, it.State) {
+	if it.State != Failed && (it.Progress >= 1 || slices.Contains([]string{Seeding, Done, Processing}, it.State)) {
 		return ErrFinished
 	}
 	defer h.Poke()
@@ -101,7 +102,7 @@ func (h *Hub) Remove(ctx context.Context, client, id string, blocklist bool) err
 	if client == Qbit {
 		return h.qbit.remove(ctx, a, it.ID)
 	}
-	return h.sab.remove(ctx, a, it.ID)
+	return h.sab.remove(ctx, a, it.ID, it.State == Failed)
 }
 
 // Search asks Sonarr or Radarr to search for these episodes or films, or

@@ -96,9 +96,15 @@ func (f *fakes) sab(w http.ResponseWriter, r *http.Request) {
 			{"nzo_id":"SABnzbd_nzo_one","filename":"Film.Two","status":"Downloading","mb":"100.0","mbleft":"25.0","timeleft":"0:01:05","cat":"movies"},
 			{"nzo_id":"SABnzbd_nzo_two","filename":"Other","status":"Queued","mb":"50.0","mbleft":"50.0","timeleft":"1:00:00:10","cat":"tv"}]}}`)
 	case "history":
+		if r.URL.Query().Get("name") == "delete" {
+			f.note(r)
+			io.WriteString(w, `{"status":true}`)
+			return
+		}
 		io.WriteString(w, `{"history":{"slots":[
 			{"nzo_id":"SABnzbd_nzo_old","name":"Old","status":"Completed","bytes":5},
-			{"nzo_id":"SABnzbd_nzo_pp","name":"Unpacking","status":"Extracting","bytes":9,"action_line":"Unpacking 1/2"}]}}`)
+			{"nzo_id":"SABnzbd_nzo_pp","name":"Unpacking","status":"Extracting","bytes":9,"action_line":"Unpacking 1/2"},
+			{"nzo_id":"SABnzbd_nzo_bad","name":"Broken","status":"Failed","bytes":9,"fail_message":"Repair failed"}]}}`)
 	}
 }
 
@@ -238,10 +244,15 @@ func TestRemove(t *testing.T) {
 	if err := h.Remove(ctx, Sab, "SABnzbd_nzo_one", false); err != nil {
 		t.Fatal(err)
 	}
+	// A failed job's files aren't usable, so it can go even though it finished.
+	if err := h.Remove(ctx, Sab, "SABnzbd_nzo_bad", false); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
 		`DELETE /api/v3/queue/bulk?blocklist=true&removeFromClient=true&skipRedownload=false {"ids":[11]}`,
 		"POST /api/v2/torrents/delete? deleteFiles=true&hashes=" + hashMan,
 		"GET /api?apikey=sabkey&del_files=1&mode=queue&name=delete&output=json&value=SABnzbd_nzo_one ",
+		"GET /api?apikey=sabkey&del_files=1&mode=history&name=delete&output=json&value=SABnzbd_nzo_bad ",
 	}
 	if strings.Join(f.calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(f.calls, "\n"), strings.Join(want, "\n"))

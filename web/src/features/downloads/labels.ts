@@ -52,9 +52,9 @@ export function stateOf(d: Download): { label: string; tone: Tone } {
 export const pausable = (d: Download) =>
   d.live && ['downloading', 'stalled', 'queued', 'paused', 'checking'].includes(d.state)
 
-/** dockarr removes only downloads still in progress: finished files are the user's. */
+/** dockarr removes only downloads still in progress, or failed ones: finished files are the user's. */
 export const removable = (d: Download) =>
-  d.live && d.progress < 1 && !['seeding', 'done', 'processing'].includes(d.state)
+  d.live && (d.state === 'failed' || (d.progress < 1 && !['seeding', 'done', 'processing'].includes(d.state)))
 
 /** Sonarr or Radarr holds it until you import it or reject the release. */
 export const needsImport = (d: Download) => d.media?.state === 'importBlocked'
