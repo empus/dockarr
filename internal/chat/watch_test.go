@@ -42,6 +42,17 @@ func TestUsageWithoutArguments(t *testing.T) {
 	if got := joined(h.srv.replies("#media")); !strings.Contains(got, "approve <request id>") {
 		t.Fatalf("approve reply:\n%s", got)
 	}
+	h.say("alice", "alice", "!user info alice")
+	got := joined(h.srv.replies("#media"))
+	for _, want := range []string{"alice ───", "Role", "admin", "Seerr user", "Accounts"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("user info lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Mask") || strings.Contains(got, "none") {
+		t.Fatalf("user info shows what isn't set:\n%s", got)
+	}
+	time.Sleep(2 * time.Second) // one command every two seconds after a burst
 	h.say("alice", "alice", "!user list")
 	if got := joined(h.srv.replies("#media")); !strings.Contains(got, "alice") || strings.Contains(got, "private message") {
 		t.Fatalf("user list reply:\n%s", got)

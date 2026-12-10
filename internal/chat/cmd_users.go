@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	t "github.com/empus/dockarr/internal/irctext"
+	"github.com/empus/dockarr/internal/requests"
 )
 
 // cmdUser manages the bot's users from IRC. Callers manage only roles
@@ -36,11 +37,7 @@ func cmdUser(c *call) error {
 		if err != nil {
 			return err
 		}
-		c.say(t.User + " " + t.B(u.Handle) + " · " + t.Join(u.Role, "Seerr "+u.SeerrName))
-		c.say("   " + t.Join("accounts "+orNone(strings.Join(u.Accounts, ", ")), "mask "+orNone(u.Mask)))
-		if len(u.AutoOp)+len(u.AutoVoice) > 0 {
-			c.say("   " + t.Join("auto-op "+orNone(strings.Join(u.AutoOp, " ")), "auto-voice "+orNone(strings.Join(u.AutoVoice, " "))))
-		}
+		userInfo(c, u)
 		return nil
 	case "add":
 		return userAdd(c, args)
@@ -80,11 +77,31 @@ func cmdUser(c *call) error {
 	return errorf("user add|del|role|list|info|find")
 }
 
-func orNone(s string) string {
-	if s == "" {
-		return "none"
+// userInfo shows one user as aligned rows of label and value, leaving out
+// what isn't set.
+func userInfo(c *call, u BotUser) {
+	seerr := t.Clean(u.SeerrName, 40)
+	if users, err := c.b.m.SeerrUsers(c.ctx); err == nil && !slices.ContainsFunc(users, func(s requests.SeerrUser) bool { return s.ID == u.SeerrID }) {
+		seerr += " " + t.C(t.Red, "(no longer in Seerr: link another with seerr "+u.Handle+")")
 	}
-	return s
+	rows := [][]string{{"Role", t.B(u.Role)}, {"Seerr user", seerr}}
+	for _, f := range []struct{ label, value string }{
+		{"Accounts", strings.Join(u.Accounts, ", ")},
+		{"Mask", u.Mask},
+		{"Auto-op in", strings.Join(u.AutoOp, " ")},
+		{"Auto-voice in", strings.Join(u.AutoVoice, " ")},
+	} {
+		if f.value != "" {
+			rows = append(rows, []string{f.label, t.Clean(f.value, 200)})
+		}
+	}
+	for _, r := range rows {
+		r[0] = t.C(t.Grey, r[0])
+	}
+	c.say(t.Rule(t.User + " " + t.Clean(u.Handle, 40)))
+	for _, line := range t.Table([]t.Col{{}, {}}, rows) {
+		c.say(line)
+	}
 }
 
 // canManage checks the caller may change a user with role from (and give
