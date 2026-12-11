@@ -108,20 +108,47 @@ func (s *Service) PrepareSelfUpdate(tag string) (func(context.Context, io.Writer
 }
 
 // selfUpdateScript pulls image, then points deploy/.env at it and recreates
-// dockarr. A failed pull changes nothing. .env is rewritten in place, so it
-// keeps its owner.
+// dockarr. A failed pull changes nothing. If the new version isn't running
+// steadily (30 seconds without a restart) within 3 minutes, it puts the old
+// image back in .env and recreates dockarr on it. .env is rewritten in
+// place, so it keeps its owner.
 func selfUpdateScript(self Self, image string) string {
 	return `sleep 2
 cd ` + host.Quote(self.DeployDir) + ` || exit 1
 log=` + host.Quote(self.HostLog) + `
+old=$(grep '^DOCKARR_IMAGE=' .env 2>/dev/null | head -1 | cut -d= -f2-)
+use() {
+  env=$(grep -v '^DOCKARR_IMAGE=' .env 2>/dev/null; [ -z "$1" ] || echo "DOCKARR_IMAGE=$1") &&
+  printf '%s\n' "$env" > .env &&
+  docker compose -f compose.yaml up -d --no-build dockarr
+}
+steady() {
+  i=0; up=0
+  while [ $i -lt 36 ]; do
+    if [ "$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' dockarr 2>/dev/null)" = "running 0" ]; then
+      up=$((up + 1)); [ $up -ge 6 ] && return 0
+    else
+      up=0
+    fi
+    i=$((i + 1)); sleep 5
+  done
+  return 1
+}
 {
   echo "$(date): updating dockarr to ` + image + `"
-  docker pull ` + host.Quote(image) + ` &&
-  env=$(grep -v '^DOCKARR_IMAGE=' .env 2>/dev/null; echo DOCKARR_IMAGE=` + host.Quote(image) + `) &&
-  printf '%s\n' "$env" > .env &&
-  docker compose -f compose.yaml up -d --no-build dockarr &&
-  echo "$(date): done"
-} >>"$log" 2>&1 || echo "$(date): the update failed; dockarr is still on the version it had" >>"$log"`
+  if ! docker pull ` + host.Quote(image) + `; then
+    echo "$(date): the download failed; dockarr is still on the version it had"
+  elif use ` + host.Quote(image) + ` && steady; then
+    echo "$(date): done"
+  else
+    echo "$(date): the new version didn't keep running, so dockarr is going back to ${old:-the version it had}"
+    if use "$old" && steady; then
+      echo "$(date): back on ${old:-the version it had}; the update failed"
+    else
+      echo "$(date): dockarr didn't start on the old version either: run docker compose -f $(pwd)/compose.yaml up -d, and see docker logs dockarr"
+    fi
+  fi
+} >>"$log" 2>&1`
 }
 
 // selfLog is the end of the last self-update's log, if it was in the last

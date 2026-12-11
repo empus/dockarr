@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -69,15 +70,52 @@ func TestSelfUpdate(t *testing.T) {
 	if !slices.Contains(last, "-d") || !slices.Contains(last, "io.dockarr.helper=self-update") {
 		t.Errorf("helper isn't detached: %q", last)
 	}
-	pull := strings.Index(script, "docker pull 'ghcr.io/empus/dockarr:v0.2.0'")
-	env := strings.Index(script, "echo DOCKARR_IMAGE='ghcr.io/empus/dockarr:v0.2.0'")
-	up := strings.Index(script, "docker compose -f compose.yaml up -d --no-build dockarr")
-	if pull < 0 || env < pull || up < env || !strings.Contains(script, "cd '/home/me/dockarr/deploy'") || !strings.Contains(script, "log='/opt/dockarr/update.log'") {
+	if !strings.Contains(script, "docker pull 'ghcr.io/empus/dockarr:v0.2.0'") || !strings.Contains(script, "cd '/home/me/dockarr/deploy'") || !strings.Contains(script, "log='/opt/dockarr/update.log'") {
 		t.Errorf("script:\n%s", script)
 	}
 
 	os.WriteFile(s.Self.Log, []byte("old\nThu: updating dockarr to x\nThu: done\n"), 0o644)
 	if got := s.Updates(ctx).SelfLog; !slices.Equal(got, []string{"Thu: updating dockarr to x", "Thu: done"}) {
 		t.Errorf("self log = %q", got)
+	}
+}
+
+// The update script switches .env to the new image and keeps it once dockarr
+// runs steadily on it; if it doesn't, it goes back to the old one.
+func TestSelfUpdateScript(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	for _, c := range []struct {
+		name, crashes, wantEnv, wantLog string
+	}{
+		{"works", "", "DOCKARR_IMAGE=ghcr.io/empus/dockarr:v0.2.0", "done"},
+		{"crashes", "ghcr.io/empus/dockarr:v0.2.0", "DOCKARR_IMAGE=ghcr.io/empus/dockarr:v0.1.0", "back on ghcr.io/empus/dockarr:v0.1.0; the update failed"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, bin := t.TempDir(), t.TempDir()
+			os.WriteFile(filepath.Join(dir, ".env"), []byte("DOCKARR_HOME=/opt/dockarr\nDOCKARR_IMAGE=ghcr.io/empus/dockarr:v0.1.0\n"), 0o600)
+			// docker: inspect says it keeps restarting while .env names the crashing image.
+			fake := `#!/bin/sh
+case "$1" in
+inspect) if grep -qx "DOCKARR_IMAGE=` + c.crashes + `" .env; then echo "restarting 3"; else echo "running 0"; fi ;;
+esac
+exit 0
+`
+			os.WriteFile(filepath.Join(bin, "docker"), []byte(fake), 0o755)
+			os.WriteFile(filepath.Join(bin, "sleep"), []byte("#!/bin/sh\nexit 0\n"), 0o755)
+			log := filepath.Join(dir, "update.log")
+			script := selfUpdateScript(Self{DeployDir: dir, HostLog: log}, "ghcr.io/empus/dockarr:v0.2.0")
+			cmd := exec.Command("sh", "-c", script)
+			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			env, _ := os.ReadFile(filepath.Join(dir, ".env"))
+			got, _ := os.ReadFile(log)
+			if !strings.Contains(string(env), c.wantEnv+"\n") || !strings.Contains(string(env), "DOCKARR_HOME=/opt/dockarr") || !strings.Contains(string(got), c.wantLog) {
+				t.Errorf(".env:\n%s\nlog:\n%s", env, got)
+			}
+		})
 	}
 }
