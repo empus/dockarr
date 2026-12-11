@@ -2,11 +2,16 @@ package heal
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/empus/dockarr/internal/downloads"
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/setup"
+	"github.com/empus/dockarr/internal/store"
 )
 
 // Downloads is what self-heal uses of the Downloads hub.
@@ -50,13 +55,93 @@ func (j *Job) watchImports(ctx context.Context) {
 	}
 }
 
+// clearedKey keeps the downloads dockarr took off Sonarr's or Radarr's
+// queue, by app and download ID, with the day it did, for clearedFor.
+const (
+	clearedKey = "heal.cleared"
+	clearedFor = 180 * 24 * time.Hour
+)
+
 // clearImported stops Sonarr and Radarr retrying imports of downloads that
 // are already in the library and whose folder is gone (see
-// downloads.ClearImported), and records each as a repair.
+// downloads.ClearImported), and records each as a repair. Clearing one
+// should stick; one that comes back (the app found it again after a
+// restart) is reported as a problem, with how to stop it.
 func (j *Job) clearImported(ctx context.Context) {
 	done, _ := j.dl.ClearImported(ctx) // a failure is retried next round
+	if len(done) == 0 {
+		return
+	}
+	now := time.Now()
+	cleared := j.cleared(ctx, now)
 	for _, d := range done {
-		j.note(arrName[d.App], "Stopped retrying the import of "+d.Release+": "+d.Title+
+		key := d.App + "/" + d.ID
+		app := arrName[d.App]
+		if day, ok := cleared[key]; ok {
+			j.cameBack(app, fmt.Sprintf("%s came back to its queue after dockarr cleared it on %s: %s is already in the library, "+
+				"but %s doesn't remember importing it, so it finds the download again when it restarts. dockarr cleared it again. "+
+				"To stop it coming back, delete it from %s (its folder is already gone).", d.Release, day, d.Title, app, clientOf(d.Client)))
+			continue
+		}
+		cleared[key] = now.Format(time.DateOnly)
+		j.note(app, "Stopped retrying the import of "+d.Release+": "+d.Title+
 			" is already in the library and the download's folder is gone. The download client was left alone.", true)
+	}
+	j.saveCleared(ctx, cleared)
+}
+
+// cameBack reports a download that came back after dockarr cleared it. It
+// stays open on the Events page until it's closed there: nothing dockarr
+// sees says it's over, so unlike other problems, Sonarr or Radarr working
+// again doesn't close it.
+func (j *Job) cameBack(app, msg string) {
+	slog.Info("self-heal", "app", app, "ok", false, "message", msg)
+	j.mu.Lock()
+	j.record(app, msg, false)
+	j.mu.Unlock()
+	j.keep(app, store.EventProblem, msg, false)
+	if j.notify != nil {
+		go j.send(notify.Message{Kind: notify.Problem, Title: app, Text: msg, Topic: notify.TopicDownloads})
+	}
+}
+
+// clientOf names where a download client keeps finished downloads.
+func clientOf(client string) string {
+	if client == downloads.Qbit {
+		return "qBittorrent"
+	}
+	return "SABnzbd's history"
+}
+
+// cleared reads the downloads dockarr cleared within clearedFor.
+func (j *Job) cleared(ctx context.Context, now time.Time) map[string]string {
+	out := map[string]string{}
+	if j.store == nil {
+		return out
+	}
+	all, err := j.store.Settings(ctx)
+	if err != nil {
+		return out
+	}
+	for _, st := range all {
+		if st.Key == clearedKey {
+			_ = json.Unmarshal([]byte(st.Value), &out) // unreadable: start afresh
+		}
+	}
+	for k, day := range out {
+		if t, err := time.Parse(time.DateOnly, day); err != nil || now.Sub(t) > clearedFor {
+			delete(out, k)
+		}
+	}
+	return out
+}
+
+func (j *Job) saveCleared(ctx context.Context, cleared map[string]string) {
+	if j.store == nil {
+		return
+	}
+	b, _ := json.Marshal(cleared)
+	if err := j.store.SaveSettings(ctx, []store.Setting{{Key: clearedKey, Value: string(b)}}, nil); err != nil {
+		slog.Warn("cleared downloads not stored", "err", err)
 	}
 }
