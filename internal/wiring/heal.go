@@ -84,11 +84,17 @@ func (w *Wirer) Heal(ctx context.Context, qbitOK, wired bool, note func(app, msg
 			r.healClients(ctx, a, id, qbitOK, note)
 		}
 		tested := false
+		sabOK := func() bool { return r.enabled(sabnzbd) && r.running(ctx, sabnzbd) && r.answers(ctx, sabnzbd) == nil }
 		for _, h := range health {
 			switch {
-			case h.Source == "DownloadClientStatusCheck" && qbitOK:
+			case h.Source == "DownloadClientStatusCheck":
+				up := map[string]bool{"QBittorrent": qbitOK}
+				if strings.Contains(h.Message, "SABnzbd") {
+					up["Sabnzbd"] = sabOK()
+				}
 				tested = r.retest(ctx, a, id, "downloadclient", h.Message, clientEvery, func(p provider) bool {
-					return p["implementation"] == "QBittorrent"
+					impl, _ := p["implementation"].(string)
+					return up[impl]
 				}, note) || tested
 			case (h.Source == "IndexerStatusCheck" || h.Source == "IndexerLongTermStatusCheck") && prowlarrOK:
 				tested = r.retest(ctx, a, id, "indexer", h.Message, appIdxEvery, func(p provider) bool {
