@@ -91,7 +91,7 @@ func (j *Job) clearImported(ctx context.Context) {
 }
 
 // cameBack reports a download that came back after dockarr cleared it. It
-// stays open on the Events page until it's closed there: nothing dockarr
+// stays open on the Events page until it's dismissed there: nothing dockarr
 // sees says it's over, so unlike other problems, Sonarr or Radarr working
 // again doesn't close it.
 func (j *Job) cameBack(app, msg string) {
