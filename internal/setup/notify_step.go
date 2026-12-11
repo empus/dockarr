@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/stack"
+	"github.com/empus/dockarr/internal/store"
 )
 
 // targets are where alerts go, from the settings.
@@ -34,7 +37,39 @@ func (s *Service) Notify(ctx context.Context, m notify.Message) error {
 			m.Text += "\n\n" + u
 		}
 	}
-	return s.notifier.Send(ctx, targets(e), m)
+	t := targets(e)
+	err = s.notifier.Send(ctx, t, m)
+	if t.HasDiscord() || t.HasPushover() {
+		s.notifyEvent(ctx, err)
+	}
+	return err
+}
+
+// notifyFailsAfter is how many alerts in a row must fail before it's
+// recorded, so one network blip isn't.
+const notifyFailsAfter = 3
+
+// notifyEvent keeps alerts that can't be delivered open in the event log,
+// since nobody hears about it otherwise, and closes it once one is.
+func (s *Service) notifyEvent(ctx context.Context, err error) {
+	s.mu.Lock()
+	if err != nil {
+		s.notifyFails++
+	} else {
+		s.notifyFails = 0
+	}
+	n := s.notifyFails
+	s.mu.Unlock()
+	if err != nil && n < notifyFailsAfter {
+		return
+	}
+	var open []store.Event
+	if err != nil {
+		open = append(open, store.Event{App: "Notifications", Kind: store.EventProblem, Message: "Alerts aren't being delivered: " + err.Error() + ". Check the webhook or keys in Settings → Notifications, and Send a test."})
+	}
+	if _, _, serr := s.store.SyncEvents(ctx, "notify", open, 24*time.Hour); serr != nil {
+		slog.Warn("notification failures not stored", "err", serr)
+	}
 }
 
 // eventsURL is the Events page on dockarr's name on the domain, where a

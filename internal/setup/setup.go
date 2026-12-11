@@ -148,6 +148,8 @@ type Service struct {
 	appsStarted map[string]time.Time
 	// vpnTold is set while healVPN has reported a problem that isn't over.
 	vpnTold bool
+	// notifyFails counts alerts in a row that couldn't be delivered.
+	notifyFails int
 	// Self-heal state (heal.go, vpn_pin.go). healMu serialises heal rounds and
 	// server switches; the fields below it are guarded by mu.
 	healMu        sync.Mutex

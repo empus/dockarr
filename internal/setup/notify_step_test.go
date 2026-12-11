@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/empus/dockarr/internal/notify"
+	"github.com/empus/dockarr/internal/store"
 )
 
 func TestNotifyStep(t *testing.T) {
@@ -69,6 +70,28 @@ func TestNotifyStep(t *testing.T) {
 	s.Notify(ctx, notify.Message{Kind: notify.Repair, Title: "x"})
 	if posts != 2 {
 		t.Errorf("posts = %d, want 2", posts)
+	}
+
+	// Alerts that keep failing are kept open in the event log until one works.
+	open := func() []store.Event {
+		ev, _ := s.store.Events(ctx, store.EventQuery{Source: "notify", Open: true})
+		return ev
+	}
+	s.stack.UpdateGlobal(ctx, map[string]string{"discord_webhook": "https://discord.com/api/webhooks/2/gone"})
+	for range notifyFailsAfter - 1 {
+		s.Notify(ctx, notify.Message{Kind: notify.Problem, Title: "x"})
+	}
+	if len(open()) != 0 {
+		t.Fatal("recorded before failing three times")
+	}
+	s.Notify(ctx, notify.Message{Kind: notify.Problem, Title: "x"})
+	if ev := open(); len(ev) != 1 || !strings.HasPrefix(ev[0].Message, "Alerts aren't being delivered") {
+		t.Fatalf("open = %+v", ev)
+	}
+	s.stack.UpdateGlobal(ctx, map[string]string{"discord_webhook": "https://discord.com/api/webhooks/1/tok"})
+	s.Notify(ctx, notify.Message{Kind: notify.Problem, Title: "x"})
+	if ev := open(); len(ev) != 0 {
+		t.Errorf("still open after one worked: %+v", ev)
 	}
 }
 

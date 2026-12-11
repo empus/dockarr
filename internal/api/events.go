@@ -45,6 +45,8 @@ func fixFor(e store.Event, ids map[string]string) *eventFix {
 		return nil
 	case strings.HasPrefix(e.Source, "checks/"):
 		return &eventFix{Page: "settings", Step: strings.TrimPrefix(e.Source, "checks/")}
+	case e.Source == "notify":
+		return &eventFix{Page: "settings", Step: "notify"}
 	case e.Source == "backups":
 		return &eventFix{Page: "backups"}
 	case e.Source == "updates/check" || e.Kind == store.EventUpdate:
