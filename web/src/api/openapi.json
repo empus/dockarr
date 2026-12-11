@@ -2268,6 +2268,34 @@
         ],
         "type": "object"
       },
+      "EventFix": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "The service ID, for page app",
+            "type": "string"
+          },
+          "page": {
+            "enum": [
+              "settings",
+              "app",
+              "storage",
+              "backups",
+              "downloads",
+              "apps"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "description": "The Settings step, for page settings",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
       "EventStatus": {
         "additionalProperties": false,
         "properties": {
@@ -2320,6 +2348,10 @@
             "description": "How many times it happened (repeats within 6 hours are merged)",
             "format": "int64",
             "type": "integer"
+          },
+          "fix": {
+            "$ref": "#/components/schemas/EventFix",
+            "description": "Where to look at it or fix it, when dockarr knows"
           },
           "id": {
             "format": "int64",

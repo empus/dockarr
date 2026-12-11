@@ -2614,6 +2614,14 @@ export interface components {
              */
             time: string;
         };
+        EventFix: {
+            /** @description The service ID, for page app */
+            app?: string;
+            /** @enum {string} */
+            page: "settings" | "app" | "storage" | "backups" | "downloads" | "apps";
+            /** @description The Settings step, for page settings */
+            step?: string;
+        };
         EventStatus: {
             /**
              * Format: uri
@@ -2644,6 +2652,8 @@ export interface components {
              * @description How many times it happened (repeats within 6 hours are merged)
              */
             count: number;
+            /** @description Where to look at it or fix it, when dockarr knows */
+            fix?: components["schemas"]["EventFix"];
             /** Format: int64 */
             id: number;
             /** @enum {string} */

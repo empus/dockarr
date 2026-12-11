@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/empus/dockarr/internal/notify"
+	"github.com/empus/dockarr/internal/stack"
 )
 
 // targets are where alerts go, from the settings.
@@ -28,7 +29,23 @@ func (s *Service) Notify(ctx context.Context, m notify.Message) error {
 	if m.Kind == notify.Repair && e.global("notify_repairs") != "true" {
 		return nil
 	}
+	if m.Kind == notify.Problem {
+		if u := s.eventsURL(e); u != "" {
+			m.Text += "\n\n" + u
+		}
+	}
 	return s.notifier.Send(ctx, targets(e), m)
+}
+
+// eventsURL is the Events page on dockarr's name on the domain, where a
+// problem's fix is linked, or "" without one.
+func (s *Service) eventsURL(e *env) string {
+	for _, r := range stack.Routes(s.stack.Catalog(), e.cfg, s.stack.Paths()) {
+		if r.ID == "dockarr" {
+			return "https://" + r.Host + "/events"
+		}
+	}
+	return ""
 }
 
 func (s *Service) testNotify(ctx context.Context, w io.Writer, e *env, _ Input) error {

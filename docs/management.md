@@ -124,7 +124,7 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 
 **Events** (`g e`, or the bell) is dockarr's event log, kept for 90 days:
 
-- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them every day, the hour after the backup, and after every upgrade), such as a certificate that didn't renew. Each closes by itself once it's over. Operators can **Dismiss** one, which hides it until it's reported again.
+- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them every day, the hour after the backup, and after every upgrade), such as a certificate that didn't renew. Each closes by itself once it's over, and links to where it's fixed: the Settings step whose check failed, the app's page, Storage, Backups or Downloads. Operators can **Dismiss** one, which hides it until it's reported again.
 - **All:** everything reported, open or over, with what self-heal repaired and the new versions found.
 - **Changes** (admins): what each person changed in dockarr (an action, its address, and whether it worked), never what they typed.
 

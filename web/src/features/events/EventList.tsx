@@ -1,7 +1,9 @@
+import { Link } from '@tanstack/react-router'
 import { useDismissEvent, type StackEvent } from '../../api/events'
 import { useRole } from '../../api/useRole'
 import { Button } from '../../components/ui/Button'
 import { Led, type Tone } from '../../components/ui/Led'
+import { Notice } from '../../components/ui/Notice'
 import { formatClock, formatDate } from '../../lib/format'
 import styles from './EventList.module.css'
 
@@ -12,6 +14,32 @@ const kinds: Record<StackEvent['kind'], [Tone, string]> = {
   repair: ['ok', 'Repaired'],
   action: ['info', 'Change'],
   update: ['info', 'Update'],
+}
+
+/** A link to where an event's fix is. */
+function FixLink({ fix }: { fix: NonNullable<StackEvent['fix']> }) {
+  switch (fix.page) {
+    case 'settings':
+      return (
+        <Link to="/settings" search={{ step: fix.step }}>
+          Open the step
+        </Link>
+      )
+    case 'app':
+      return (
+        <Link to="/apps/$name" params={{ name: fix.app ?? '' }}>
+          Open the app
+        </Link>
+      )
+    case 'storage':
+      return <Link to="/storage">Open Storage</Link>
+    case 'backups':
+      return <Link to="/backups">Open Backups</Link>
+    case 'downloads':
+      return <Link to="/downloads">Open Downloads</Link>
+    case 'apps':
+      return <Link to="/apps">Open Apps</Link>
+  }
 }
 
 function when(iso: string) {
@@ -50,6 +78,12 @@ export function EventList({ events, onApp }: { events: StackEvent[]; onApp?: (ap
               {e.count > 1 && <span className="muted"> ×{e.count}</span>}
               {e.actor && <span className="muted"> · by {e.actor}</span>}
               {!e.open && (e.kind === 'problem' || e.kind === 'warning') && <span className="muted"> · over</span>}
+              {e.open && e.fix && (
+                <>
+                  {' · '}
+                  <FixLink fix={e.fix} />
+                </>
+              )}
             </span>
             {e.open && canOperate && (
               <Button
@@ -66,8 +100,10 @@ export function EventList({ events, onApp }: { events: StackEvent[]; onApp?: (ap
         )
       })}
       {dismiss.error && (
-        <li role="alert" className="error">
-          {dismiss.error.message}
+        <li>
+          <Notice tone="err">
+            <p>{dismiss.error.message}</p>
+          </Notice>
         </li>
       )}
     </ul>

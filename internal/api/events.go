@@ -24,6 +24,41 @@ type eventView struct {
 	Actor   string    `json:"actor,omitempty" doc:"Who did it, for actions"`
 	Count   int       `json:"count" doc:"How many times it happened (repeats within 6 hours are merged)"`
 	Open    bool      `json:"open" doc:"A problem or warning that isn't over yet"`
+	Fix     *eventFix `json:"fix,omitempty" doc:"Where to look at it or fix it, when dockarr knows"`
+}
+
+// eventFix is the page an event's fix is on.
+type eventFix struct {
+	Page string `json:"page" enum:"settings,app,storage,backups,downloads,apps"`
+	Step string `json:"step,omitempty" doc:"The Settings step, for page settings"`
+	App  string `json:"app,omitempty" doc:"The service ID, for page app"`
+}
+
+// storagePages are the self-heal notes about disks, fixed on the Storage page.
+var storagePages = map[string]bool{"Media share": true, "System disk": true, "Scratch disk": true, "NAS": true}
+
+// fixFor says where an event's fix is: the step whose check failed, the app
+// it's about, the disks, backups or downloads. ids maps apps' names to IDs.
+func fixFor(e store.Event, ids map[string]string) *eventFix {
+	switch {
+	case e.Kind == store.EventAction:
+		return nil
+	case strings.HasPrefix(e.Source, "checks/"):
+		return &eventFix{Page: "settings", Step: strings.TrimPrefix(e.Source, "checks/")}
+	case e.Source == "backups":
+		return &eventFix{Page: "backups"}
+	case e.Source == "updates/check" || e.Kind == store.EventUpdate:
+		return &eventFix{Page: "apps"}
+	case storagePages[e.App]:
+		return &eventFix{Page: "storage"}
+	case e.App == "VPN" || e.App == "The VPN":
+		return &eventFix{Page: "settings", Step: "vpn"}
+	case e.App == "Downloads" || e.App == "Imports":
+		return &eventFix{Page: "downloads"}
+	case ids[e.App] != "":
+		return &eventFix{Page: "app", App: ids[e.App]}
+	}
+	return nil
 }
 
 type appProblems struct {
@@ -71,8 +106,9 @@ func (s *Server) registerEvents() {
 			return nil, fmt.Errorf("read events: %w", err)
 		}
 		out := make([]eventView, len(list))
+		ids := s.appIDs(ctx)
 		for i, e := range list {
-			out[i] = eventView{ID: e.ID, Time: e.Time, App: e.App, Kind: e.Kind, Message: e.Message, Actor: e.Actor, Count: e.Count, Open: e.Open}
+			out[i] = eventView{ID: e.ID, Time: e.Time, App: e.App, Kind: e.Kind, Message: e.Message, Actor: e.Actor, Count: e.Count, Open: e.Open, Fix: fixFor(e, ids)}
 		}
 		return &struct{ Body []eventView }{out}, nil
 	})
