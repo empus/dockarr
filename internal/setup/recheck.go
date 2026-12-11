@@ -15,6 +15,7 @@ import (
 
 const (
 	checkedKey   = "version.checked" // the dockarr version whose checks last ran after an upgrade
+	dailyKey     = "checks.daily"    // the day every finished step's checks last ran
 	recheckAfter = 2 * time.Minute   // after start, so the apps are up
 	busyRetry    = time.Minute
 )
@@ -33,10 +34,56 @@ func (s *Service) RecheckAfterUpgrade(ctx context.Context) {
 		return
 	case <-time.After(recheckAfter):
 	}
+	if !s.checkDone(ctx) {
+		return
+	}
+	if err := s.store.SaveSettings(ctx, []store.Setting{{Key: checkedKey, Value: s.Self.Version}}, nil); err != nil {
+		slog.Warn("checks after the upgrade not recorded", "err", err)
+	}
+	slog.Info("checked every finished step after the upgrade", "version", s.Self.Version)
+}
+
+// RecheckDaily runs every finished step's checks once a day, the hour after
+// the backup, so what breaks while nobody looks (a certificate that didn't
+// renew, a revoked token, the tunnel, Plex's sign-in, the clock) reaches the
+// event log and notifications, with the step's fix, until ctx ends.
+func (s *Service) RecheckDaily(ctx context.Context) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			s.recheckDue(ctx, now)
+		}
+	}
+}
+
+func (s *Service) recheckDue(ctx context.Context, now time.Time) {
+	hour := 5
+	if e, err := s.env(ctx); err == nil {
+		hour = (e.globalInt("backup_hour") + 1) % 24
+	}
+	today := now.Format(time.DateOnly)
+	if now.Hour() != hour || s.setting(ctx, dailyKey) == today {
+		return
+	}
+	if err := s.store.SaveSettings(ctx, []store.Setting{{Key: dailyKey, Value: today}}, nil); err != nil {
+		return
+	}
+	if s.checkDone(ctx) {
+		slog.Info("checked every finished step", "day", today)
+	}
+}
+
+// checkDone runs the checks of every step that's done, waiting out a
+// running task. It reports whether it got through them.
+func (s *Service) checkDone(ctx context.Context) bool {
 	steps, _, err := s.Steps(ctx)
 	if err != nil {
-		slog.Warn("checks after the upgrade not run", "err", err)
-		return
+		slog.Warn("checks not run", "err", err)
+		return false
 	}
 	for _, st := range steps {
 		if !st.Done || st.Skipped {
@@ -47,7 +94,7 @@ func (s *Service) RecheckAfterUpgrade(ctx context.Context) {
 			if errors.Is(err, ErrBusy) {
 				select {
 				case <-ctx.Done():
-					return
+					return false
 				case <-time.After(busyRetry):
 				}
 				continue
@@ -58,10 +105,7 @@ func (s *Service) RecheckAfterUpgrade(ctx context.Context) {
 			break
 		}
 	}
-	if err := s.store.SaveSettings(ctx, []store.Setting{{Key: checkedKey, Value: s.Self.Version}}, nil); err != nil {
-		slog.Warn("checks after the upgrade not recorded", "err", err)
-	}
-	slog.Info("checked every finished step after the upgrade", "version", s.Self.Version)
+	return ctx.Err() == nil
 }
 
 // checkEvents keeps a done step's failed checks open in the event log

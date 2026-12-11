@@ -226,6 +226,8 @@ func (s *Service) checkHTTPS(ctx context.Context, routes []stack.Route, lanIP st
 	d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: &tls.Config{ServerName: host}}
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(lanIP, "443"))
 	switch {
+	case err != nil && strings.Contains(err.Error(), "expired"):
+		c.Status, c.Fix, c.Detail = Fail, "connect", fmt.Sprintf("The certificate for %s has expired: Traefik couldn't renew it, usually because the Cloudflare token stopped working. Traefik's log on the Apps page says why; Set up names applies the token again.", host)
 	case err != nil && strings.Contains(err.Error(), "certificate"):
 		c.Status, c.Detail = Warn, "Traefik is still getting the certificate from Let's Encrypt; this can take a few minutes. Its log shows any problem."
 	case err != nil:
@@ -234,6 +236,10 @@ func (s *Service) checkHTTPS(ctx context.Context, routes []stack.Route, lanIP st
 		cert := conn.(*tls.Conn).ConnectionState().PeerCertificates[0]
 		conn.Close()
 		c.Detail = fmt.Sprintf("https://%s has a valid certificate (%s, until %s)", host, cert.Issuer.Organization, cert.NotAfter.Format("2 Jan 2006"))
+		if left := time.Until(cert.NotAfter); left < certRenewBy {
+			c.Status, c.Fix = Fail, "connect"
+			c.Detail = fmt.Sprintf("The certificate for %s expires on %s and hasn't been renewed (Traefik renews it a month ahead), usually because the Cloudflare token stopped working. Traefik's log on the Apps page says why; Set up names applies the token again.", host, cert.NotAfter.Format("2 Jan 2006"))
+		}
 	}
 	if !ok[host] {
 		return []Check{c} // no name points here yet
@@ -249,6 +255,10 @@ func (s *Service) checkHTTPS(ctx context.Context, routes []stack.Route, lanIP st
 	}
 	return []Check{c, r}
 }
+
+// certRenewBy is how long before it expires a certificate should have been
+// renewed: Traefik renews Let's Encrypt's 30 days ahead.
+const certRenewBy = 14 * 24 * time.Hour
 
 // cmpStatus returns the worse of two statuses.
 func cmpStatus(a, b string) string {
