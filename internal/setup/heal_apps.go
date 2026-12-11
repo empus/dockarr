@@ -14,9 +14,11 @@ import (
 const downAfter = 2
 
 // WatchApps reports the stack's apps that stay unhealthy or keep
-// restarting, and when they work again. A stopped app isn't reported: the
-// stack restarts apps that crash, so one that stays stopped was stopped on
-// purpose. It only reads; it doesn't restart anything.
+// restarting, and when they work again. It also finds apps Docker couldn't
+// start (a port taken, a folder it couldn't mount: Docker says why), and
+// starts them again, at most hourly. An app stopped without an error isn't
+// reported: the stack restarts apps that crash, so it was stopped on
+// purpose. Nor is one a backup stopped.
 func (s *Service) WatchApps(ctx context.Context, note Note) {
 	e, err := s.env(ctx)
 	if err != nil {
@@ -40,6 +42,8 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 		id, state, status := f[0], f[1], f[2]
 		var why string
 		switch {
+		case (state == "exited" || state == "created") && !s.held[id]:
+			why = s.startFailed(ctx, id)
 		case state == "restarting":
 			why = "Keeps restarting: it stops soon after it starts. Its logs on the Apps page say why."
 		case state == "running" && strings.Contains(status, "(unhealthy)"):
@@ -55,6 +59,11 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 			if s.appsDown[id] == downAfter {
 				note(s.AppName(id), why, false)
 			}
+			if state != "running" && state != "restarting" && s.appsDown[id] >= downAfter {
+				s.mu.Unlock()
+				s.startAgain(ctx, id, note)
+				s.mu.Lock()
+			}
 		case strings.Contains(status, "(health: starting)"):
 			// not known yet
 		case state == "running" && was >= downAfter:
@@ -63,6 +72,39 @@ func (s *Service) WatchApps(ctx context.Context, note Note) {
 		default:
 			delete(s.appsDown, id)
 		}
+	}
+}
+
+// startFailed says why Docker couldn't start an app, or "" when it was
+// stopped without an error. Call with mu held.
+func (s *Service) startFailed(ctx context.Context, id string) string {
+	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Error}}", s.stack.Container(id))
+	if msg := strings.TrimSpace(out); err == nil && msg != "" {
+		return "Didn't start: " + msg + ". dockarr tries to start it again every hour; Start on its app page tries now."
+	}
+	return ""
+}
+
+// startAgain starts an app Docker couldn't start, at most hourly, and says
+// when that worked.
+func (s *Service) startAgain(ctx context.Context, id string, note Note) {
+	s.mu.Lock()
+	if s.appsStarted == nil {
+		s.appsStarted = map[string]time.Time{}
+	}
+	due := time.Since(s.appsStarted[id]) >= time.Hour
+	if due {
+		s.appsStarted[id] = time.Now()
+	}
+	s.mu.Unlock()
+	if !due {
+		return
+	}
+	if _, err := s.docker.Run(ctx, nil, "start", s.stack.Container(id)); err == nil {
+		s.mu.Lock()
+		delete(s.appsDown, id)
+		s.mu.Unlock()
+		note(s.AppName(id), "Started again: it hadn't started before.", true)
 	}
 }
 

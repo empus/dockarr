@@ -144,6 +144,8 @@ type Service struct {
 	// held are the apps a backup or restore stopped, which self-heal leaves
 	// alone (backup.go).
 	held map[string]bool
+	// appsStarted are when WatchApps last started an app that hadn't.
+	appsStarted map[string]time.Time
 	// Self-heal state (heal.go, vpn_pin.go). healMu serialises heal rounds and
 	// server switches; the fields below it are guarded by mu.
 	healMu        sync.Mutex
