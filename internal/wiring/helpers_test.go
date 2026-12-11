@@ -52,6 +52,8 @@ func TestPlexMap(t *testing.T) {
 type recDocker struct {
 	mu   sync.Mutex
 	runs []string
+	// status, when set, answers inspect for a container instead of "running".
+	status map[string]string
 }
 
 func (d *recDocker) Run(_ context.Context, _ io.Writer, args ...string) (string, error) {
@@ -59,6 +61,9 @@ func (d *recDocker) Run(_ context.Context, _ io.Writer, args ...string) (string,
 	defer d.mu.Unlock()
 	d.runs = append(d.runs, strings.Join(args, " "))
 	if args[0] == "inspect" {
+		if st, ok := d.status[args[len(args)-1]]; ok {
+			return st + "\n", nil
+		}
 		return "running\n", nil
 	}
 	return "", nil

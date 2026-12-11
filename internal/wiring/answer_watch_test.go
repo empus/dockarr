@@ -66,3 +66,31 @@ func TestWatchAnswers(t *testing.T) {
 		t.Errorf("back: %q", notes)
 	}
 }
+
+// An app behind a VPN that's down or unhealthy isn't checked: it can't
+// answer, and restarting it wouldn't help.
+func TestNetUp(t *testing.T) {
+	d := &recDocker{}
+	w, stk, _ := newTestWirer(t, d)
+	ctx := context.Background()
+	r, err := w.start(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vpn := stk.Container("gluetun")
+	for status, want := range map[string]bool{
+		"running healthy":   true,
+		"running":           true,
+		"running unhealthy": false,
+		"running starting":  false,
+		"exited":            false,
+	} {
+		d.status = map[string]string{vpn: status}
+		if got := r.netUp(ctx, "gluetun"); got != want {
+			t.Errorf("%q: up %t, want %t", status, got, want)
+		}
+	}
+	if !r.netUp(ctx, "") {
+		t.Error("an app on its own network counts as down")
+	}
+}

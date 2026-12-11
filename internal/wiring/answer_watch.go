@@ -3,7 +3,10 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/empus/dockarr/internal/stack"
 )
 
 // An app can keep running but stop answering: hung on a database lock, out
@@ -32,7 +35,7 @@ func (w *Wirer) WatchAnswers(ctx context.Context, note func(app, msg string, ok 
 	}
 	for i := range r.Stack.Catalog().Services {
 		mf := &r.Stack.Catalog().Services[i]
-		if mf.WebPort == 0 || !r.enabled(mf.ID) || !r.running(ctx, mf.ID) {
+		if mf.WebPort == 0 || !r.enabled(mf.ID) || !r.running(ctx, mf.ID) || !r.netUp(ctx, stack.NetworkOf(mf, r.cfg)) {
 			continue
 		}
 		actx, cancel := context.WithTimeout(ctx, answerTimeout)
@@ -40,6 +43,18 @@ func (w *Wirer) WatchAnswers(ctx context.Context, note func(app, msg string, ok 
 		cancel()
 		r.silent(ctx, mf.ID, err, note)
 	}
+}
+
+// netUp reports whether the service an app shares its network with (the
+// VPN, say) is running and healthy. While it isn't, the app can't answer and
+// restarting it wouldn't help: the VPN check reports and repairs the tunnel.
+func (r *run) netUp(ctx context.Context, id string) bool {
+	if id == "" {
+		return true
+	}
+	out, err := r.Docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", r.Stack.Container(id))
+	f := strings.Fields(out)
+	return err == nil && len(f) > 0 && f[0] == "running" && (len(f) == 1 || f[1] == "healthy")
 }
 
 // silent counts an app's checks without an answer and acts on them.
