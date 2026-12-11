@@ -83,7 +83,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ## Storage
 
-**Storage** (`g d`) shows how full the media share is, its history, and when it'll be full at the current rate. With NAS monitoring on, it also shows the NAS's pools and disks: health, RAID state, temperatures and bad sectors. The scratch disk's level is there too.
+**Storage** (`g d`) shows how full the media share is, its history, and when it'll be full at the current rate. With NAS monitoring on, it also shows the NAS's pools and disks: health, RAID state, temperatures and bad sectors. The scratch disk's level is there too, and the **system disk**: the disk holding dockarr's data and Docker's images, with what the apps' images and backups use. **Free up space** (admins) removes old versions of the apps' images; self-heal does that by itself past 85% full.
 
 ## Backups
 
@@ -103,7 +103,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 **Apps** (`g a`) lists every container with its status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`.
 
-**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: the new versions download first while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
+**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: new versions download in the background after each check (or first, if they haven't yet) while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
 
 **Updating dockarr:** when a new release is out, **Update dockarr…** (here or on the Overview) installs it (on Linux, installed from the release image). Only dockarr restarts; your apps keep running. Otherwise, run the installer again.
 

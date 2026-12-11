@@ -95,6 +95,9 @@ func (s *Service) backupAll(ctx context.Context, w io.Writer, only []string) err
 	if err != nil {
 		return err
 	}
+	if err := s.roomFor(ctx, w, map[string]int64{holdData: s.backupNeed(only)}, "Backing up"); err != nil {
+		return err
+	}
 	stamp := time.Now().Format(backupStamp)
 	var errs []error
 	var made []string

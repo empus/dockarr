@@ -1,32 +1,20 @@
 import { Link } from '@tanstack/react-router'
 import { useStack } from '../../api/stack'
-import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
+import { usedPct, useStorage } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { buttonClass } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Stat } from '../../components/ui/Card'
 import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
-import { Progress } from '../../components/ui/Progress'
 import { formatAgo, formatClock, formatPercent, formatSize } from '../../lib/format'
+import { DiskBar } from './DiskBar'
 import { NasPanels } from './NasPanels'
+import { SystemDiskPanel } from './SystemDiskPanel'
 import { UsageChart } from './UsageChart'
 import styles from './StoragePage.module.css'
 
-/** A disk's usage as a bar with its numbers. */
-function DiskBar({ label, disk, warn, full }: { label: string; disk: Space; warn: number; full: number }) {
-  const pct = usedPct(disk)
-  return (
-    <div className={styles.bar}>
-      <Progress value={pct} tone={diskTone(pct, warn, full)} label={`${label} used`} />
-      <p>
-        {formatPercent(pct)} used · {formatSize(disk.free)} free of {formatSize(disk.total)}
-      </p>
-    </div>
-  )
-}
-
-/** The data share and scratch disk: how full they are, the share's history and forecast, and when to warn. */
+/** The data share, scratch disk and system disk: how full they are, the share's history and forecast, and when to warn. */
 export function StoragePage() {
   const { data, error } = useStorage()
   const { data: stack } = useStack()
@@ -135,6 +123,8 @@ export function StoragePage() {
           <p className="muted">dockarr reads the scratch disk inside qBittorrent or SABnzbd, once one is running.</p>
         )}
       </Panel>
+
+      <SystemDiskPanel data={data} index={next + 2} />
     </>
   )
 }

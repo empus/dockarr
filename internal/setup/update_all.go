@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,9 @@ func (s *Service) PrepareUpdateAll() (func(context.Context, io.Writer) error, er
 	return func(ctx context.Context, w io.Writer) error {
 		defer release()
 		s.updateOrder(list)
+		if err := s.roomFor(ctx, w, s.updateNeed(ctx, list), fmt.Sprintf("Updating %d app%s", len(list), plural(len(list)))); err != nil {
+			return fmt.Errorf("%w. Nothing was updated", err)
+		}
 		fmt.Fprintf(w, "› Downloading %d new version%s while the apps keep running\n", len(list), plural(len(list)))
 		if err := s.pullAll(ctx, w, list); err != nil {
 			return fmt.Errorf("%w. Nothing was updated", err)
@@ -57,6 +61,7 @@ func (s *Service) PrepareUpdateAll() (func(context.Context, io.Writer) error, er
 			fmt.Fprintf(w, "  %s updated in %s\n", name, time.Since(start).Round(time.Second))
 		}
 		fmt.Fprintf(w, "\nAll %d updated.\n", len(list))
+		s.pruneAfterUpdate(ctx, w)
 		return nil
 	}, nil
 }
@@ -110,6 +115,9 @@ func (s *Service) pullAll(ctx context.Context, w io.Writer, list []Update) error
 			mu.Unlock()
 			start := time.Now()
 			_, err := s.docker.Run(ctx, nil, "pull", ref)
+			if err == nil {
+				s.markReady(u.App, u.Latest)
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			active = slices.DeleteFunc(active, func(a string) bool { return a == name })
@@ -170,4 +178,83 @@ func (s *Service) notDone(left []Update) string {
 		names[i] = s.AppName(u.App)
 	}
 	return ". Not updated: " + strings.Join(names, ", ")
+}
+
+// pruneAfterUpdate removes the image versions an update left behind: the
+// one before the version an app can roll back to.
+func (s *Service) pruneAfterUpdate(ctx context.Context, w io.Writer) {
+	fmt.Fprintln(w, "\n› Removing old versions of the apps' images")
+	freed, err := s.PruneImages(ctx, w)
+	if err != nil {
+		fmt.Fprintf(w, "  skipped: %v\n", err)
+		return
+	}
+	fmt.Fprintf(w, "  %s freed\n", formatBytes(freed))
+}
+
+// prepullRoom is what the Docker disk keeps free after a download in the
+// background; the download waits for Update all when there's less.
+const prepullRoom = 5 << 30
+
+// prepull downloads the new versions the last check found, one at a time,
+// in the background, so Update all only backs up and restarts the apps. It
+// skips one when the disk is short of room, and stops at the first failure:
+// Update all downloads what's missing.
+func (s *Service) prepull(ctx context.Context) {
+	s.upd.mu.Lock()
+	list := slices.Clone(s.upd.updates)
+	s.upd.mu.Unlock()
+	all, err := s.images(ctx)
+	if err != nil || len(list) == 0 {
+		return
+	}
+	for _, u := range list {
+		mf, _ := s.stack.Catalog().Get(u.App)
+		if _, ok := imageSize(all, mf.Image, u.Latest); ok {
+			s.markReady(u.App, u.Latest)
+			continue
+		}
+		size, _ := imageSize(all, mf.Image, u.Current)
+		if !s.roomToPull(ctx, size) {
+			slog.Info("update not downloaded in the background: too little space", "app", u.App)
+			continue
+		}
+		pctx, cancel := context.WithTimeout(ctx, time.Hour)
+		_, err := s.docker.Run(pctx, nil, "pull", mf.Image+":"+u.Latest)
+		cancel()
+		if err != nil {
+			slog.Info("update not downloaded in the background", "app", u.App, "err", err)
+			return
+		}
+		s.markReady(u.App, u.Latest)
+	}
+}
+
+// roomToPull reports whether the Docker disk has room for an image of
+// about size bytes and stays under the warning level afterwards.
+func (s *Service) roomToPull(ctx context.Context, size int64) bool {
+	disks, err := s.readSystem(ctx)
+	if err != nil {
+		return !s.mac() // Docker Desktop's disk isn't readable; Linux's should be
+	}
+	for _, d := range disks {
+		if slices.Contains(d.Holds, holdDocker) || len(disks) == 1 {
+			after := Space{Total: d.Total, Used: d.Used + size, Free: d.Free - size}
+			if after.Free < prepullRoom || after.Pct() >= sysWarnPct {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// markReady records that an update's new version is downloaded.
+func (s *Service) markReady(app, tag string) {
+	s.upd.mu.Lock()
+	defer s.upd.mu.Unlock()
+	for i, u := range s.upd.updates {
+		if u.App == app && u.Latest == tag {
+			s.upd.updates[i].Ready = true
+		}
+	}
 }

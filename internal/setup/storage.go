@@ -55,8 +55,8 @@ type UsagePoint struct {
 	Total int64     `json:"total" doc:"Bytes"`
 }
 
-// Storage is the data share and the scratch disk, for the Storage page and
-// the Overview.
+// Storage is the data share, the scratch disk and the system disk, for the
+// Storage page and the Overview.
 type Storage struct {
 	Share      *Space       `json:"share,omitempty" doc:"The data share as the apps see it (with a NAS quota, its size is the quota); absent until an app that uses it runs"`
 	Scratch    *Space       `json:"scratch,omitempty" doc:"The scratch disk; absent until qBittorrent or SABnzbd runs"`
@@ -67,6 +67,8 @@ type Storage struct {
 	CheckedAt  *time.Time   `json:"checkedAt,omitempty" doc:"When the disks were last read"`
 	Stuck      *time.Time   `json:"stuck,omitempty" doc:"Since when the share hasn't accepted writes; absent while it does"`
 	NAS        *NASStatus   `json:"nas,omitempty" doc:"The NAS, read through its API; absent unless that's set up"`
+	System     []SystemDisk `json:"system" doc:"The disks holding dockarr's data and Docker's, read every 10 minutes; empty until first read"`
+	SystemUse  *SystemUse   `json:"systemUse,omitempty" doc:"What the apps' images and backups use there"`
 }
 
 // diskState is the latest reading, kept between heal rounds.
@@ -78,11 +80,20 @@ type diskState struct {
 	probed         time.Time // the share's writes last checked (WatchShare)
 	stuck          time.Time // since when the share hasn't taken writes; zero while it does
 	misses         int       // failed write checks in a row
+
+	// The system disk (system_disk.go).
+	dockerRoot string
+	system     []SystemDisk
+	sysUse     *SystemUse
+	sysAt      time.Time // last read
+	sysPruned  time.Time // old images last removed because it was full
+	sysLevel   int       // 0 below the warning, 1 at it, 2 full
 }
 
 // WatchStorage reads the share and scratch disk every heal round, records
 // the share's usage once an hour, and tells you when the share gets too full
-// and when it's back below the warning level.
+// and when it's back below the warning level. It watches the system disk
+// too (system_disk.go).
 func (s *Service) WatchStorage(ctx context.Context, note Note) {
 	e, err := s.env(ctx)
 	if err != nil {
@@ -113,6 +124,7 @@ func (s *Service) WatchStorage(ctx context.Context, note Note) {
 	if shareOK {
 		s.shareAlert(ctx, e, share, note)
 	}
+	s.watchSystem(ctx, note)
 }
 
 // shareAlert tells you once when the share passes the warning level, again
@@ -185,6 +197,10 @@ func (s *Service) Storage(ctx context.Context) (Storage, error) {
 		out.CheckedAt = &ds.at
 	}
 	out.NAS = s.NAS()
+	out.System, out.SystemUse = ds.system, ds.sysUse
+	if out.System == nil {
+		out.System = []SystemDisk{}
+	}
 	if !ds.stuck.IsZero() {
 		out.Stuck = &ds.stuck
 	}

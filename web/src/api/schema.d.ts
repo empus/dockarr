@@ -1507,6 +1507,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storage/free-space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove old versions of the apps' images from the system disk
+         * @description Keeps each app's running version, the one its last update rolls back to and a downloaded update; images a container uses and other software's are left alone.
+         */
+        post: operations["free-space"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system": {
         parameters: {
             query?: never;
@@ -3924,6 +3944,10 @@ export interface components {
              * @description Since when the share hasn't accepted writes; absent while it does
              */
             stuck?: string;
+            /** @description The disks holding dockarr's data and Docker's, read every 10 minutes; empty until first read */
+            system: components["schemas"]["SystemDisk"][];
+            /** @description What the apps' images and backups use there */
+            systemUse?: components["schemas"]["SystemUse"];
             /**
              * Format: int64
              * @description Warn when the share is this full
@@ -4019,6 +4043,27 @@ export interface components {
             /** @description Its OS and storage app versions */
             version: string;
         };
+        SystemDisk: {
+            /**
+             * Format: int64
+             * @description Bytes the stack can still use
+             */
+            free: number;
+            /** @description What's on it: dockarr's data (the apps' data and backups), Docker (images and containers) */
+            holds: string[];
+            /** @description Where it's mounted on the host */
+            mount: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
+        };
         SystemOutputBody: {
             /**
              * Format: uri
@@ -4035,6 +4080,27 @@ export interface components {
              * @enum {string}
              */
             os: "linux" | "darwin";
+        };
+        SystemUse: {
+            /**
+             * Format: int64
+             * @description Bytes of backups on this server
+             */
+            backups: number;
+            /** Format: int64 */
+            fullPct: number;
+            /**
+             * Format: int64
+             * @description Bytes of the stack's and dockarr's images
+             */
+            images: number;
+            /**
+             * Format: int64
+             * @description Bytes of those that are old versions, which Free up space removes
+             */
+            oldImages: number;
+            /** Format: int64 */
+            warnPct: number;
         };
         Tally: {
             /** Format: int64 */
@@ -4089,6 +4155,8 @@ export interface components {
             latest: string;
             /** @description The first number changes, which usually means bigger changes */
             major: boolean;
+            /** @description Its new version is already downloaded, so updating only backs up and restarts it */
+            ready: boolean;
         };
         "Update-appRequest": {
             /**
@@ -9029,6 +9097,44 @@ export interface operations {
             };
             /** @description Error */
             default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "free-space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOutputBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
