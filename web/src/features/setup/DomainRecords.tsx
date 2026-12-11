@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Collapsible } from '../../components/ui/Collapsible'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Led, type Tone } from '../../components/ui/Led'
+import { Notice } from '../../components/ui/Notice'
 import { useHotkeys } from '../../lib/hotkeys'
 import { useRole } from '../../api/useRole'
 import styles from './DomainRecords.module.css'
@@ -79,9 +80,19 @@ export function DomainRecords({
       : [],
   )
 
-  if (error) return <p className="error">{error.message}</p>
+  if (error)
+    return (
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
+    )
   if (!data || (records.length === 0 && !data.error)) return null
-  if (data.error) return <p className="error">{data.error}</p>
+  if (data.error)
+    return (
+      <Notice tone="err">
+        <p>{data.error}</p>
+      </Notice>
+    )
   return (
     // Folded unless a record is in the way; it opens when one appears.
     <Collapsible

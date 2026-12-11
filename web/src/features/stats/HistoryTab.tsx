@@ -11,6 +11,7 @@ import {
 import { Badge } from '../../components/ui/Badge'
 import { Select } from '../../components/ui/Field'
 import { Kbd } from '../../components/ui/Kbd'
+import { Notice } from '../../components/ui/Notice'
 import { Pager } from '../../components/ui/Pager'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
@@ -134,7 +135,9 @@ export function HistoryTab({ range }: { range: StatsRange }) {
       </div>
 
       {error ? (
-        <p className="error">{error.message}</p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       ) : !data ? (
         <p className="muted">Loading…</p>
       ) : data.rows.length === 0 ? (

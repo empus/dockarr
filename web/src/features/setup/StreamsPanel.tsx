@@ -5,6 +5,7 @@ import { CopyText } from '../../components/ui/CopyText'
 import { Icon } from '../../components/ui/Icon'
 import { Led } from '../../components/ui/Led'
 import { ListPanel, listStyles } from '../../components/ui/ListPanel'
+import { Notice } from '../../components/ui/Notice'
 import styles from './StreamsPanel.module.css'
 
 const password = <span className={styles.placeholder}>your streaming password</span>
@@ -14,9 +15,9 @@ export function StreamsPanel() {
   const { data, error, isLoading } = useLiveStreams()
   if (error) {
     return (
-      <p role="alert" className="error">
-        {error.message}
-      </p>
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
     )
   }
   if (isLoading || !data) return <p className="muted">Loading…</p>

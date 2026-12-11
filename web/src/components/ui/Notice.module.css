@@ -19,6 +19,11 @@
   background: color-mix(in srgb, var(--warn) 8%, transparent);
 }
 
+.err {
+  border-color: color-mix(in srgb, var(--err) 45%, transparent);
+  background: color-mix(in srgb, var(--err) 8%, transparent);
+}
+
 .notice p {
   flex: 1 1 320px;
   margin: 0;

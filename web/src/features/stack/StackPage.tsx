@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Kbd } from '../../components/ui/Kbd'
+import { Notice } from '../../components/ui/Notice'
 import { useHotkeys } from '../../lib/hotkeys'
 import { DnsPanel } from '../dns/DnsPanel'
 import { useDnsChanges } from '../dns/useDnsChanges'
@@ -181,9 +182,9 @@ export function StackPage() {
             )}
           </div>
           {groupError && (
-            <p role="alert" className="error">
-              {groupError.message}
-            </p>
+            <Notice tone="err">
+              <p>{groupError.message}</p>
+            </Notice>
           )}
           <ul className={styles.list}>
             {stack.services

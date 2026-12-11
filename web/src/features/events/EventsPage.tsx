@@ -3,6 +3,7 @@ import { useEventStatus, useEvents, useSeeEvents, type EventList as View } from 
 import { useRole } from '../../api/useRole'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { Select } from '../../components/ui/Field'
 import { Segmented } from '../../components/ui/Segmented'
@@ -65,9 +66,9 @@ export function EventsPage() {
       </div>
       <Panel index={1} title={app || 'Every app'}>
         {events.error ? (
-          <p role="alert" className="error">
-            {events.error.message}
-          </p>
+          <Notice tone="err">
+            <p>{events.error.message}</p>
+          </Notice>
         ) : events.isLoading ? (
           <p className="muted">Loading…</p>
         ) : list.length === 0 ? (

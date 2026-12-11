@@ -99,12 +99,12 @@ export function AppsPage() {
               : 'dockarr checks every 12 hours.'}
           {updates?.checkedAt && ` Checked ${formatAgo(Date.parse(updates.checkedAt) / 1000)}.`}
         </span>
-        {check.error && (
-          <span role="alert" className="error">
-            {check.error.message}
-          </span>
-        )}
       </p>
+      {check.error && (
+        <Notice tone="err">
+          <p>{check.error.message}</p>
+        </Notice>
+      )}
       {unchecked.length > 0 && (
         <div className={styles.unchecked}>
           <Notice tone="warn">

@@ -3,6 +3,7 @@ import { useSearchWanted, useWanted, wantedPageSize, type Arr, type WantedKind }
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Notice } from '../../components/ui/Notice'
 import { Pager } from '../../components/ui/Pager'
 import { Segmented } from '../../components/ui/Segmented'
 import table from '../../components/ui/Table.module.css'
@@ -98,14 +99,14 @@ export function WantedTab({
       </div>
 
       {search.error && (
-        <p role="alert" className="error">
-          {search.error.message}
-        </p>
+        <Notice tone="err">
+          <p>{search.error.message}</p>
+        </Notice>
       )}
       {error ? (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       ) : !data ? (
         <p className="muted">Loading…</p>
       ) : data.items.length === 0 ? (

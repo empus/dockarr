@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { usePlexMedia, type Library, type StatsRange } from '../../api/plexStats'
 import { Card } from '../../components/ui/Card'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { formatAgo, formatCount, formatDuration } from '../../lib/format'
 import { Shelf, shelfIds } from './Shelf'
@@ -29,7 +30,12 @@ function holds(l: Library) {
 export function MediaTab({ range }: { range: StatsRange }) {
   const [section, setSection] = useState('')
   const { data, error } = usePlexMedia(range, section)
-  if (error) return <p className="error">{error.message}</p>
+  if (error)
+    return (
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
+    )
   if (!data) return <p className="muted">Loading…</p>
   const shelves = shelfIds.flatMap((id) => data.cards.filter((c) => c.stat_id === id && c.rows?.length))
 

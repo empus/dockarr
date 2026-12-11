@@ -4,8 +4,8 @@ import { diskTone, usedPct, useStorage, type Space } from '../../api/storage'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { buttonClass } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
-import { Notice } from '../../components/ui/Notice'
 import { Stat } from '../../components/ui/Card'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import { formatAgo, formatClock, formatPercent, formatSize } from '../../lib/format'
@@ -51,9 +51,9 @@ export function StoragePage() {
         }
       />
       {error && (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       )}
 
       <Panel index={1} title="Media share">

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useApply, usePlan, useRefreshStack, useStack } from '../../api/stack'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { useHotkeys } from '../../lib/hotkeys'
 import { ServiceSettings } from '../stack/ServiceSettings'
@@ -75,9 +76,9 @@ export function AppSettings({ name, project, service }: { name: string; project?
         </div>
       )}
       {issues.map((i) => (
-        <p key={i.message} className="error">
-          {i.message}
-        </p>
+        <Notice key={i.message} tone="err">
+          <p>{i.message}</p>
+        </Notice>
       ))}
       <UnsentNotice onStarted={(id, title) => setTask({ id, title })} />
       <Panel title={`${svc.name} settings`}>

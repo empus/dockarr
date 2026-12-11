@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useVpnStatus } from '../../api/setup'
 import { useStack } from '../../api/stack'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { vpnSetting, warnsOff } from '../stack/settings'
 import { VpnFacts, vpnSummary } from '../setup/VpnStatus'
 import styles from './OverviewPage.module.css'
@@ -13,21 +14,26 @@ export function VpnSummary({ vpn }: { vpn: boolean }) {
   const { data, error } = useVpnStatus(vpn)
   const unprotected = (useStack().data?.services ?? []).filter((s) => s.enabled && warnsOff(vpnSetting(s)))
   const warnings = unprotected.map((s) => (
-    <p key={s.id} role="alert" className="error">
-      {s.name} doesn't use the VPN, so peers see your own IP address.{' '}
-      <Link to="/apps/$name" params={{ name: s.id }} search={{ tab: 'settings' }}>
-        Route it through the VPN
-      </Link>
-    </p>
+    <Notice
+      key={s.id}
+      tone="err"
+      action={
+        <Link to="/apps/$name" params={{ name: s.id }} search={{ tab: 'settings' }}>
+          Route it through the VPN
+        </Link>
+      }
+    >
+      <p>{s.name} doesn't use the VPN, so peers see your own IP address.</p>
+    </Notice>
   ))
   if (!vpn || error || !data)
     return (
       (warnings.length > 0 || (vpn && error)) && (
         <section className={styles.wide} aria-label="VPN">
           {vpn && error && (
-            <p role="alert" className="error">
-              VPN: {error.message}
-            </p>
+            <Notice tone="err">
+              <p>VPN: {error.message}</p>
+            </Notice>
           )}
           {warnings}
         </section>

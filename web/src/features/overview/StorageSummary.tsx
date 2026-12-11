@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { diskTone, hottest, nasSummary, nasTone, usedPct, useStorage } from '../../api/storage'
 import { Led } from '../../components/ui/Led'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { Progress } from '../../components/ui/Progress'
 import { formatClock, formatPercent, formatSize } from '../../lib/format'
 import styles from './OverviewPage.module.css'
@@ -11,9 +12,9 @@ export function StorageSummary() {
   const { data, error } = useStorage()
   if (error)
     return (
-      <p role="alert" className="error">
-        Storage: {error.message}
-      </p>
+      <Notice tone="err">
+        <p>Storage: {error.message}</p>
+      </Notice>
     )
   if (!data) return null
   const { share, nas } = data

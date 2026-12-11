@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { Led, type Tone } from '../../components/ui/Led'
 import { Menu } from '../../components/ui/Menu'
+import { Notice } from '../../components/ui/Notice'
 import { formatElapsed, useElapsed } from '../../lib/useElapsed'
 import { describeTask as describe, useStepAction } from './useStepAction'
 import { sectionsOf } from './sections'
@@ -147,9 +148,9 @@ export function SettingsPage() {
         />
       )}
       {action.error && (
-        <p role="alert" className="error">
-          {action.error.message}
-        </p>
+        <Notice tone="err">
+          <p>{action.error.message}</p>
+        </Notice>
       )}
 
       <div className={styles.layout}>
@@ -229,9 +230,9 @@ export function SettingsPage() {
         />
       </div>
       {setDone.error && (
-        <p role="alert" className="error">
-          {setDone.error.message}
-        </p>
+        <Notice tone="err">
+          <p>{setDone.error.message}</p>
+        </Notice>
       )}
 
       {action.dialog}

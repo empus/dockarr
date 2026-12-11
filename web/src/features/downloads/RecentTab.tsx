@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRecent, useSearchWanted, type Finished } from '../../api/downloads'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
+import { Notice } from '../../components/ui/Notice'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
 import { appName } from './labels'
@@ -24,9 +25,9 @@ export function RecentTab({ view }: { view: View }) {
   const [asked, setAsked] = useState<Set<number>>(new Set())
   if (error)
     return (
-      <p role="alert" className="error">
-        {error.message}
-      </p>
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
     )
   if (!data) return <p className="muted">Loading…</p>
   if (data.length === 0) return <p className="muted">Nothing has been imported yet.</p>
@@ -50,9 +51,9 @@ export function RecentTab({ view }: { view: View }) {
       </Button>
     )
   const failed = search.error && (
-    <p role="alert" className="error">
-      {search.error.message}
-    </p>
+    <Notice tone="err">
+      <p>{search.error.message}</p>
+    </Notice>
   )
   if (view.cards)
     return (

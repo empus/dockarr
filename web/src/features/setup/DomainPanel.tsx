@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { SetupInput, SetupStep } from '../../api/setup'
 import { useSaveService, type StackView } from '../../api/stack'
 import { Button } from '../../components/ui/Button'
+import { Notice } from '../../components/ui/Notice'
 import { Stage, stageStates } from '../../components/ui/Stages'
 import { Switch } from '../../components/ui/Switch'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -141,9 +142,9 @@ export function DomainPanel({
           </p>
           {!seerr?.enabled && <p className="muted">Turn on Seerr in the Services step to publish it.</p>}
           {saveService.error && (
-            <p role="alert" className="error">
-              {saveService.error.message}
-            </p>
+            <Notice tone="err">
+              <p>{saveService.error.message}</p>
+            </Notice>
           )}
           {tunnelOn && seerr?.enabled && (
             <>

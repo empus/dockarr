@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { diskTone, nasSummary, nasTone, type NasPool, type NasStatus } from '../../api/storage'
 import { Badge } from '../../components/ui/Badge'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { Progress } from '../../components/ui/Progress'
 import table from '../../components/ui/Table.module.css'
@@ -75,12 +76,16 @@ export function NasPanels({
           {nas.readAt && <span>read {formatAgo(Date.parse(nas.readAt) / 1000)}</span>}
         </LiveStatus>
         {nas.error && (
-          <p role="alert" className="error">
-            {nas.error}{' '}
-            <Link to="/settings" search={{ step: 'nas' }}>
-              Check it in Settings → Media share
-            </Link>
-          </p>
+          <Notice
+            tone="err"
+            action={
+              <Link to="/settings" search={{ step: 'nas' }}>
+                Check it in Settings → Media share
+              </Link>
+            }
+          >
+            <p>{nas.error}</p>
+          </Notice>
         )}
         {facts.length > 0 && <p className={styles.facts}>{facts.join(' · ')}</p>}
         {r?.pools.map((p) => (

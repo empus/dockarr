@@ -71,7 +71,12 @@ export function PlexPanel({
   )
   const key = (k: string) => (hotkeys && !locked ? k : undefined)
 
-  if (error) return <p className="error">{error.message}</p>
+  if (error)
+    return (
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
+    )
   if (!data) return null
   const [signInState, chooseState, setUpState] = stageStates([signedIn, signedIn && !!data.choice, done])
   return (
@@ -105,8 +110,16 @@ export function PlexPanel({
             </span>
           </div>
         )}
-        {data.error && <p className="error">{data.error}</p>}
-        {pin.error && <p className="error">{pin.error.message}</p>}
+        {data.error && (
+          <Notice tone="err">
+            <p>{data.error}</p>
+          </Notice>
+        )}
+        {pin.error && (
+          <Notice tone="err">
+            <p>{pin.error.message}</p>
+          </Notice>
+        )}
         {link && (
           <p>
             Your browser blocked the Plex window.{' '}
