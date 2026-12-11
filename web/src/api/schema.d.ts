@@ -3944,6 +3944,8 @@ export interface components {
              * @description Since when the share hasn't accepted writes; absent while it does
              */
             stuck?: string;
+            /** @description What's wrong with it then: not answering, not mounted, read-only or stale */
+            stuckWhy?: string;
             /** @description The disks holding dockarr's data and Docker's, read every 10 minutes; empty until first read */
             system: components["schemas"]["SystemDisk"][];
             /** @description What the apps' images and backups use there */

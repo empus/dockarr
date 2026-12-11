@@ -66,6 +66,7 @@ type Storage struct {
 	DaysToFull *int         `json:"daysToFull,omitempty" doc:"When the share is full at the last 30 days' rate; absent while it isn't growing or there's less than a week of history"`
 	CheckedAt  *time.Time   `json:"checkedAt,omitempty" doc:"When the disks were last read"`
 	Stuck      *time.Time   `json:"stuck,omitempty" doc:"Since when the share hasn't accepted writes; absent while it does"`
+	StuckWhy   string       `json:"stuckWhy,omitempty" doc:"What's wrong with it then: not answering, not mounted, read-only or stale"`
 	NAS        *NASStatus   `json:"nas,omitempty" doc:"The NAS, read through its API; absent unless that's set up"`
 	System     []SystemDisk `json:"system" doc:"The disks holding dockarr's data and Docker's, read every 10 minutes; empty until first read"`
 	SystemUse  *SystemUse   `json:"systemUse,omitempty" doc:"What the apps' images and backups use there"`
@@ -75,11 +76,13 @@ type Storage struct {
 type diskState struct {
 	share, scratch *Space
 	at             time.Time
-	saved          time.Time // the share's usage last written to the database
-	level          int       // 0 below the warning, 1 at it, 2 at the full level
-	probed         time.Time // the share's writes last checked (WatchShare)
-	stuck          time.Time // since when the share hasn't taken writes; zero while it does
-	misses         int       // failed write checks in a row
+	saved          time.Time            // the share's usage last written to the database
+	level          int                  // 0 below the warning, 1 at it, 2 at the full level
+	probed         time.Time            // the share's writes last checked (WatchShare)
+	stuck          time.Time            // since when the share hasn't taken writes; zero while it does
+	misses         int                  // failed write checks in a row
+	why            string               // what's wrong with the share while stuck
+	remounted      map[string]time.Time // apps last restarted to see the share (share_mount_watch.go)
 
 	// The system disk (system_disk.go).
 	dockerRoot string
@@ -202,7 +205,7 @@ func (s *Service) Storage(ctx context.Context) (Storage, error) {
 		out.System = []SystemDisk{}
 	}
 	if !ds.stuck.IsZero() {
-		out.Stuck = &ds.stuck
+		out.Stuck, out.StuckWhy = &ds.stuck, ds.why
 	}
 	if ds.share != nil {
 		out.DaysToFull = forecast(hist, ds.share.Free, time.Now())

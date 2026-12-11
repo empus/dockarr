@@ -46,13 +46,20 @@ export function StoragePage() {
 
       <Panel index={1} title="Media share">
         {data?.stuck && (
-          <Notice tone="warn">
-            The share hasn't accepted writes since {formatClock(data.stuck)}, so apps writing to it wait until it
-            answers, and dockarr pauses downloads until it does.{' '}
-            {localMedia
-              ? 'Check the disk: is it full, read-only or failing?'
-              : 'Check the NAS (its pools, disks and file service), or restart it.'}{' '}
-            Reading still works, so the numbers below may look fine.
+          <Notice
+            tone="err"
+            action={
+              !localMedia && (
+                <Link to="/settings" search={{ step: 'nas' }}>
+                  Open Settings → Media share
+                </Link>
+              )
+            }
+          >
+            <p>
+              Since {formatClock(data.stuck)}: {data.stuckWhy} dockarr has paused downloads, and resumes them once it
+              can write to it. The numbers below may still look fine.
+            </p>
           </Notice>
         )}
         {!data ? (

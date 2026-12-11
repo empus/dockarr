@@ -150,37 +150,55 @@ func (s *Service) probing(ctx context.Context) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// shareCheck says what's wrong with the share, or "" when it takes writes.
+// certain is set when one check is enough to tell; known is false when the
+// check says nothing about it.
+func (s *Service) shareCheck(ctx context.Context, e *env) (why string, certain, known bool) {
+	if why := s.shareUnmounted(ctx, e); why != "" {
+		return why, true, true
+	}
+	failed, known, err := s.writeFails(ctx, e)
+	switch {
+	case failed:
+		return fmt.Sprintf("Not accepting writes (%d checks in a row): %s Apps that write to it hang until it answers.", probeMisses, stuckDetail(e)), false, true
+	case err != nil:
+		why, certain := shareFault(err, e.global("data_dir"))
+		return why, certain, why != ""
+	}
+	return "", false, known
+}
+
 // writeFails checks a write to the share. known is false when the check says
-// nothing about it: not mounted or set up (the Media share step says why), or
-// Docker didn't start the helper.
-func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool) {
+// nothing about it: not set up (the Media share step says why), Docker
+// didn't start the helper, or the write failed with err.
+func (s *Service) writeFails(ctx context.Context, e *env) (failed, known bool, err error) {
 	if s.probing(ctx) {
 		slog.Warn("self-heal: an earlier write check on the share still hasn't finished")
-		return true, true
+		return true, true, nil
 	}
 	if !s.mac() && !s.helperImage(ctx) {
-		return false, false
+		return false, false, nil
 	}
 	start := time.Now()
-	err := s.probeShare(ctx, nil, e)
+	err = s.probeShare(ctx, nil, e)
 	took := time.Since(start).Round(time.Second)
 	switch {
 	case errors.Is(err, errShareStuck):
 		slog.Warn("self-heal: a write check on the share didn't finish", "err", err)
-		return true, true
+		return true, true, nil
 	case errors.Is(err, errProbeStart):
 		if s.dockerAnswers(ctx) {
 			slog.Warn("self-heal: Docker answers but couldn't start the write check, so the share is holding it up", "err", err)
-			return true, true
+			return true, true, nil
 		}
 		slog.Warn("self-heal: skipped a write check on the share: Docker isn't answering", "err", err)
-		return false, false
+		return false, false, nil
 	case err != nil:
-		return false, false
+		return false, false, err
 	case took > 10*time.Second:
 		slog.Info("self-heal: a write check on the share was slow", "took", took)
 	}
-	return false, true
+	return false, true, nil
 }
 
 // helperImage makes sure the helper image is here, downloading it if not, so
@@ -252,24 +270,31 @@ func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 	}
 	s.mu.Unlock()
 	if due {
-		failed, known := s.writeFails(ctx, e)
+		why, certain, known := s.shareCheck(ctx, e)
 		if !known {
 			return
 		}
+		failed := why != ""
 		s.mu.Lock()
 		if failed {
 			s.disks.misses++
 		} else {
 			s.disks.misses = 0
 		}
-		now := failed && (stuck || s.disks.misses >= probeMisses)
+		now := failed && (stuck || certain || s.disks.misses >= probeMisses)
 		switch {
 		case now && !stuck:
 			s.disks.stuck = time.Now()
 		case !now && stuck:
 			s.disks.stuck = time.Time{}
 		}
+		if now {
+			s.disks.why = why
+		}
 		s.mu.Unlock()
+		if !failed {
+			s.remountApps(ctx, e, note)
+		}
 		// What it paused is saved, so a restart while the share was stuck
 		// (an upgrade, say) still resumes them once a write works.
 		had := len(s.pausedBy(ctx, shareGuardKey)) > 0
@@ -284,17 +309,16 @@ func (s *Service) WatchShare(ctx context.Context, d Downloads, note Note) {
 			return
 		}
 		if now && !stuck {
-			note(shareName, fmt.Sprintf("Not accepting writes (%d checks in a row): %s Apps that write to it hang until it answers.",
-				probeMisses, stuckDetail(e)), false)
+			note(shareName, why, false)
 		}
 		stuck = now
 	}
 	if stuck {
 		// New downloads too, as they arrive.
 		if n, err := s.pauseDownloads(ctx, d, shareGuardKey); err != nil {
-			note(shareName, "Not accepting writes, and pausing the downloads failed: "+err.Error(), false)
+			note(shareName, "Can't be written to, and pausing the downloads failed: "+err.Error(), false)
 		} else if n > 0 {
-			note(shareName, fmt.Sprintf("Not accepting writes, so dockarr paused %d download%s. They resume when it answers again.",
+			note(shareName, fmt.Sprintf("Can't be written to, so dockarr paused %d download%s. They resume once it can.",
 				n, plural(n)), false)
 		}
 	}

@@ -24,8 +24,8 @@ export function StorageSummary() {
   if (!share && !nas) return null
   const stuck = data.stuck && (
     <span className={styles.line}>
-      <Led tone="err" label="Not accepting writes" /> Not accepting writes since {formatClock(data.stuck)}: check the
-      NAS or disk. Apps writing to it wait until it answers.
+      <Led tone="err" label="Can't be written to" /> Can't be written to since {formatClock(data.stuck)}, so downloads
+      are paused. <Link to="/storage">See why</Link>
     </span>
   )
   const nasLine = nas && (
@@ -40,7 +40,7 @@ export function StorageSummary() {
         <LiveStatus
           card
           tone={data.stuck ? 'err' : worst(tone, nas ? nasTone(nas) : 'ok')}
-          label={data.stuck ? 'Storage · not accepting writes' : `Storage · ${formatPercent(pct)} full`}
+          label={data.stuck ? "Storage · can't be written to" : `Storage · ${formatPercent(pct)} full`}
         >
           {stuck}
           <span className={styles.line}>

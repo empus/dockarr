@@ -24,6 +24,9 @@ type stuckMac struct {
 }
 
 func (m stuckMac) Shell(ctx context.Context, w io.Writer, script string) (string, error) {
+	if script == "mount" {
+		return "nas:/media on /data (nfs, nodev, nosuid, mounted by root)\n", nil
+	}
 	if !strings.Contains(script, ".dockarr-probe-") {
 		return "", nil
 	}
@@ -136,7 +139,7 @@ func TestProbeStart(t *testing.T) {
 	if err := s.probeShare(ctx, nil, e); !errors.Is(err, errProbeStart) {
 		t.Fatalf("never started: %v", err)
 	}
-	if failed, known := s.writeFails(ctx, e); failed || known {
+	if failed, known, _ := s.writeFails(ctx, e); failed || known {
 		t.Fatalf("never started counts as failed %v, known %v", failed, known)
 	}
 }
@@ -158,7 +161,7 @@ func TestProbeStillRunning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failed, known := s.writeFails(context.Background(), e); !failed || !known || ran {
+	if failed, known, _ := s.writeFails(context.Background(), e); !failed || !known || ran {
 		t.Fatalf("failed %v, known %v, started another %v", failed, known, ran)
 	}
 }
@@ -232,11 +235,11 @@ func TestProbeNeverStarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failed, known := s.writeFails(context.Background(), e); !failed || !known {
+	if failed, known, _ := s.writeFails(context.Background(), e); !failed || !known {
 		t.Fatalf("Docker answers: failed %v, known %v", failed, known)
 	}
 	answers = false
-	if failed, known := s.writeFails(context.Background(), e); failed || known {
+	if failed, known, _ := s.writeFails(context.Background(), e); failed || known {
 		t.Fatalf("Docker doesn't answer: failed %v, known %v", failed, known)
 	}
 }

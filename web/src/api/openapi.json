@@ -5620,6 +5620,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "stuckWhy": {
+            "description": "What's wrong with it then: not answering, not mounted, read-only or stale",
+            "type": "string"
+          },
           "system": {
             "description": "The disks holding dockarr's data and Docker's, read every 10 minutes; empty until first read",
             "items": {
