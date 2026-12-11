@@ -146,6 +146,8 @@ type Service struct {
 	held map[string]bool
 	// appsStarted are when WatchApps last started an app that hadn't.
 	appsStarted map[string]time.Time
+	// vpnTold is set while healVPN has reported a problem that isn't over.
+	vpnTold bool
 	// Self-heal state (heal.go, vpn_pin.go). healMu serialises heal rounds and
 	// server switches; the fields below it are guarded by mu.
 	healMu        sync.Mutex

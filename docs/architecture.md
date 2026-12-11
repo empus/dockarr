@@ -338,7 +338,7 @@ How each repair looks to users is in [reference](reference.md#self-heal). `inter
 
 | Repair | File | What it does |
 |---|---|---|
-| Pinned VPN server | `setup/vpn_pin.go` | Pins the connected server (private trackers dislike a changing IP); moves a server failing for 5 minutes, at most every 15 minutes, never back to one that failed in the last day. Moves live through gluetun's control server, then `stack.Manager.Record` writes the env into the applied `compose.yaml` without running compose |
+| Pinned VPN server | `setup/vpn_pin.go` | Pins the connected server (private trackers dislike a changing IP); moves a server failing for 5 minutes, at most every 15 minutes, never back to one that failed in the last day. Its problem notes say since when (a time of day), so a long outage is one event and one alert, and it notes the VPN working again, which closes them. Moves live through gluetun's control server, then `stack.Manager.Record` writes the env into the applied `compose.yaml` without running compose |
 | qBittorrent, SABnzbd | `setup/heal.go` | Recreates a routed one whose network isn't gluetun's current one; syncs qBittorrent's port; re-announces torrents with no working tracker |
 | Apps' backoff | `wiring/heal.go` | Tests a backed-off download client or indexer only when it works, then the app clears the backoff. Stops testing a tracker whose failure looks like a login problem |
 | Missing download clients | `wiring/heal.go` | Once the Apps step is done (`setup.done.apps`), adds qBittorrent or SABnzbd back to Sonarr or Radarr when it's missing there and answering, through the same upsert as wiring, at most every 10 minutes per app and client |

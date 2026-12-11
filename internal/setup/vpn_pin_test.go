@@ -153,3 +153,33 @@ func TestPinAndMove(t *testing.T) {
 		t.Errorf("after countries changed pinned %q", pinned())
 	}
 }
+
+// While this machine is offline, the VPN's problem is reported with the same
+// words every round, so it's sent once, and it's closed when the VPN works.
+func TestVPNOffline(t *testing.T) {
+	d := &fakeDocker{other: func(args []string) (string, error) {
+		if args[0] == "exec" && strings.HasSuffix(args[len(args)-1], "/v1/vpn/settings") {
+			return `{"provider":{"server_selection":{"hostnames":["a.protonvpn.net"]}}}`, nil
+		}
+		return "running healthy", nil
+	}}
+	s := newService(t, d)
+	s.TraceURL = "http://127.0.0.1:1" // offline
+	os.MkdirAll(filepath.Join(s.stack.Paths().AppData, gluetun), 0o755)
+	os.WriteFile(filepath.Join(s.stack.Paths().AppData, gluetun, "servers.json"), []byte(serversJSON), 0o644)
+	ctx := context.Background()
+	s.pin(ctx, vpnServer{Hostname: "a.protonvpn.net"})
+	var notes []string
+	note := func(app, msg string, ok bool) { notes = append(notes, fmt.Sprintf("%t %s", ok, msg)) }
+	s.vpnBadSince = time.Now().Add(-6 * time.Minute)
+	first := s.vpnBadSince
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "stopped"})
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "stopped"})
+	if len(notes) != 2 || notes[0] != notes[1] || !strings.Contains(notes[0], "since "+first.Format("15:04")+", but this machine can't reach the internet") {
+		t.Fatalf("offline: %q", notes)
+	}
+	s.healVPN(ctx, note, protonPlan(s), VPNStatus{Tunnel: "running", Port: 51820})
+	if len(notes) != 3 || notes[2] != "true Working again: the tunnel is up." {
+		t.Errorf("back: %q", notes)
+	}
+}
