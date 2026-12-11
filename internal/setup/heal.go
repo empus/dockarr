@@ -49,6 +49,9 @@ func (s *Service) Heal(ctx context.Context, note Note) bool {
 // (gluetun restarted or was replaced). ok is false when the app isn't
 // running, or couldn't be fixed.
 func (s *Service) reattach(ctx context.Context, note Note, id, name string) (ok, recreated bool) {
+	if s.isHeld(id) {
+		return false, false // a backup stopped it
+	}
 	out, err := s.docker.Run(ctx, nil, "inspect", "-f", "{{.State.Status}}|{{.HostConfig.NetworkMode}}|{{.State.Error}}", s.stack.Container(id))
 	if err != nil {
 		return false, false // not deployed

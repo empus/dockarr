@@ -187,7 +187,7 @@ sequenceDiagram
 
 The Settings page is a fixed list of steps in `internal/setup/setup.go`, one `*_step.go` each. Each step has **checks** that test the real system and **actions** that fix what they find. A step names the services it's for; if all are off it's *skipped* (and counts as complete).
 
-- Every check run and action is a background task with streamed output. **Only one setup task runs at a time**; `GET /api/setup` reports it as `running` so the page can show it after a reload. Backups and restores take the same lock, and self-heal waits.
+- Every check run and action is a background task with streamed output. **Only one setup task runs at a time**; `GET /api/setup` reports it as `running` so the page can show it after a reload. Backups and restores take the same lock. Self-heal waits for every task except a backup, which can take long: during one it skips the app the backup stopped (`Service.held`), and the copy to the share stops after 2 hours. A backup that stopped an app starts it again, twice if needed, and fails saying so if it won't start. A full backup that fails is kept open in the event log (source `backups`) until one works.
 - An action always ends by re-running its step's checks. A step can be marked done only when its latest checks have no failures. Progress is `setup.done.<step>` in the settings table; check results live in memory.
 - `POST /api/setup/steps/{id}/check` needs operator; every other step action is admin-only.
 
@@ -334,7 +334,7 @@ All of these find apps like the wiring does (`wiring.Wirer.Access` or `Endpoint`
 
 ## Self-heal
 
-How each repair looks to users is in [reference](reference.md#self-heal). `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task runs, and keeps the last 50 events in memory for the Overview (`GET /api/heal`) and every event in the event log (below). **Each repair acts only after confirming its cause is gone**, because a failed test lengthens the apps' backoff and trackers lock accounts after failed logins. Self-heal never applies stack changes and never deletes anything.
+How each repair looks to users is in [reference](reference.md#self-heal). `internal/heal` runs a round every minute (the first 30 seconds after start), skipping it while a setup task other than a backup runs, and keeps the last 50 events in memory for the Overview (`GET /api/heal`) and every event in the event log (below). **Each repair acts only after confirming its cause is gone**, because a failed test lengthens the apps' backoff and trackers lock accounts after failed logins. Self-heal never applies stack changes and never deletes anything.
 
 | Repair | File | What it does |
 |---|---|---|

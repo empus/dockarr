@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,6 +16,7 @@ import (
 	"github.com/empus/dockarr/internal/catalog"
 	"github.com/empus/dockarr/internal/host"
 	"github.com/empus/dockarr/internal/progress"
+	"github.com/empus/dockarr/internal/store"
 )
 
 // Backups are kept on this server in <config>/backups/<app>/, named
@@ -124,9 +126,28 @@ func (s *Service) backupAll(ctx context.Context, w io.Writer, only []string) err
 	}
 	s.pruneBackups(e)
 	if err := s.copyToShare(ctx, w, e, made); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = fmt.Errorf("the share didn't answer for %s", shareCopyLimit)
+		}
 		errs = append(errs, fmt.Errorf("copy to the share: %w", err))
 	}
-	return errors.Join(errs...)
+	err = errors.Join(errs...)
+	if len(only) == 0 {
+		s.backupEvent(ctx, err)
+	}
+	return err
+}
+
+// backupEvent keeps a failed full backup open in the event log until one
+// works, so it's seen without notifications set up.
+func (s *Service) backupEvent(ctx context.Context, err error) {
+	var open []store.Event
+	if err != nil {
+		open = append(open, store.Event{App: "Backups", Kind: store.EventProblem, Message: "The last backup didn't fully work: " + err.Error() + ". Run Back up now on the Backups page once it's fixed."})
+	}
+	if _, _, serr := s.store.SyncEvents(ctx, "backups", open, 24*time.Hour); serr != nil {
+		slog.Warn("backup result not stored", "err", serr)
+	}
 }
 
 func (s *Service) backupSelf(ctx context.Context, name string) error {
@@ -140,7 +161,7 @@ func (s *Service) backupSelf(ctx context.Context, name string) error {
 // backupApp packs an app's data folder, with the app stopped unless other
 // apps share its network (stopping gluetun would cut them off). It's
 // started again if it was running.
-func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) (string, error) {
+func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) (_ string, err error) {
 	p := s.stack.Paths()
 	if err := os.MkdirAll(filepath.Join(p.Backups, id), 0o750); err != nil {
 		return "", err
@@ -148,7 +169,7 @@ func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) 
 	name := id + "-" + stamp + ".tar.gz"
 	m, _ := s.stack.Catalog().Get(id)
 	restart := s.pause(ctx, w, id)
-	defer restart()
+	defer func() { err = errors.Join(err, restart()) }()
 	fmt.Fprintf(w, "Backing up %s\n", s.AppName(id))
 	var ex strings.Builder
 	for _, x := range m.BackupExclude {
@@ -158,7 +179,7 @@ func (s *Service) backupApp(ctx context.Context, w io.Writer, id, stamp string) 
 	stop := progress.Still(w, func(d time.Duration) string {
 		return fmt.Sprintf("  … still backing up %s (%s)", s.AppName(id), d)
 	})
-	_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
+	_, err = s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
 		"--volume", filepath.Join(p.HostAppData, id)+":/src:ro", "--volume", filepath.Join(p.HostBackups, id)+":/dst",
 		host.HelperImage, "sh", "-c", `cd /src || exit 1
 tar -czf /dst/.part`+ex.String()+` . || { rm -f /dst/.part; exit 1; }
@@ -175,19 +196,56 @@ mv /dst/.part /dst/`+name)
 }
 
 // pause stops an app that's running, unless other apps share its network,
-// and returns a function that starts it again.
-func (s *Service) pause(ctx context.Context, w io.Writer, id string) func() {
+// and returns a function that starts it again, trying twice. Self-heal
+// leaves it alone until then.
+func (s *Service) pause(ctx context.Context, w io.Writer, id string) (restart func() error) {
 	if st, _, _ := s.containerState(ctx, id); st != "running" || s.stack.HasSharers(id) {
-		return func() {}
+		return func() error { return nil }
 	}
+	s.hold(id, true)
 	fmt.Fprintf(w, "Stopping %s while it's read\n", s.AppName(id))
 	if _, err := s.docker.Run(ctx, w, "stop", s.stack.Container(id)); err != nil {
-		return func() {}
+		s.hold(id, false)
+		return func() error { return nil }
 	}
-	return func() {
+	return func() error {
+		defer s.hold(id, false)
+		ctx := context.WithoutCancel(ctx)
 		fmt.Fprintf(w, "Starting %s\n", s.AppName(id))
-		s.docker.Run(context.WithoutCancel(ctx), w, "start", s.stack.Container(id))
+		_, err := s.docker.Run(ctx, w, "start", s.stack.Container(id))
+		if err != nil {
+			time.Sleep(restartWait)
+			_, err = s.docker.Run(ctx, w, "start", s.stack.Container(id))
+		}
+		if err != nil {
+			return fmt.Errorf("%s was stopped for the backup and didn't start again: %w. Start it on its app page", s.AppName(id), err)
+		}
+		return nil
 	}
+}
+
+// restartWait is how long to wait before starting an app again a second time.
+var restartWait = 5 * time.Second
+
+// hold marks an app a backup stopped, or releases it.
+func (s *Service) hold(id string, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.held == nil {
+		s.held = map[string]bool{}
+	}
+	if on {
+		s.held[id] = true
+	} else {
+		delete(s.held, id)
+	}
+}
+
+// isHeld reports whether a backup or restore has the app stopped.
+func (s *Service) isHeld(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.held[id]
 }
 
 // pruneBackups keeps the newest backup_keep of each app's backups on this
@@ -234,10 +292,12 @@ func (s *Service) PrepareRestore(app, file string) (func(context.Context, io.Wri
 
 // restoreApp puts an app's data folder back from a backup, with the app
 // stopped. It's started again if it was running and start is set.
-func (s *Service) restoreApp(ctx context.Context, w io.Writer, mf *catalog.Manifest, file string, start bool) error {
+func (s *Service) restoreApp(ctx context.Context, w io.Writer, mf *catalog.Manifest, file string, start bool) (err error) {
 	restart := s.pause(ctx, w, mf.ID)
 	if start {
-		defer restart()
+		defer func() { err = errors.Join(err, restart()) }()
+	} else {
+		defer s.hold(mf.ID, false) // it starts on the old version next
 	}
 	var keep strings.Builder
 	for _, x := range mf.BackupExclude {
@@ -245,7 +305,7 @@ func (s *Service) restoreApp(ctx context.Context, w io.Writer, mf *catalog.Manif
 	}
 	fmt.Fprintf(w, "Restoring %s from %s\n", s.AppName(mf.ID), file)
 	p := s.stack.Paths()
-	_, err := s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
+	_, err = s.docker.Run(ctx, w, "run", "--rm", "--label", "io.dockarr.helper=backup",
 		"--volume", p.HostAppData+":/appdata", "--volume", filepath.Join(p.HostBackups, mf.ID)+":/b:ro",
 		host.HelperImage, "sh", "-c", restoreScript(mf.ID, file, keep.String()))
 	return err

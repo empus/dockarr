@@ -93,6 +93,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 - **Where:** `/opt/dockarr/backups/<app>/`, with a copy on the media share (optionally encrypted). The newest 7 of each are kept.
 - **Back up now** (`b`) backs up everything, and **Back up** on a row backs up one app. **Backup settings** opens the schedule, how many to keep and the copy on the share.
+- **When one fails**, it stays open in [Events](#events) until a backup works, as well as being [sent](reference.md#notifications). An app the backup stopped is started again, and the backup fails, saying so, if it won't start. The copy to the share gives up after 2 hours if the share stops answering.
 - **Restore…** puts an app's data back from a backup, after backing up what it has now.
 - **dockarr's own database** is restored by hand: stop dockarr, copy `dockarr-<time>.db` over `/opt/dockarr/dockarr.db`, and start it. Keep your own copy of `/opt/dockarr/secret.key`, which isn't backed up.
 - **Encrypted copies:** to use one on a new install, decrypt it with `age -d -o <file> <file>.age` (it asks for the passphrase), put it in `/opt/dockarr/backups/<app>/` and restore it from the page.

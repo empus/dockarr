@@ -21,6 +21,10 @@ import (
 // each app's there. With backup_encrypt, the copies are age-encrypted
 // (<file>.age) with the backup passphrase. Missing folders are created; files other than
 // dockarr's backups are never touched.
+// shareCopyLimit stops a copy to a share that stopped answering, so the
+// backup ends and says so instead of holding the setup lock for good.
+const shareCopyLimit = 2 * time.Hour
+
 func (s *Service) copyToShare(ctx context.Context, w io.Writer, e *env, files []string) error {
 	rel := strings.Trim(e.global("backup_share_dir"), "/")
 	if e.global("backup_share") != "true" || rel == "" || len(files) == 0 {
@@ -36,6 +40,8 @@ func (s *Service) copyToShare(ctx context.Context, w io.Writer, e *env, files []
 		files = enc
 	}
 	fmt.Fprintf(w, "Copying to %s on the share\n", rel)
+	ctx, cancel := context.WithTimeout(ctx, shareCopyLimit)
+	defer cancel()
 	src := "/b"
 	if s.mac() {
 		src = s.stack.Paths().Backups

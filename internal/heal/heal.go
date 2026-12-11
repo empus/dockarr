@@ -85,9 +85,11 @@ func (j *Job) Run(ctx context.Context) {
 }
 
 // Once runs one round, unless a setup task is running (it may be restarting
-// things on purpose) or another round is. It reports whether it ran.
+// things on purpose) or another round is. A backup doesn't stop it: it can
+// take long, and self-heal leaves the app it stopped alone. It reports
+// whether it ran.
 func (j *Job) Once(ctx context.Context) bool {
-	if j.setup.Running() != nil || !j.round.TryLock() {
+	if r := j.setup.Running(); (r != nil && !(r.Step == "backups" && r.Action == "backup")) || !j.round.TryLock() {
 		return false
 	}
 	defer j.round.Unlock()
