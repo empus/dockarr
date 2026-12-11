@@ -20,7 +20,7 @@ import (
 const (
 	sabRoom      = 5 << 30          // free space beyond SABnzbd's own limit before resuming
 	sabSpaceSeen = 12 * time.Hour   // how recent a low-space warning must be to count
-	sabEvery     = time.Hour        // at most one resume, and one folder move attempt, per hour
+	sabEvery     = time.Hour        // at most one resume, and one folder change attempt, per hour
 	sabLowSpace  = "diskspace"      // in SABnzbd's low-space warning
 	sabDiskFull  = "disk full"      // in its warning when a write fails
 	gib          = float64(1 << 30) // bytes in SABnzbd's GB
@@ -117,13 +117,15 @@ func (r *run) healSab(ctx context.Context, note func(string, string, bool)) {
 	note("SABnzbd", fmt.Sprintf("Had paused itself at %s for lack of space in %s. It has %.0f GB free again, so dockarr resumed it.", at.Format("15:04"), where, free), true)
 }
 
-// moveSabFolder moves SABnzbd's download folder to the scratch disk when it
-// kept its old one because jobs were queued, now that none are.
+// moveSabFolder points SABnzbd's download folder at the scratch disk when it
+// kept its old one because jobs were queued, as soon as none are (checked
+// every round; tried at most hourly, as a failed change means the folder
+// isn't ready).
 func (r *run) moveSabFolder(ctx context.Context, s sabAPI, dir string, note func(string, string, bool)) {
-	if dir == sabIncomplete || !r.healed.due("sabnzbd/folder", sabEvery) {
+	if dir == sabIncomplete {
 		return
 	}
-	if n, err := sabBusy(ctx, s); err != nil || n > 0 {
+	if n, err := sabBusy(ctx, s); err != nil || n > 0 || !r.healed.due("sabnzbd/folder", sabEvery) {
 		return
 	}
 	if s.set(ctx, "misc", "keyword", "download_dir", "value", sabIncomplete) != nil {
@@ -133,7 +135,7 @@ func (r *run) moveSabFolder(ctx context.Context, s sabAPI, dir string, note func
 	if s.call(ctx, url.Values{"mode": {"get_config"}, "section": {"misc"}}, &cfg) != nil || cfg.Config.Misc.DownloadDir != sabIncomplete {
 		return // it kept the old folder: the scratch folder isn't ready; the Usenet step's checks say so
 	}
-	note("SABnzbd", fmt.Sprintf("Its queue was empty, so dockarr moved its downloads in progress from %s to %s on the scratch disk.", dir, sabIncomplete), true)
+	note("SABnzbd", fmt.Sprintf("SABnzbd now downloads to %s on the scratch disk instead of %s. It couldn't switch until its queue was empty; no files were moved.", sabIncomplete, dir), true)
 }
 
 // sabSize reads a SABnzbd size setting such as "500M" or "2G" as bytes.

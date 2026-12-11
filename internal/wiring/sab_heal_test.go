@@ -76,7 +76,7 @@ func TestHealSab(t *testing.T) {
 	paused, queued = false, 0
 	r.healed.tried = nil
 	r.healSab(ctx, note)
-	if misc["download_dir"] != sabIncomplete || len(notes) != 3 || !strings.Contains(notes[2], "moved its downloads in progress from Downloads/incomplete to /scratch/usenet") {
+	if misc["download_dir"] != sabIncomplete || len(notes) != 3 || !strings.Contains(notes[2], "now downloads to /scratch/usenet on the scratch disk instead of Downloads/incomplete") {
 		t.Errorf("empty queue: %v, %q", misc["download_dir"], notes)
 	}
 }
