@@ -36,6 +36,9 @@ type healState struct {
 	login map[int]string // Prowlarr indexers whose last test failed to sign in → the site's answer
 
 	sabRunning time.Time // when SABnzbd's queue was last seen running (sab_heal.go)
+
+	answered   map[string]bool // apps that answered once (answer_watch.go)
+	unanswered map[string]int  // checks in a row each app didn't answer
 }
 
 // due reports whether key wasn't tried within every, and marks it tried.
