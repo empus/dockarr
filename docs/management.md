@@ -71,7 +71,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ## Calendar
 
-**Calendar** (`g k`) shows a week of what Sonarr and Radarr expect, a column a day (a list of days on a narrow screen): monitored episodes with their air time, and films on each of their release dates, in cinemas, digital and physical. Each is marked **Downloaded** once it's in the library, or **Missing** when its date has passed without it. **Previous** (`p`), **This week** (`t`) and **Next** (`n`) move between weeks, and **TV** or **Films** shows only one app. Times are in your browser's time zone. Click a title to see its details.
+**Calendar** (`g k`) shows what Sonarr and Radarr expect: monitored episodes with their air time, and films on each of their release dates, in cinemas, digital and physical. **Week** (`w`) shows a week, a column a day; **Month** (`m`) shows the whole month from Monday, each title on a line with a green mark once downloaded and an amber one when missing. On a narrow screen both become a list of days, and the month lists only days with something on. The calendar remembers which view you last used in this browser. In the week view each title is marked **Downloaded** once it's in the library, or **Missing** when its date has passed without it. **Previous** (`p`), **This week** or **This month** (`t`) and **Next** (`n`) move a week or a month at a time, and **TV** or **Films** shows only one app. Times are in your browser's time zone. Click a title to see its details.
 
 ## Requests
 

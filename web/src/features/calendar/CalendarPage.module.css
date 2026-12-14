@@ -91,3 +91,7 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+.empty {
+  margin: var(--gap) 0 0;
+}
