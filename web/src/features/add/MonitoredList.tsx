@@ -67,7 +67,7 @@ function Row({ w }: { w: Watched }) {
         <span className={styles.state}>
           {show ? (
             <Badge tone={w.total > 0 && w.have >= w.total ? 'ok' : 'default'}>
-              {w.total ? `${w.have} of ${w.total} episodes` : 'No episodes yet'}
+              {w.total ? `${w.have} of ${w.total} episodes` : 'Waiting for new episodes'}
             </Badge>
           ) : w.have ? (
             <Badge tone="ok">Downloaded</Badge>
