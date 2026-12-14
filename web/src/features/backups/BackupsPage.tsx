@@ -8,6 +8,7 @@ import { Icon } from '../../components/ui/Icon'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import dialog from '../../components/ui/Dialog.module.css'
 import { Modal } from '../../components/ui/Modal'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import table from '../../components/ui/Table.module.css'
 import { formatAgo, formatBytes } from '../../lib/format'
@@ -72,16 +73,16 @@ export function BackupsPage() {
       />
       {!canAdmin && <RoleNote>{canOperate ? 'restore backups' : 'back up or restore'}</RoleNote>}
       {err && (
-        <p role="alert" className="error">
-          {err.message}
-        </p>
+        <Notice tone="err">
+          <p>{err.message}</p>
+        </Notice>
       )}
 
       <Panel index={1} title="Backups on this server">
         {error && (
-          <p role="alert" className="error">
-            {error.message}
-          </p>
+          <Notice tone="err">
+            <p>{error.message}</p>
+          </Notice>
         )}
         {!backups ? (
           <p className="muted">Loading…</p>

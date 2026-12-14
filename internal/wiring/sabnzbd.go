@@ -183,7 +183,7 @@ func sabDirs(ctx context.Context, s sabAPI, m sabMisc, done string) error {
 		if n > 1 {
 			jobs = fmt.Sprintf("%d jobs", n)
 		}
-		return fmt.Errorf("downloads in progress still go to %s, not %s on the scratch disk: SABnzbd changes that folder only when nothing is queued or being unpacked, and it has %s. Run Deploy and connect again once they've finished; until then SABnzbd downloads as before", cmp.Or(m.DownloadDir, "its default"), sabIncomplete, jobs)
+		return fmt.Errorf("downloads in progress still go to %s, not %s on the scratch disk: SABnzbd changes that folder only when nothing is queued or being unpacked, and it has %s. dockarr's self-heal moves it once they've finished; until then SABnzbd downloads as before", cmp.Or(m.DownloadDir, "its default"), sabIncomplete, jobs)
 	}
 	return err
 }
@@ -325,8 +325,9 @@ type sabConfig struct {
 }
 
 type sabMisc struct {
-	DownloadDir string `json:"download_dir"`
-	CompleteDir string `json:"complete_dir"`
+	DownloadDir  string `json:"download_dir"`
+	CompleteDir  string `json:"complete_dir"`
+	DownloadFree string `json:"download_free"` // pause when less is free, e.g. "500M"
 }
 
 // dirs says what's wrong with SABnzbd's folders, or nil.

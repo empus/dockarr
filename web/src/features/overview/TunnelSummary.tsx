@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useTunnel } from '../../api/setup'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { tunnelSummary } from '../setup/TunnelStatus'
 import styles from './OverviewPage.module.css'
 
@@ -9,9 +10,9 @@ export function TunnelSummary() {
   const { data, error } = useTunnel()
   if (error)
     return (
-      <p role="alert" className="error">
-        Public access: {error.message}
-      </p>
+      <Notice tone="err">
+        <p>Public access: {error.message}</p>
+      </Notice>
     )
   if (!data?.enabled) return null
   const [tone, label] = tunnelSummary(data)

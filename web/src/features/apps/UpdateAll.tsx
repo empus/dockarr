@@ -42,14 +42,15 @@ export function UpdateAll() {
         <ul>
           {list.map((u) => (
             <li key={u.app}>
-              {u.app}: {u.current} → {u.latest} {u.major && <Badge tone="warn">Major</Badge>}
+              {u.app}: {u.current} → {u.latest} {u.major && <Badge tone="warn">Major</Badge>}{' '}
+              {u.ready && <Badge tone="ok">Downloaded</Badge>}
             </li>
           ))}
         </ul>
         <p className="muted">
-          dockarr downloads the new versions first while everything keeps running. Then it backs up and updates one app
-          at a time, the VPN first, waiting for each to run again. It stops at the first that fails; each can be rolled
-          back on its app page.
+          dockarr downloads new versions in the background after each check; any not downloaded yet are downloaded first
+          while everything keeps running. Then it backs up and updates one app at a time, the VPN first, waiting for
+          each to run again. It stops at the first that fails; each can be rolled back on its app page.
         </p>
       </ConfirmDialog>
       <TaskDialog taskId={task} title="Updating all apps" onClose={() => setTask(null)} onDone={() => refresh()} />

@@ -158,6 +158,7 @@ func run() error {
 	go wizard.RunBackups(ctx)
 	go wizard.RunUpdateChecks(ctx)
 	go wizard.RecheckAfterUpgrade(ctx)
+	go wizard.RecheckDaily(ctx)
 	stats := docker.NewCollector(dc, 3*time.Second)
 	go stats.Run(ctx)
 	go purgeSessions(ctx, st)

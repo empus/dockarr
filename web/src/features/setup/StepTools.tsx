@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { SetupInput } from '../../api/setup'
 import type { ServiceView, StackView } from '../../api/stack'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { Stages } from '../../components/ui/Stages'
 import { IndexersPanel } from './IndexersPanel'
@@ -78,9 +79,9 @@ export function StepTools({ svc, stack }: { svc: ServiceView; stack: StackView }
           checks
         )}
         {action.error && (
-          <p role="alert" className="error">
-            {action.error.message}
-          </p>
+          <Notice tone="err">
+            <p>{action.error.message}</p>
+          </Notice>
         )}
         <p className={styles.more}>
           The whole section, with its settings and what each action does, is in{' '}

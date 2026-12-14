@@ -47,9 +47,10 @@ type DownloadClient struct {
 	Down int64  `json:"down" doc:"Download speed, bytes per second"`
 	Up   int64  `json:"up" doc:"Upload speed, bytes per second"`
 	// Paused is SABnzbd's whole queue being paused.
-	Paused bool   `json:"paused"`
-	VPN    bool   `json:"vpn" doc:"Its traffic goes through the VPN"`
-	Error  string `json:"error,omitempty" doc:"Why dockarr can't read it"`
+	Paused      bool   `json:"paused"`
+	PauseReason string `json:"pauseReason,omitempty" doc:"Why SABnzbd paused its queue, when it paused itself for lack of space"`
+	VPN         bool   `json:"vpn" doc:"Its traffic goes through the VPN"`
+	Error       string `json:"error,omitempty" doc:"Why dockarr can't read it"`
 }
 
 // Download is one download.

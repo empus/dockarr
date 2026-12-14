@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { isActive, useDownloadApps, useDownloads, type Download } from '../../api/downloads'
+import { Notice } from '../../components/ui/Notice'
 import { NotRunning } from '../apps/NotRunning'
 import { notRunning, useAppStates } from '../apps/useAppStates'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -42,6 +43,7 @@ export function DownloadsPage() {
   const clientsOn = (apps.qbit && up('qbittorrent')) || (apps.sab && up('sabnzbd'))
   const arrs = apps.arrs.filter(up)
   const snap = useDownloads(clientsOn)
+  const sabPaused = snap?.clients.find((c) => c.id === 'sabnzbd' && c.paused)
   const tab: DownloadsTab = search.tab ?? 'active'
   const only: Protocol = search.only ?? 'all'
   const go = (s: Partial<DownloadsSearch>) => navigate({ search: (old) => ({ ...old, ...s }) })
@@ -148,19 +150,23 @@ export function DownloadsPage() {
       {(snap?.clients ?? [])
         .filter((c) => c.error && up(c.id))
         .map((c) => (
-          <p key={c.id} role="alert" className="error">
-            {c.name}: {c.error}
-          </p>
+          <Notice key={c.id} tone="err">
+            <p>
+              {c.name}: {c.error}
+            </p>
+          </Notice>
         ))}
       {(snap?.errors ?? [])
         .filter((e) => !down.some((a) => e.startsWith(a.name + ': ')))
         .map((e) => (
-          <p key={e} role="alert" className="error">
-            {e}
-          </p>
+          <Notice key={e} tone="err">
+            <p>{e}</p>
+          </Notice>
         ))}
-      {snap?.clients.find((c) => c.id === 'sabnzbd' && c.paused) && (
-        <p className={styles.note}>SABnzbd's whole queue is paused. Resume it in SABnzbd.</p>
+      {sabPaused && (
+        <Notice tone="warn">
+          <p>{sabPaused.pauseReason ?? "SABnzbd's whole queue is paused. Resume it in SABnzbd."}</p>
+        </Notice>
       )}
 
       <div role="tablist" aria-label="Downloads sections" className={tabStyles.tabs}>

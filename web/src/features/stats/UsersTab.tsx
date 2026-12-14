@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { usePlexSummary, usePlexUsers, type StatsRange, type Summary, type UserTally } from '../../api/plexStats'
 import { Button } from '../../components/ui/Button'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import table from '../../components/ui/Table.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -125,7 +126,9 @@ export function UserView({
         </div>
       </div>
       {error ? (
-        <p className="error">{error.message}</p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       ) : !data ? (
         <p className="muted">Loading…</p>
       ) : (

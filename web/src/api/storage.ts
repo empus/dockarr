@@ -1,18 +1,31 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from './client'
 import type { components } from './schema'
 
 export type Storage = components['schemas']['Storage']
 export type Space = components['schemas']['Space']
 export type UsagePoint = components['schemas']['UsagePoint']
+export type SystemDisk = components['schemas']['SystemDisk']
 export type NasStatus = components['schemas']['NASStatus']
 export type NasReading = components['schemas']['Reading']
 export type NasPool = components['schemas']['Pool']
 export type NasDisk = components['schemas']['Disk']
 
-/** The data share and scratch disk, as read by the self-heal job each minute. */
+/** The data share, scratch disk and system disk, as read by the self-heal job. */
 export function useStorage() {
   return useQuery({ queryKey: ['storage'], queryFn: () => unwrap(api.GET('/api/storage')), refetchInterval: 30_000 })
+}
+
+export function useRefreshStorage() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ queryKey: ['storage'] })
+}
+
+/** Starts removing old versions of the apps' images; resolves to the task ID. */
+export function useFreeSpace() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/storage/free-space')).then((r) => r.taskId),
+  })
 }
 
 /** How full a disk is, as df's Use%. */

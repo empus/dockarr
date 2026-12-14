@@ -59,7 +59,7 @@ export const updates: Schemas['Updates'] = {
   dockarr: { current: 'v0.1.0', latest: 'v0.2.0', auto: true },
   errors: [],
   rollbacks: [],
-  updates: [{ app: 'sonarr', current: '4.0.20.3014-ls8', latest: '4.0.21.3102-ls12', major: false }],
+  updates: [{ app: 'sonarr', current: '4.0.20.3014-ls8', latest: '4.0.21.3102-ls12', major: false, ready: true }],
 }
 
 export const heal: Schemas['HealOutputBody'] = {
@@ -123,6 +123,8 @@ export const storage: Schemas['Storage'] = {
   warnPct: 85,
   fullPct: 95,
   daysToFull: 410,
+  system: [{ mount: '/', holds: ["dockarr's data", 'Docker'], total: 56 * GB, used: 21 * GB, free: 32 * GB }],
+  systemUse: { images: 9.2 * GB, oldImages: 1.4 * GB, backups: 3.1 * GB, warnPct: 85, fullPct: 95 },
   share: { total: 16 * TB, used: 10.1 * TB, free: 5.9 * TB },
   scratch: { total: 250 * GB, used: 92 * GB, free: 158 * GB },
   history: Array.from({ length: 60 }, (_, i) => {

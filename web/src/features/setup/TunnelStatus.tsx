@@ -1,6 +1,7 @@
 import { useTunnel, type TunnelState } from '../../api/setup'
 import type { Tone } from '../../components/ui/Led'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { useRecheckOnChange } from './useRecheckOnChange'
 
 /** The tunnel's state as a light and a few words. */
@@ -34,9 +35,9 @@ export function TunnelStatus({ busy, onChange }: { busy: boolean; onChange: () =
 
   if (error)
     return (
-      <p role="alert" className="error">
-        {error.message}
-      </p>
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
     )
   if (!data?.enabled) return null
   const [tone, label] = tunnelSummary(data)

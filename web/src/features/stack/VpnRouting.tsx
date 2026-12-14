@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { usePlan, useSaveService, type ServiceView, type StackView } from '../../api/stack'
+import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { ConfirmOff, OffWarning } from './SettingsForm'
 import { vpnSetting, warnsOff } from './settings'
@@ -51,9 +52,9 @@ export function VpnRouting({ stack }: { stack: StackView }) {
           )
         })}
         {save.error && (
-          <p role="alert" className="error">
-            {save.error.message}
-          </p>
+          <Notice tone="err">
+            <p>{save.error.message}</p>
+          </Notice>
         )}
         <ConfirmOff
           setting={confirm ? vpnSetting(confirm)! : null}

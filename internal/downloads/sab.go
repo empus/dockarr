@@ -41,8 +41,9 @@ func (s sab) call(ctx context.Context, a wiring.Access, q url.Values, out any) e
 
 type sabQueue struct {
 	Queue struct {
-		Paused   bool   `json:"paused"`
-		KBPerSec string `json:"kbpersec"`
+		Paused   bool        `json:"paused"`
+		KBPerSec string      `json:"kbpersec"`
+		Free     json.Number `json:"diskspace1"` // GB free for the download folder
 		Slots    []struct {
 			ID         string `json:"nzo_id"`
 			Filename   string `json:"filename"`
@@ -87,6 +88,9 @@ func (s sab) items(ctx context.Context, a wiring.Access) (DownloadClient, []Down
 	}
 	kb, _ := strconv.ParseFloat(q.Queue.KBPerSec, 64)
 	c.Down, c.Paused = int64(kb*1024), q.Queue.Paused
+	if c.Paused {
+		c.PauseReason = s.pauseReason(ctx, a, q.Queue.Free)
+	}
 	var items []Download
 	for _, sl := range q.Queue.Slots {
 		mb, _ := strconv.ParseFloat(sl.MB, 64)
@@ -111,6 +115,24 @@ func (s sab) items(ctx context.Context, a wiring.Access) (DownloadClient, []Down
 		items = append(items, it)
 	}
 	return c, items, nil
+}
+
+// pauseReason says why SABnzbd's queue is paused when it paused itself for
+// lack of space in its download folder, which it never resumes from by
+// itself; self-heal does (wiring/sab_heal.go).
+func (s sab) pauseReason(ctx context.Context, a wiring.Access, free json.Number) string {
+	var w struct {
+		Warnings []wiring.SabWarning `json:"warnings"`
+	}
+	if s.call(ctx, a, url.Values{"mode": {"warnings"}}, &w) != nil {
+		return ""
+	}
+	at, ok := wiring.SpacePause(w.Warnings)
+	if !ok {
+		return ""
+	}
+	gb, _ := free.Float64()
+	return fmt.Sprintf("SABnzbd paused itself at %s: its download folder ran low on space (%.1f GB free now). dockarr resumes it once there's room again.", at.Format("15:04"), gb)
 }
 
 func speedGiven(items []Download) bool {

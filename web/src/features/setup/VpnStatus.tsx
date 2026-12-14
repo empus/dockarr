@@ -1,6 +1,7 @@
 import { useVpnStatus, type VpnStatus as Status } from '../../api/setup'
 import type { Tone } from '../../components/ui/Led'
 import { LiveStatus, Mono } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { useRecheckOnChange } from './useRecheckOnChange'
 
 /** gluetun's state as a light and a few words. */
@@ -46,9 +47,9 @@ export function VpnStatus({ busy, onChange }: { busy: boolean; onChange: () => v
 
   if (error)
     return (
-      <p role="alert" className="error">
-        {error.message}
-      </p>
+      <Notice tone="err">
+        <p>{error.message}</p>
+      </Notice>
     )
   if (!data) return null
   const [tone, label] = vpnSummary(data)

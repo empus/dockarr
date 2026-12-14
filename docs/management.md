@@ -59,6 +59,8 @@ Steps for apps you turned off are skipped. dockarr connects the apps to each oth
 
 **Needs a look** on the Active tab shows only the downloads that are stalled, failed or held for an import; the Overview's "need a look" count links there. **Find** (`/`) narrows Active and Seeding to a title or release name. **List** or **Cards** (`v`) and **Posters** change how every tab looks, and are remembered in this browser. Long lists show 50 at a time and add more as you scroll.
 
+When SABnzbd's whole queue is paused, the page says so, and why when SABnzbd paused itself because its download folder ran low on space; [self-heal](reference.md#self-heal) resumes it once there's room.
+
 **Needs import:** Sonarr and Radarr hold a release for you to confirm when they matched it only by its IMDb or TMDb ID, because its name doesn't match the title. dockarr shows the release next to what the app matched it to. **Import…** imports it as that title; **Wrong release…** blocklists it and searches for another. You get a [notification](#self-heal-and-notifications) for each.
 
 **Retry…** on a failed download removes it, blocklists the release and searches for another.
@@ -85,7 +87,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ## Storage
 
-**Storage** (`g d`) shows how full the media share is, its history, and when it'll be full at the current rate. With NAS monitoring on, it also shows the NAS's pools and disks: health, RAID state, temperatures and bad sectors. The scratch disk's level is there too.
+**Storage** (`g d`) shows how full the media share is, its history, and when it'll be full at the current rate. With NAS monitoring on, it also shows the NAS's pools and disks: health, RAID state, temperatures and bad sectors. The scratch disk's level is there too, and the **system disk**: the disk holding dockarr's data and Docker's images, with what the apps' images and backups use. **Free up space** (admins) removes old versions of the apps' images; self-heal does that by itself past 85% full.
 
 ## Backups
 
@@ -95,6 +97,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 - **Where:** `/opt/dockarr/backups/<app>/`, with a copy on the media share (optionally encrypted). The newest 7 of each are kept.
 - **Back up now** (`b`) backs up everything, and **Back up** on a row backs up one app. **Backup settings** opens the schedule, how many to keep and the copy on the share.
+- **When one fails**, it stays open in [Events](#events) until a backup works, as well as being [sent](reference.md#notifications). An app the backup stopped is started again, and the backup fails, saying so, if it won't start. The copy to the share gives up after 2 hours if the share stops answering.
 - **Restore…** puts an app's data back from a backup, after backing up what it has now.
 - **dockarr's own database** is restored by hand: stop dockarr, copy `dockarr-<time>.db` over `/opt/dockarr/dockarr.db`, and start it. Keep your own copy of `/opt/dockarr/secret.key`, which isn't backed up.
 - **Encrypted copies:** to use one on a new install, decrypt it with `age -d -o <file> <file>.age` (it asks for the passphrase), put it in `/opt/dockarr/backups/<app>/` and restore it from the page.
@@ -105,7 +108,7 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 **Apps** (`g a`) lists every container with its status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`.
 
-**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: the new versions download first while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
+**Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: new versions download in the background after each check (or first, if they haven't yet) while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
 
 **Updating dockarr:** when a new release is out, **Update dockarr…** (here or on the Overview) installs it (on Linux, installed from the release image). Only dockarr restarts; your apps keep running. Otherwise, run the installer again.
 
@@ -125,7 +128,7 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 
 **Events** (`g e`, or the bell) is dockarr's event log, kept for 90 days:
 
-- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them after every upgrade). Each closes by itself once it's over. Operators can **Dismiss** one, which hides it until it's reported again.
+- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them every day, the hour after the backup, and after every upgrade), such as a certificate that didn't renew. Each closes by itself once it's over, and links to where it's fixed: the Settings step whose check failed, the app's page, Storage, Backups or Downloads. Operators can **Dismiss** one, which hides it until it's reported again.
 - **All:** everything reported, open or over, with what self-heal repaired and the new versions found.
 - **Changes** (admins): what each person changed in dockarr (an action, its address, and whether it worked), never what they typed.
 
@@ -141,7 +144,7 @@ The result is a normal compose project, `dockarr-stack`, in `/opt/dockarr/stack/
 
 ## Self-heal and notifications
 
-Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, and Sonarr and Radarr giving up on a working download client or indexer. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did, and [Events](#events) keeps it. See [Self-heal](reference.md#self-heal).
+Every minute, dockarr repairs what commonly breaks a running stack: the VPN on a failing server, qBittorrent's forwarded port, apps that lost the VPN's network, stalled trackers, Sonarr and Radarr giving up on a working download client or indexer, and SABnzbd pausing itself when its download folder ran low on space. It pauses downloads when the scratch disk is nearly full or the share stops taking writes, and resumes them afterwards. It never deletes anything or applies stack changes. The Overview lists what it did, and [Events](#events) keeps it. See [Self-heal](reference.md#self-heal).
 
 dockarr tells you on **Discord**, **Pushover** or both (Settings → Notifications) about what it can't fix:
 

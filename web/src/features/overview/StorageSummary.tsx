@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { diskTone, hottest, nasSummary, nasTone, usedPct, useStorage } from '../../api/storage'
 import { Led } from '../../components/ui/Led'
 import { LiveStatus } from '../../components/ui/LiveStatus'
+import { Notice } from '../../components/ui/Notice'
 import { Progress } from '../../components/ui/Progress'
 import { formatClock, formatPercent, formatSize } from '../../lib/format'
 import styles from './OverviewPage.module.css'
@@ -11,9 +12,9 @@ export function StorageSummary() {
   const { data, error } = useStorage()
   if (error)
     return (
-      <p role="alert" className="error">
-        Storage: {error.message}
-      </p>
+      <Notice tone="err">
+        <p>Storage: {error.message}</p>
+      </Notice>
     )
   if (!data) return null
   const { share, nas } = data
@@ -23,8 +24,8 @@ export function StorageSummary() {
   if (!share && !nas) return null
   const stuck = data.stuck && (
     <span className={styles.line}>
-      <Led tone="err" label="Not accepting writes" /> Not accepting writes since {formatClock(data.stuck)}: check the
-      NAS or disk. Apps writing to it wait until it answers.
+      <Led tone="err" label="Can't be written to" /> Can't be written to since {formatClock(data.stuck)}, so downloads
+      are paused. <Link to="/storage">See why</Link>
     </span>
   )
   const nasLine = nas && (
@@ -39,7 +40,7 @@ export function StorageSummary() {
         <LiveStatus
           card
           tone={data.stuck ? 'err' : worst(tone, nas ? nasTone(nas) : 'ok')}
-          label={data.stuck ? 'Storage · not accepting writes' : `Storage · ${formatPercent(pct)} full`}
+          label={data.stuck ? "Storage · can't be written to" : `Storage · ${formatPercent(pct)} full`}
         >
           {stuck}
           <span className={styles.line}>

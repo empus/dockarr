@@ -3,6 +3,7 @@ package setup
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/store"
@@ -49,5 +50,26 @@ func TestCheckEvents(t *testing.T) {
 	s.checkEvents(ctx, d, []Check{{Label: "SABnzbd", Status: Fail, Detail: "it doesn't answer"}})
 	if sent != 2 {
 		t.Errorf("failing again sent %d, want 2", sent)
+	}
+}
+
+// Finished steps are checked once a day, the hour after the backup.
+func TestRecheckDaily(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	ctx := context.Background()
+	s.stack.UpdateGlobal(ctx, map[string]string{"backup_hour": "4"})
+	at := func(h int) time.Time { return time.Date(2026, 12, 12, h, 3, 0, 0, time.Local) }
+	s.recheckDue(ctx, at(4))
+	if got := s.setting(ctx, dailyKey); got != "" {
+		t.Fatalf("checked during the backup hour: %q", got)
+	}
+	s.recheckDue(ctx, at(5))
+	if got := s.setting(ctx, dailyKey); got != "2026-12-12" {
+		t.Fatalf("not checked at 5: %q", got)
+	}
+	s.store.SaveSettings(ctx, []store.Setting{{Key: dailyKey, Value: "2026-12-12"}}, nil)
+	s.recheckDue(ctx, at(5).Add(30*time.Minute))
+	if got := s.setting(ctx, dailyKey); got != "2026-12-12" {
+		t.Errorf("checked twice: %q", got)
 	}
 }

@@ -52,6 +52,8 @@ func TestPlexMap(t *testing.T) {
 type recDocker struct {
 	mu   sync.Mutex
 	runs []string
+	// status, when set, answers inspect for a container instead of "running".
+	status map[string]string
 }
 
 func (d *recDocker) Run(_ context.Context, _ io.Writer, args ...string) (string, error) {
@@ -59,6 +61,9 @@ func (d *recDocker) Run(_ context.Context, _ io.Writer, args ...string) (string,
 	defer d.mu.Unlock()
 	d.runs = append(d.runs, strings.Join(args, " "))
 	if args[0] == "inspect" {
+		if st, ok := d.status[args[len(args)-1]]; ok {
+			return st + "\n", nil
+		}
 		return "running\n", nil
 	}
 	return "", nil
@@ -401,7 +406,7 @@ func TestWireSab(t *testing.T) {
 	}
 	// It won't change it while jobs are queued or unpacking, and says so.
 	queued, last = 2, "Extracting"
-	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "it has 3 jobs. Run Deploy and connect again") {
+	if err := r.wireSab(ctx, &out); err == nil || !strings.Contains(err.Error(), "it has 3 jobs. dockarr's self-heal moves it") {
 		t.Errorf("busy SABnzbd: %v", err)
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/empus/dockarr/internal/store"
 )
 
 // A change is recorded with who made it, never its body; only admins see
@@ -39,5 +41,31 @@ func TestEventsAudit(t *testing.T) {
 	json.Unmarshal(adm.call("GET", "/api/events?view=actions", nil, 200), &list)
 	if len(list) != 1 {
 		t.Fatalf("actions = %+v, want marking seen not recorded", list)
+	}
+}
+
+// Each event points to where it's fixed.
+func TestFixFor(t *testing.T) {
+	ids := map[string]string{"Sonarr": "sonarr"}
+	for _, c := range []struct {
+		e    store.Event
+		want string
+	}{
+		{store.Event{Source: "checks/domain", App: "Settings", Kind: store.EventProblem}, "settings domain"},
+		{store.Event{Source: "backups", App: "Backups", Kind: store.EventProblem}, "backups "},
+		{store.Event{Source: "heal", App: "System disk", Kind: store.EventProblem}, "storage "},
+		{store.Event{Source: "heal", App: "VPN", Kind: store.EventProblem}, "settings vpn"},
+		{store.Event{Source: "health/Sonarr", App: "Sonarr", Kind: store.EventWarning}, "app sonarr"},
+		{store.Event{Source: "updates/check", App: "Sonarr", Kind: store.EventWarning}, "apps "},
+		{store.Event{Source: "audit", App: "Sonarr", Kind: store.EventAction}, ""},
+		{store.Event{Source: "heal", App: "Something", Kind: store.EventProblem}, ""},
+	} {
+		got := ""
+		if f := fixFor(c.e, ids); f != nil {
+			got = f.Page + " " + f.Step + f.App
+		}
+		if got != c.want {
+			t.Errorf("fixFor(%s %s) = %q, want %q", c.e.Source, c.e.App, got, c.want)
+		}
 	}
 }

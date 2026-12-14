@@ -1,5 +1,6 @@
 import { useHeal } from '../../api/heal'
 import { Led } from '../../components/ui/Led'
+import { Notice } from '../../components/ui/Notice'
 import { Panel } from '../../components/ui/Panel'
 import { formatClock, formatDate } from '../../lib/format'
 import styles from './HealPanel.module.css'
@@ -18,7 +19,9 @@ export function HealPanel() {
   return (
     <Panel index={2} title="Self-heal">
       {error ? (
-        <p className="error">{error.message}</p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       ) : (
         <>
           <p className="muted">

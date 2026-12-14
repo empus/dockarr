@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/empus/dockarr/internal/store"
 )
 
 // Each app is stopped while its folder is packed, with what its manifest
@@ -143,5 +146,43 @@ func TestRestore(t *testing.T) {
 		if !strings.Contains(script, want) {
 			t.Errorf("restore script lacks %q:\n%s", want, script)
 		}
+	}
+}
+
+// An app the backup stopped that won't start again fails the backup, saying
+// so, and is left for self-heal again.
+func TestBackupRestartFails(t *testing.T) {
+	restartWait = 0
+	d := &fakeDocker{}
+	s := newService(t, d)
+	starts := 0
+	d.other = func(args []string) (string, error) {
+		switch args[0] {
+		case "inspect":
+			return "running", nil
+		case "start":
+			starts++
+			if !s.isHeld("sonarr") {
+				t.Error("self-heal could touch it while it's stopped")
+			}
+			return "", errors.New("port is already allocated")
+		}
+		return "", nil
+	}
+	ctx := context.Background()
+	on := true
+	s.stack.UpdateService(ctx, "sonarr", &on, nil)
+	os.MkdirAll(filepath.Join(s.stack.Paths().AppData, "sonarr"), 0o755)
+	run, _ := s.PrepareBackup(nil)
+	err := run(ctx, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "Sonarr was stopped for the backup and didn't start again: port is already allocated") || starts != 2 {
+		t.Errorf("err = %v after %d starts", err, starts)
+	}
+	if s.isHeld("sonarr") {
+		t.Error("still held")
+	}
+	ev, _ := s.store.Events(ctx, store.EventQuery{Source: "backups"})
+	if len(ev) != 1 || !ev[0].Open || !strings.Contains(ev[0].Message, "didn't start again") {
+		t.Errorf("events: %+v", ev)
 	}
 }

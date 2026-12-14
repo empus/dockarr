@@ -141,6 +141,15 @@ type Service struct {
 	killSwitch Check  // last kill switch test
 	shareOwner string // what the NAS stores new files as, when not the stack user (nas_owner.go)
 
+	// held are the apps a backup or restore stopped, which self-heal leaves
+	// alone (backup.go).
+	held map[string]bool
+	// appsStarted are when WatchApps last started an app that hadn't.
+	appsStarted map[string]time.Time
+	// vpnTold is set while healVPN has reported a problem that isn't over.
+	vpnTold bool
+	// notifyFails counts alerts in a row that couldn't be delivered.
+	notifyFails int
 	// Self-heal state (heal.go, vpn_pin.go). healMu serialises heal rounds and
 	// server switches; the fields below it are guarded by mu.
 	healMu        sync.Mutex

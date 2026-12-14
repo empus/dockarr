@@ -15,6 +15,8 @@ import (
 // although it already had: dockarr stopped it.
 type Imported struct {
 	App     string
+	ID      string // the download's ID, lowercase
+	Client  string // Qbit or Sab
 	Title   string // what it was for, with episodes
 	Release string
 }
@@ -48,7 +50,7 @@ func (h *Hub) ClearImported(ctx context.Context) ([]Imported, error) {
 			errs = append(errs, err)
 			continue
 		}
-		for _, t := range q {
+		for key, t := range q {
 			if !t.inLibrary || !t.media.Clearable {
 				continue
 			}
@@ -60,7 +62,7 @@ func (h *Hub) ClearImported(ctx context.Context) ([]Imported, error) {
 			if t.media.Detail != "" {
 				title += " " + t.media.Detail
 			}
-			out = append(out, Imported{App: app, Title: title, Release: t.item.Name})
+			out = append(out, Imported{App: app, ID: key, Client: t.item.Client, Title: title, Release: t.item.Name})
 		}
 	}
 	return out, errors.Join(errs...)

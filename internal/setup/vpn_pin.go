@@ -264,10 +264,36 @@ func (s *Service) switchServer(ctx context.Context, w io.Writer, _ *env, _ Input
 	return s.SyncQbit(ctx, w)
 }
 
+// vpnBadSinceClock is when the VPN stopped working, as a time of day, which
+// stays the same while it's down.
+func (s *Service) vpnBadSinceClock() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.vpnBadSince.Format("15:04")
+}
+
 // healVPN pins the server once the VPN works, and moves to another when the
 // pinned one keeps failing or no longer fits the settings.
 func (s *Service) healVPN(ctx context.Context, note Note, p vpnPlan, v VPNStatus) {
 	healthy := p.healthy(v)
+	// A problem it reported is closed once the VPN works again; each note
+	// says the same while the problem lasts, so it's sent once.
+	inner := note
+	note = func(app, msg string, ok bool) {
+		s.mu.Lock()
+		s.vpnTold = s.vpnTold || !ok
+		s.mu.Unlock()
+		inner(app, msg, ok)
+	}
+	s.mu.Lock()
+	told := s.vpnTold
+	if healthy && told {
+		s.vpnTold = false
+	}
+	s.mu.Unlock()
+	if healthy && told {
+		inner("VPN", "Working again: the tunnel is up.", true)
+	}
 	s.mu.Lock()
 	if healthy {
 		s.vpnBadSince = time.Time{}
@@ -314,9 +340,9 @@ func (s *Service) healVPN(ctx context.Context, note Note, p vpnPlan, v VPNStatus
 	case len(countries) > 0 && !slices.ContainsFunc(countries, func(c string) bool { return strings.EqualFold(c, cur.place()) }):
 		why = cur.String() + " isn't in your server locations (" + strings.Join(countries, ", ") + ")"
 	case badFor >= failingFor && p.native():
-		why = fmt.Sprintf("%s has had no working tunnel or forwarded port for %s", cur, badFor.Round(time.Minute))
+		why = fmt.Sprintf("%s has had no working tunnel or forwarded port since %s", cur, s.vpnBadSinceClock())
 	case badFor >= failingFor:
-		why = fmt.Sprintf("%s has had no working tunnel for %s", cur, badFor.Round(time.Minute))
+		why = fmt.Sprintf("%s has had no working tunnel since %s", cur, s.vpnBadSinceClock())
 	}
 	if why == "" {
 		// gluetun restarted with an older setting: put it back on the pinned server.

@@ -3,6 +3,7 @@ import { usePlexSummary, useTautulliOn } from '../../api/plexStats'
 import { useStack } from '../../api/stack'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Kbd } from '../../components/ui/Kbd'
+import { Notice } from '../../components/ui/Notice'
 import { Segmented } from '../../components/ui/Segmented'
 import tabStyles from '../../components/ui/Tabs.module.css'
 import { useHotkeys } from '../../lib/hotkeys'
@@ -137,9 +138,9 @@ export function StatsPage() {
         ) : tab === 'users' && search.user ? (
           <UserView id={search.user} range={range} metric={metric} onBack={() => go({ user: undefined })} />
         ) : summary.error ? (
-          <p role="alert" className="error">
-            {summary.error.message}
-          </p>
+          <Notice tone="err">
+            <p>{summary.error.message}</p>
+          </Notice>
         ) : !summary.data ? (
           <p className="muted">Reading Tautulli's history…</p>
         ) : tab === 'users' ? (

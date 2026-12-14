@@ -1,10 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useDecideRequest, useFailedRequest, useRequests, type RequestFilter, type SeerrRequest } from '../../api/requests'
+import {
+  useDecideRequest,
+  useFailedRequest,
+  useRequests,
+  type RequestFilter,
+  type SeerrRequest,
+} from '../../api/requests'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge, type BadgeTone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Notice } from '../../components/ui/Notice'
 import { Pager } from '../../components/ui/Pager'
 import { Segmented } from '../../components/ui/Segmented'
 import { formatAgo, formatCount } from '../../lib/format'
@@ -105,9 +112,9 @@ export function RequestsPage() {
       </div>
       {!canOperate && <RoleNote>approve, decline or retry requests</RoleNote>}
       {(decide.error ?? failed.error) && (
-        <p role="alert" className="error">
-          {(decide.error ?? failed.error)?.message}
-        </p>
+        <Notice tone="err">
+          <p>{(decide.error ?? failed.error)?.message}</p>
+        </Notice>
       )}
       {failed.isSuccess && failed.variables.action === 'retry' && (
         <p role="status" className="muted">
@@ -115,9 +122,9 @@ export function RequestsPage() {
         </p>
       )}
       {error ? (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       ) : !data ? (
         <p className="muted">Loading…</p>
       ) : data.requests.length === 0 ? (

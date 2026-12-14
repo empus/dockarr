@@ -8,6 +8,7 @@ import {
   type Download,
 } from '../../api/downloads'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Notice } from '../../components/ui/Notice'
 import { ShowMore } from '../../components/ui/ShowMore'
 import { Switch } from '../../components/ui/Switch'
 import { formatBytes } from '../../lib/format'
@@ -50,20 +51,22 @@ export function ActiveList({
   return (
     <>
       {error && (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
+        <Notice tone="err">
+          <p>{error.message}</p>
+        </Notice>
       )}
       {importIt.data && (
-        <p role="status" className={styles.note}>
-          {importIt.data.imported === 1 ? 'Importing 1 file.' : `Importing ${importIt.data.imported} files.`}
-          {importIt.data.skipped.length > 0 && ` Left out: ${importIt.data.skipped.join('; ')}.`}
-        </p>
+        <Notice>
+          <p>
+            {importIt.data.imported === 1 ? 'Importing 1 file.' : `Importing ${importIt.data.imported} files.`}
+            {importIt.data.skipped.length > 0 && ` Left out: ${importIt.data.skipped.join('; ')}.`}
+          </p>
+        </Notice>
       )}
       {reject.isSuccess && (
-        <p role="status" className={styles.note}>
-          Rejected: it's blocklisted and a search for another release has started.
-        </p>
+        <Notice>
+          <p>Rejected: it's blocklisted and a search for another release has started.</p>
+        </Notice>
       )}
       {items.length === 0 ? (
         <p className="muted">{empty}</p>

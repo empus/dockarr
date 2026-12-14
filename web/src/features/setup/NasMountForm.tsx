@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Field, Input } from '../../components/ui/Field'
 import { useRole } from '../../api/useRole'
 import { Locked } from '../../components/ui/Locked'
+import { Notice } from '../../components/ui/Notice'
 import styles from './SettingsPage.module.css'
 
 const defaultOptions = '_netdev,nofail,noatime'
@@ -137,9 +138,9 @@ function NfsMountForm({ target, mac, busy, onMount }: FormProps) {
           </div>
         )}
         {exports.error && (
-          <p role="alert" className="error">
-            {exports.error.message}
-          </p>
+          <Notice tone="err">
+            <p>{exports.error.message}</p>
+          </Notice>
         )}
         <div className={styles.row}>
           <Button disabled={!server.trim() || exports.isPending} onClick={() => exports.mutate(server.trim())}>

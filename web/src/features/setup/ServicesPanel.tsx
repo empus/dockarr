@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSaveService, type StackView } from '../../api/stack'
+import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { CategorySwitch } from '../stack/CategorySwitch'
 import { categoryLabels, groupedCategories } from '../stack/categories'
@@ -34,9 +35,9 @@ export function ServicesPanel({ stack, onChange }: { stack: StackView; onChange:
     <Locked locked={!canAdmin}>
       <div className={styles.groups}>
         {(save.error ?? groupError) && (
-          <p role="alert" className="error">
-            {(save.error ?? groupError)?.message}
-          </p>
+          <Notice tone="err">
+            <p>{(save.error ?? groupError)?.message}</p>
+          </Notice>
         )}
         {categories.map((cat) => (
           <fieldset key={cat} className={styles.group}>

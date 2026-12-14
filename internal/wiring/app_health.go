@@ -57,20 +57,12 @@ func (w *Wirer) AppHealth(ctx context.Context) map[string][]Issue {
 
 // sabWarnings returns SABnzbd's warnings from the last hour, each once.
 func (r *run) sabWarnings(ctx context.Context) ([]Issue, bool) {
-	base, err := r.locate(sabnzbd)
+	s, err := r.sabNow()
 	if err != nil {
 		return nil, false
 	}
-	s := sabAPI{http: r.HTTP, base: base}
-	if s.key, err = r.sabKey(); err != nil {
-		return nil, false
-	}
 	var res struct {
-		Warnings []struct {
-			Text string `json:"text"`
-			Type string `json:"type"`
-			Time int64  `json:"time"`
-		} `json:"warnings"`
+		Warnings []SabWarning `json:"warnings"`
 	}
 	if s.call(ctx, url.Values{"mode": {"warnings"}}, &res) != nil {
 		return nil, false

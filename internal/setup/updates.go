@@ -31,6 +31,7 @@ type Update struct {
 	Current string `json:"current" doc:"The tag it runs"`
 	Latest  string `json:"latest" doc:"The newest tag of the same kind"`
 	Major   bool   `json:"major" doc:"The first number changes, which usually means bigger changes"`
+	Ready   bool   `json:"ready" doc:"Its new version is already downloaded, so updating only backs up and restarts it"`
 }
 
 // Rollback is how to undo an app's last update.
@@ -205,7 +206,7 @@ func (s *Service) notifyUpdates(ctx context.Context, found []Update) {
 }
 
 // RunUpdateChecks looks for newer versions a few minutes after start, then
-// every 12 hours, until ctx ends.
+// every 12 hours, until ctx ends, and downloads them in the background.
 func (s *Service) RunUpdateChecks(ctx context.Context) {
 	t := time.NewTimer(5 * time.Minute)
 	defer t.Stop()
@@ -216,6 +217,7 @@ func (s *Service) RunUpdateChecks(ctx context.Context) {
 		case <-t.C:
 		}
 		s.CheckUpdates(ctx)
+		s.prepull(ctx)
 		t.Reset(checkEvery)
 	}
 }
@@ -226,6 +228,10 @@ func (s *Service) RunUpdateChecks(ctx context.Context) {
 func (s *Service) PrepareUpdate(id, tag string) (func(context.Context, io.Writer) error, error) {
 	s.upd.mu.Lock()
 	i := slices.IndexFunc(s.upd.updates, func(u Update) bool { return u.App == id && u.Latest == tag })
+	var u Update
+	if i >= 0 {
+		u = s.upd.updates[i]
+	}
 	s.upd.mu.Unlock()
 	if i < 0 {
 		return nil, &InputError{"that isn't an update dockarr found; check for updates again"}
@@ -236,7 +242,14 @@ func (s *Service) PrepareUpdate(id, tag string) (func(context.Context, io.Writer
 	}
 	return func(ctx context.Context, w io.Writer) error {
 		defer release()
-		return s.updateApp(ctx, w, id, tag)
+		if err := s.roomFor(ctx, w, s.updateNeed(ctx, []Update{u}), "Updating "+s.AppName(id)); err != nil {
+			return err
+		}
+		if err := s.updateApp(ctx, w, id, tag); err != nil {
+			return err
+		}
+		s.pruneAfterUpdate(ctx, w)
+		return nil
 	}, nil
 }
 
