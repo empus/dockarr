@@ -9686,6 +9686,19 @@
         "operationId": "lookup-titles",
         "parameters": [
           {
+            "explode": false,
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sonarr",
+                "radarr"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "A title, or tvdb:ID, tmdb:ID or imdb:ID",
             "explode": false,
             "in": "query",

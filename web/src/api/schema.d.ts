@@ -6621,6 +6621,7 @@ export interface operations {
     "lookup-titles": {
         parameters: {
             query: {
+                app: "sonarr" | "radarr";
                 /** @description A title, or tvdb:ID, tmdb:ID or imdb:ID */
                 term: string;
             };

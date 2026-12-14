@@ -27,15 +27,12 @@ type addOptions struct {
 func (s *Server) registerAdd() {
 	tags := []string{"downloads"}
 	errs := []int{404, 409, 422, 502}
-	type appQuery struct {
-		App string `query:"app" enum:"sonarr,radarr" required:"true"`
-	}
 
 	register(s, viewer, huma.Operation{
 		OperationID: "lookup-titles", Method: http.MethodGet, Path: "/api/downloads/lookup", Tags: tags,
 		Summary: "Find shows on TheTVDB (through Sonarr) or films on TMDB (through Radarr) to add", Errors: errs,
 	}, func(ctx context.Context, in *struct {
-		appQuery
+		App  string `query:"app" enum:"sonarr,radarr" required:"true"`
 		Term string `query:"term" required:"true" minLength:"1" maxLength:"200" doc:"A title, or tvdb:ID, tmdb:ID or imdb:ID"`
 	}) (*struct{ Body []downloads.Found }, error) {
 		found, err := s.Downloads.Lookup(ctx, in.App, in.Term)
@@ -45,7 +42,9 @@ func (s *Server) registerAdd() {
 	register(s, viewer, huma.Operation{
 		OperationID: "list-profiles", Method: http.MethodGet, Path: "/api/downloads/profiles", Tags: tags,
 		Summary: "Sonarr's or Radarr's quality profiles, for adding a show or film", Errors: errs,
-	}, func(ctx context.Context, in *appQuery) (*struct{ Body addOptions }, error) {
+	}, func(ctx context.Context, in *struct {
+		App string `query:"app" enum:"sonarr,radarr" required:"true"`
+	}) (*struct{ Body addOptions }, error) {
 		profiles, err := s.Downloads.Profiles(ctx, in.App)
 		if err != nil {
 			return nil, downloadsErr(err)
