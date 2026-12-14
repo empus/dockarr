@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useEventSource } from '../lib/useEventSource'
 import { api, unwrap } from './client'
@@ -12,6 +12,7 @@ export type Wanted = components['schemas']['Wanted']
 export type Finished = components['schemas']['Finished']
 export type CalendarItem = components['schemas']['CalendarItem']
 export type Found = components['schemas']['Found']
+export type Watched = components['schemas']['Watched']
 export type Monitor = 'all' | 'future' | 'firstSeason' | 'latestSeason'
 export type Arr = Wanted['app']
 export type WantedKind = 'missing' | 'cutoff'
@@ -96,11 +97,23 @@ export function useProfiles(app: Arr, enabled = true) {
   })
 }
 
+/** The shows Sonarr or the films Radarr is monitoring, by title. */
+export function useMonitored(app: Arr, enabled = true) {
+  return useQuery({
+    queryKey: ['downloads', 'monitored', app],
+    queryFn: () => unwrap(api.GET('/api/downloads/monitored', { params: { query: { app } } })),
+    staleTime: 60_000,
+    enabled,
+  })
+}
+
 /** Adds a show or film to Sonarr or Radarr, which then search for it. */
 export function useAddTitle() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (b: { app: Arr; remoteId: number; profile: number; monitor: Monitor }) =>
       unwrap(api.POST('/api/downloads/add', { body: b })),
+    onSuccess: (_, b) => qc.invalidateQueries({ queryKey: ['downloads', 'monitored', b.app] }),
   })
 }
 

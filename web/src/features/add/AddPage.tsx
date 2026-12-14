@@ -18,6 +18,7 @@ import { Kbd } from '../../components/ui/Kbd'
 import { Segmented } from '../../components/ui/Segmented'
 import { useHotkeys } from '../../lib/hotkeys'
 import { MediaTitle } from '../downloads/MediaTitle'
+import { MonitoredList } from './MonitoredList'
 import styles from './AddPage.module.css'
 
 const kinds: { value: Arr; label: string }[] = [
@@ -32,7 +33,8 @@ const monitors: { value: Monitor; label: string }[] = [
   { value: 'latestSeason', label: 'Latest season' },
 ]
 
-/** Find a show or film and add it to Sonarr or Radarr, which search the indexers for it straight away. */
+/** Find a show or film and add it to Sonarr or Radarr, which search the indexers for it straight away;
+ *  below, what they already monitor. */
 export function AddPage() {
   const apps = useDownloadApps()
   const { canOperate } = useRole()
@@ -142,6 +144,7 @@ export function AddPage() {
           ))}
         </ul>
       )}
+      {app && <MonitoredList app={app} />}
     </>
   )
 }

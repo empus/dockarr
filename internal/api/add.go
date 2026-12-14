@@ -62,6 +62,16 @@ func (s *Server) registerAdd() {
 		return &struct{ Body addOptions }{out}, nil
 	})
 
+	register(s, viewer, huma.Operation{
+		OperationID: "list-monitored", Method: http.MethodGet, Path: "/api/downloads/monitored", Tags: tags,
+		Summary: "The shows Sonarr or the films Radarr is monitoring, by title", Errors: errs,
+	}, func(ctx context.Context, in *struct {
+		App string `query:"app" enum:"sonarr,radarr" required:"true"`
+	}) (*struct{ Body []downloads.Watched }, error) {
+		list, err := s.Downloads.Monitored(ctx, in.App)
+		return &struct{ Body []downloads.Watched }{list}, downloadsErr(err)
+	})
+
 	register(s, operator, huma.Operation{
 		OperationID: "add-title", Method: http.MethodPost, Path: "/api/downloads/add", Tags: tags,
 		Summary:     "Add a show or film to Sonarr or Radarr, monitored, and search for it",

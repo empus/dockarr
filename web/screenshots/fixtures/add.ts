@@ -64,3 +64,95 @@ export const profiles = {
   ],
   default: 4,
 }
+
+type Watched = Schemas['Watched']
+
+const watchedShows: Watched[] = [
+  {
+    app: 'sonarr',
+    id: 4,
+    title: 'Harbour Lights',
+    year: 2023,
+    network: 'Northwind',
+    status: 'continuing',
+    have: 22,
+    total: 24,
+    next: '2026-11-22T01:00:00Z',
+    size: 61e9,
+  },
+  {
+    app: 'sonarr',
+    id: 6,
+    title: 'Midnight Bakery',
+    year: 2024,
+    network: 'Tidewater',
+    status: 'continuing',
+    have: 19,
+    total: 20,
+    next: '2026-11-18T03:00:00Z',
+    size: 38e9,
+  },
+  {
+    app: 'sonarr',
+    id: 1,
+    title: 'The Lighthouse Keepers',
+    year: 2025,
+    network: 'Coastline TV',
+    status: 'continuing',
+    have: 14,
+    total: 14,
+    next: '2026-11-20T02:00:00Z',
+    size: 29e9,
+  },
+  {
+    app: 'sonarr',
+    id: 9,
+    title: 'Allotment Wars',
+    year: 2026,
+    network: 'Northwind',
+    status: 'upcoming',
+    have: 0,
+    total: 0,
+    next: '2026-11-20T20:00:00Z',
+    size: 0,
+  },
+]
+
+const watchedFilms: Watched[] = [
+  {
+    app: 'radarr',
+    id: 8,
+    title: 'Big Buck Bunny',
+    year: 2008,
+    network: 'Blender Foundation',
+    status: 'released',
+    have: 0,
+    total: 1,
+    size: 0,
+  },
+  {
+    app: 'radarr',
+    id: 10,
+    title: 'Cosmos Laundromat',
+    year: 2015,
+    network: 'Blender Foundation',
+    status: 'inCinemas',
+    have: 0,
+    total: 1,
+    size: 0,
+  },
+  {
+    app: 'radarr',
+    id: 2,
+    title: 'Tears of Steel',
+    year: 2012,
+    network: 'Blender Foundation',
+    status: 'released',
+    have: 1,
+    total: 1,
+    size: 7e9,
+  },
+]
+
+/** What Sonarr or Radarr monitors. */
+export const monitored = (q: URLSearchParams): Watched[] => (q.get('app') === 'radarr' ? watchedFilms : watchedShows)

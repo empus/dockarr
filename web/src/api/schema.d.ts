@@ -639,6 +639,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/monitored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shows Sonarr or the films Radarr is monitoring, by title */
+        get: operations["list-monitored"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/pause": {
         parameters: {
             query?: never;
@@ -4641,6 +4658,39 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        Watched: {
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /**
+             * Format: int64
+             * @description A show's monitored episodes with a file; 1 for a film that has one
+             */
+            have: number;
+            /**
+             * Format: int64
+             * @description Its ID in Sonarr or Radarr
+             */
+            id: number;
+            /** @description A show's network or a film's studio */
+            network?: string;
+            /** @description A show's next episode, RFC 3339 */
+            next?: string;
+            /**
+             * Format: int64
+             * @description On disk
+             */
+            size: number;
+            /** @description e.g. continuing, ended, upcoming, announced, inCinemas, released */
+            status: string;
+            title: string;
+            /**
+             * Format: int64
+             * @description A show's monitored episodes that have aired; 1 for a film
+             */
+            total: number;
+            /** Format: int64 */
+            year?: number;
+        };
         Watcher: {
             name: string;
             /** Format: int64 */
@@ -6638,6 +6688,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Found"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-monitored": {
+        parameters: {
+            query: {
+                app: "sonarr" | "radarr";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Watched"][];
                 };
             };
             /** @description Not Found */
