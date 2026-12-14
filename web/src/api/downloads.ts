@@ -107,6 +107,15 @@ export function useMonitored(app: Arr, enabled = true) {
   })
 }
 
+/** Stops Sonarr or Radarr watching for a show or film; it keeps its files. */
+export function useUnmonitor() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { app: Arr; id: number }) => unwrap(api.POST('/api/downloads/unmonitor', { body: b })),
+    onSuccess: (_, b) => qc.invalidateQueries({ queryKey: ['downloads', 'monitored', b.app] }),
+  })
+}
+
 /** Adds a show or film to Sonarr or Radarr, which then search for it. */
 export function useAddTitle() {
   const qc = useQueryClient()

@@ -3,6 +3,7 @@ package downloads
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 )
@@ -74,4 +75,18 @@ func (h *Hub) Monitored(ctx context.Context, app string) ([]Watched, error) {
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// Unmonitor tells Sonarr or Radarr to stop watching for a show or film. It
+// stays in the library with its files, and monitoring it again in the app
+// undoes this.
+func (h *Hub) Unmonitor(ctx context.Context, app string, id int) error {
+	a, err := h.arr(ctx, app)
+	if err != nil {
+		return err
+	}
+	if app == Radarr {
+		return a.send(ctx, http.MethodPut, "/movie/editor", map[string]any{"movieIds": []int{id}, "monitored": false})
+	}
+	return a.send(ctx, http.MethodPut, "/series/editor", map[string]any{"seriesIds": []int{id}, "monitored": false})
 }

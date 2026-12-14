@@ -39,3 +39,32 @@ func TestMonitored(t *testing.T) {
 		t.Fatalf("films = %+v, %v", films, err)
 	}
 }
+
+// Unmonitor turns monitoring off through each app's editor, for that title only.
+func TestUnmonitor(t *testing.T) {
+	got := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got[r.Method+" "+r.URL.Path] = string(b)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer srv.Close()
+	h := New(func(_ context.Context, app string) (wiring.Access, error) {
+		return wiring.Access{Base: srv.URL + "/" + app, Key: "k"}, nil
+	})
+	if err := h.Unmonitor(context.Background(), Sonarr, 7); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Unmonitor(context.Background(), Radarr, 9); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"PUT /sonarr/api/v3/series/editor": `{"monitored":false,"seriesIds":[7]}`,
+		"PUT /radarr/api/v3/movie/editor":  `{"monitored":false,"movieIds":[9]}`,
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q (got %v)", k, got[k], v, got)
+		}
+	}
+}

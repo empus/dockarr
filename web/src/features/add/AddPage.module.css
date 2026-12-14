@@ -138,3 +138,7 @@
   align-items: center;
   font-size: 12px;
 }
+
+.row .body {
+  flex: 1;
+}

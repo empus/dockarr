@@ -73,6 +73,20 @@ func (s *Server) registerAdd() {
 	})
 
 	register(s, operator, huma.Operation{
+		OperationID: "unmonitor-title", Method: http.MethodPost, Path: "/api/downloads/unmonitor", Tags: tags,
+		Summary:     "Stop Sonarr or Radarr watching for a show or film",
+		Description: "It stays in the library with its files.",
+		Errors:      errs,
+	}, func(ctx context.Context, in *struct {
+		Body struct {
+			App string `json:"app" enum:"sonarr,radarr"`
+			ID  int    `json:"id" minimum:"1" doc:"Its ID in Sonarr or Radarr"`
+		}
+	}) (*struct{ Body struct{} }, error) {
+		return &struct{ Body struct{} }{}, downloadsErr(s.Downloads.Unmonitor(ctx, in.Body.App, in.Body.ID))
+	})
+
+	register(s, operator, huma.Operation{
 		OperationID: "add-title", Method: http.MethodPost, Path: "/api/downloads/add", Tags: tags,
 		Summary:     "Add a show or film to Sonarr or Radarr, monitored, and search for it",
 		Description: "It goes in the app's first library folder. 409 when it's already there.",
