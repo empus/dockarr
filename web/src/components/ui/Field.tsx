@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import type { ComponentProps, ReactNode, TextareaHTMLAttributes } from 'react'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import styles from './Field.module.css'
@@ -13,7 +13,7 @@ export function Field({ label, children }: { label: ReactNode; children: ReactNo
   )
 }
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: ComponentProps<'input'>) {
   return <input className={[styles.input, className].filter(Boolean).join(' ')} {...rest} />
 }
 

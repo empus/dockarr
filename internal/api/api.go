@@ -118,6 +118,7 @@ func New(d Deps) *Server {
 	s.registerHeal()
 	s.registerStats()
 	s.registerDownloads()
+	s.registerAdd()
 	s.registerRequests()
 	s.registerBackups()
 	s.registerUpdates()

@@ -73,6 +73,10 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 **Calendar** (`g k`) shows what Sonarr and Radarr expect: monitored episodes with their air time, and films on each of their release dates, in cinemas, digital and physical. **Week** (`w`) shows a week, a column a day; **Month** (`m`) shows the whole month from Monday, each title on a line with a green mark once downloaded and an amber one when missing. On a narrow screen both become a list of days, and the month lists only days with something on. The calendar remembers which view you last used in this browser. In the week view each title is marked **Downloaded** once it's in the library, or **Missing** when its date has passed without it. **Previous** (`p`), **This week** or **This month** (`t`) and **Next** (`n`) move a week or a month at a time, and **TV** or **Films** shows only one app. Times are in your browser's time zone. Click a title to see its details.
 
+## Add
+
+**Add** (`g n`) finds a show or film and puts it in Sonarr or Radarr, which search your indexers for it at once and send what they find to qBittorrent or SABnzbd. Pick **TV** (`t`) or **Films** (`f`), type a title (`/` jumps to the box) and press **Enter**. Shows come from TheTVDB through Sonarr, films from TMDB through Radarr; `tvdb:ID`, `tmdb:ID` and `imdb:ID` find one exactly. **Quality** is the profile to download in, dockarr's own by default, and for a show **Get** says which episodes: all, only new ones, the first season or the latest. **Add to Sonarr** or **Add to Radarr** adds it, monitored, in the app's first library folder. What's already in your library says so; click its title to see its details. Adding needs an operator or admin.
+
 ## Requests
 
 ![Requests waiting for approval](images/requests.png)
@@ -188,7 +192,7 @@ Everyone, whatever their role, manages their own appearance, password, passkeys 
 | Role | Can |
 |---|---|
 | **admin** | Everything, including Settings, the Stack, applying changes, updates, restores, DNS and domain, and users |
-| **operator** | Day-to-day work: approve, decline, retry or remove requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), start, stop and restart apps, read app logs, run checks, test indexers, check for updates and **Back up now** |
+| **operator** | Day-to-day work: approve, decline, retry or remove requests, act on downloads (pause, resume, remove, import, wrong release, retry, search), add shows and films, start, stop and restart apps, read app logs, run checks, test indexers, check for updates and **Back up now** |
 | **viewer** | See every page except app logs (they can contain keys and addresses), but change nothing |
 
 Buttons and shortcuts a role can't use are hidden or greyed out, with a short note saying so. dockarr enforces the same rules on the server.
@@ -212,7 +216,7 @@ dockarr always keeps at least one admin, and an admin can't change their own rol
 | Keys | Action |
 |---|---|
 | `⌘K` / `Ctrl K` | Command palette: jump to any app or page, run a command, change preferences |
-| `g` then `o` `a` `q` `k` `c` `r` `d` `b` `t` `l` `e` `i` `s` `p` `u` | Go to Overview, Apps, Downloads, Calendar, Statistics, Requests, Storage, Backups, Stack, Logs, Events, IRC Bots, Settings, Users (admins), Account |
+| `g` then `o` `a` `q` `k` `n` `c` `r` `d` `b` `t` `l` `e` `i` `s` `p` `u` | Go to Overview, Apps, Downloads, Calendar, Add, Statistics, Requests, Storage, Backups, Stack, Logs, Events, IRC Bots, Settings, Users (admins), Account |
 | `1`–`9` | Focus a numbered panel |
 | `[` | Collapse the sidebar |
 | `L` | Light or dark mode |

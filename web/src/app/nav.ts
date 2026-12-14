@@ -6,6 +6,7 @@ export type NavItem = {
     | '/apps'
     | '/downloads'
     | '/calendar'
+    | '/add'
     | '/stats'
     | '/requests'
     | '/storage'
@@ -50,6 +51,14 @@ export const navItems: NavItem[] = [
     label: 'Calendar',
     icon: 'calendar',
     keys: 'g k',
+    services: ['sonarr', 'radarr'],
+    notOnPhone: true,
+  },
+  {
+    to: '/add',
+    label: 'Add',
+    icon: 'plus',
+    keys: 'g n',
     services: ['sonarr', 'radarr'],
     notOnPhone: true,
   },

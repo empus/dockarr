@@ -542,6 +542,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a show or film to Sonarr or Radarr, monitored, and search for it
+         * @description It goes in the app's first library folder. 409 when it's already there.
+         */
+        post: operations["add-title"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/calendar": {
         parameters: {
             query?: never;
@@ -602,6 +622,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find shows on TheTVDB (through Sonarr) or films on TMDB (through Radarr) to add */
+        get: operations["lookup-titles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/pause": {
         parameters: {
             query?: never;
@@ -613,6 +650,23 @@ export interface paths {
         put?: never;
         /** Pause or resume a download in its client */
         post: operations["pause-download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sonarr's or Radarr's quality profiles, for adding a show or film */
+        get: operations["list-profiles"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1839,6 +1893,59 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        "Add-titleRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Add-titleRequest.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /**
+             * @description Which of a show's episodes to get
+             * @default all
+             * @enum {string}
+             */
+            monitor: "all" | "future" | "firstSeason" | "latestSeason";
+            /**
+             * Format: int64
+             * @description Quality profile ID
+             */
+            profile: number;
+            /**
+             * Format: int64
+             * @description The show's TVDB ID or the film's TMDB ID
+             */
+            remoteId: number;
+        };
+        AddOptions: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AddOptions.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description The profile dockarr set up, else the first; 0 when there are none
+             */
+            default: number;
+            profiles: components["schemas"]["Profile"][];
+        };
+        AddedOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AddedOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Its ID in Sonarr or Radarr
+             */
+            id: number;
+        };
         Alert: {
             /** @enum {string} */
             level: "info" | "warning" | "critical";
@@ -2769,6 +2876,35 @@ export interface components {
             size: number;
             title: string;
         };
+        Found: {
+            /** @enum {string} */
+            app: "sonarr" | "radarr";
+            /**
+             * Format: int64
+             * @description Its ID in Sonarr or Radarr, when it's already there
+             */
+            id?: number;
+            /** @description A show's network or a film's studio */
+            network?: string;
+            overview?: string;
+            /** @description Its poster on the internet */
+            poster?: string;
+            /**
+             * Format: int64
+             * @description The show's TVDB ID or the film's TMDB ID
+             */
+            remoteId: number;
+            /**
+             * Format: int64
+             * @description A show's seasons, specials left out
+             */
+            seasons?: number;
+            /** @description e.g. continuing, ended, announced, released */
+            status?: string;
+            title: string;
+            /** Format: int64 */
+            year?: number;
+        };
         Grab: {
             date: string;
             indexer?: string;
@@ -3439,6 +3575,11 @@ export interface components {
             servers: components["schemas"]["ServerConfig"][];
             /** @enum {string} */
             services: "none" | "nickserv" | "x" | "q";
+        };
+        Profile: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Rating: {
             /** @description e.g. IMDb, Rotten Tomatoes */
@@ -6201,6 +6342,75 @@ export interface operations {
             };
         };
     };
+    "add-title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Add-titleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedOutputBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-calendar": {
         parameters: {
             query: {
@@ -6408,6 +6618,74 @@ export interface operations {
             };
         };
     };
+    "lookup-titles": {
+        parameters: {
+            query: {
+                /** @description A title, or tvdb:ID, tmdb:ID or imdb:ID */
+                term: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "pause-download": {
         parameters: {
             query?: never;
@@ -6428,6 +6706,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-profiles": {
+        parameters: {
+            query: {
+                app: "sonarr" | "radarr";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOptions"];
                 };
             };
             /** @description Not Found */

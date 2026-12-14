@@ -11,6 +11,8 @@ export type DownloadClient = components['schemas']['DownloadClient']
 export type Wanted = components['schemas']['Wanted']
 export type Finished = components['schemas']['Finished']
 export type CalendarItem = components['schemas']['CalendarItem']
+export type Found = components['schemas']['Found']
+export type Monitor = 'all' | 'future' | 'firstSeason' | 'latestSeason'
 export type Arr = Wanted['app']
 export type WantedKind = 'missing' | 'cutoff'
 export type DownloadRef = { client: Download['client']; id: string }
@@ -70,6 +72,35 @@ export function useCalendar(start: Date, end: Date, enabled = true) {
     placeholderData: keepPreviousData,
     refetchInterval: 5 * 60_000,
     enabled,
+  })
+}
+
+/** Shows (TheTVDB, through Sonarr) or films (TMDB, through Radarr) matching term. */
+export function useLookup(app: Arr, term: string) {
+  return useQuery({
+    queryKey: ['downloads', 'lookup', app, term],
+    queryFn: () => unwrap(api.GET('/api/downloads/lookup', { params: { query: { app, term } } })),
+    enabled: term.trim() !== '',
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+/** Sonarr's or Radarr's quality profiles, and the one dockarr set up. */
+export function useProfiles(app: Arr, enabled = true) {
+  return useQuery({
+    queryKey: ['downloads', 'profiles', app],
+    queryFn: () => unwrap(api.GET('/api/downloads/profiles', { params: { query: { app } } })),
+    staleTime: 5 * 60_000,
+    enabled,
+  })
+}
+
+/** Adds a show or film to Sonarr or Radarr, which then search for it. */
+export function useAddTitle() {
+  return useMutation({
+    mutationFn: (b: { app: Arr; remoteId: number; profile: number; monitor: Monitor }) =>
+      unwrap(api.POST('/api/downloads/add', { body: b })),
   })
 }
 

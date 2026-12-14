@@ -49,6 +49,16 @@ func (r *run) profileName(id string) string {
 	return qualityProfiles[r.cfg.Services["recyclarr"].Values["quality"]][id]
 }
 
+// QualityProfile is the quality profile dockarr sets up in Sonarr or Radarr
+// (id), or "" while Recyclarr, which adds it, is off.
+func (w *Wirer) QualityProfile(ctx context.Context, id string) (string, error) {
+	r, err := w.start(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	return r.profileName(id), nil
+}
+
 // syncRecyclarr runs Recyclarr's sync, so the quality profile and sizes
 // reach Sonarr and Radarr now instead of at midnight, e.g. after the
 // setting changed. A sync that changes nothing takes a second or two.
