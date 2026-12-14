@@ -31,6 +31,13 @@
   cursor: pointer;
 }
 
+/* Eight tabs fit a 360-pixel phone with a little room between labels. */
+@media (max-width: 380px) {
+  .tab {
+    font-size: 10px;
+  }
+}
+
 .active {
   color: var(--text);
 }

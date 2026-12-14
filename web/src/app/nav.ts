@@ -60,7 +60,6 @@ export const navItems: NavItem[] = [
     icon: 'plus',
     keys: 'g n',
     services: ['sonarr', 'radarr'],
-    notOnPhone: true,
   },
   { to: '/stats', label: 'Statistics', short: 'Stats', icon: 'chart', keys: 'g c', services: ['tautulli'] },
   { to: '/requests', label: 'Requests', icon: 'inbox', keys: 'g r', services: ['seerr'] },
