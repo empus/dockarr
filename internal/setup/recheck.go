@@ -11,6 +11,7 @@ import (
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 const (
@@ -154,4 +155,31 @@ func (s *Service) setting(ctx context.Context, key string) string {
 		}
 	}
 	return ""
+}
+
+// CheckFix is what a failed check's event can repair on its own: the app
+// (the check's ID) and those of its latest problems that have a repair.
+// Empty when the step has no repairs, hasn't been checked since dockarr
+// started, or the check passes now.
+func (s *Service) CheckFix(step, message string) (app string, problems []wiring.Problem) {
+	d := s.def(step)
+	if d == nil || d.actions["repair"] == nil {
+		return "", nil
+	}
+	s.mu.Lock()
+	st := s.results[step]
+	s.mu.Unlock()
+	for _, c := range st.Checks {
+		if c.Status == Fail && strings.HasPrefix(message, d.title+": "+c.Label+": ") {
+			for _, p := range c.Problems {
+				if p.Repair != "" {
+					problems = append(problems, p)
+				}
+			}
+			if problems != nil {
+				return c.ID, problems
+			}
+		}
+	}
+	return "", nil
 }

@@ -111,6 +111,15 @@ func (s *Server) registerDownloads() {
 	})
 
 	register(s, operator, huma.Operation{
+		OperationID: "recheck-download", Method: http.MethodPost, Path: "/api/downloads/recheck", Tags: tags,
+		Summary: "Check a torrent's files on disk again",
+		Description: "qBittorrent checks the files it has, e.g. after missing ones were put back, then seeds or downloads " +
+			"the rest. Nothing is deleted. Only for torrents.", Errors: errs,
+	}, func(ctx context.Context, in *struct{ Body DownloadRef }) (*ok, error) {
+		return &ok{}, downloadsErr(s.Downloads.Recheck(ctx, in.Body.Client, in.Body.ID))
+	})
+
+	register(s, operator, huma.Operation{
 		OperationID: "import-download", Method: http.MethodPost, Path: "/api/downloads/import", Tags: tags,
 		Summary: "Import a download Sonarr or Radarr holds for a manual import",
 		Description: "Into the title the app matched it to, as the app's own Manual Import does. Only for a " +
@@ -148,7 +157,8 @@ func downloadsErr(err error) error {
 		return huma.Error404NotFound("that app isn't turned on: turn it on in Settings → Services")
 	case errors.Is(err, downloads.ErrNotFound), errors.Is(err, downloads.ErrNotQueued):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, downloads.ErrFinished), errors.Is(err, downloads.ErrNotBlocked), errors.Is(err, downloads.ErrNotClearable):
+	case errors.Is(err, downloads.ErrFinished), errors.Is(err, downloads.ErrNotBlocked), errors.Is(err, downloads.ErrNotClearable),
+		errors.Is(err, downloads.ErrNotTorrent):
 		return huma.Error409Conflict(err.Error())
 	}
 	return huma.Error502BadGateway(err.Error())

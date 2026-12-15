@@ -115,7 +115,7 @@ func (r *run) checkPlex(ctx context.Context, c *checker, a api) {
 	if r.plexServer() == nil {
 		return
 	}
-	r.checkProvider(ctx, c, a, "/notification", "PlexServer", "Plex", func(p provider) string {
+	r.checkProvider(ctx, c, a, "/notification", "PlexServer", "Plex", "", func(p provider) string {
 		if p.field("host") != r.cfg.Global["plex_host"] {
 			return fmt.Sprintf("points at %v, not %s", p.field("host"), r.cfg.Global["plex_host"])
 		}

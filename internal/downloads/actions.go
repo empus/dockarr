@@ -100,9 +100,32 @@ func (h *Hub) Remove(ctx context.Context, client, id string, blocklist bool) err
 		return err
 	}
 	if client == Qbit {
-		return h.qbit.remove(ctx, a, it.ID)
+		// Files qBittorrent lost were moved or deleted outside it: whatever
+		// is left at its path now isn't its to delete.
+		return h.qbit.remove(ctx, a, it.ID, it.Status != "missingFiles")
 	}
 	return h.sab.remove(ctx, a, it.ID, it.State == Failed)
+}
+
+// ErrNotTorrent means only a torrent's files can be checked again.
+var ErrNotTorrent = errors.New("only a torrent's files can be checked again")
+
+// Recheck has qBittorrent check a torrent's files on disk again, e.g. after
+// its missing files were put back; it then seeds or downloads what's left.
+func (h *Hub) Recheck(ctx context.Context, client, id string) error {
+	if client != Qbit {
+		return ErrNotTorrent
+	}
+	it, err := h.find(ctx, client, id)
+	if err != nil {
+		return err
+	}
+	a, err := h.locate(ctx, client)
+	if err != nil {
+		return err
+	}
+	defer h.Poke()
+	return h.qbit.recheck(ctx, a, it.ID)
 }
 
 // Search asks Sonarr or Radarr to search for these episodes or films, or

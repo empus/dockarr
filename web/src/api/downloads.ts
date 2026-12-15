@@ -147,6 +147,13 @@ export function useRemoveDownload() {
   })
 }
 
+/** Has qBittorrent check a torrent's files on disk again. */
+export function useRecheckDownload() {
+  return useMutation({
+    mutationFn: (b: DownloadRef) => unwrap(api.POST('/api/downloads/recheck', { body: b })),
+  })
+}
+
 /** Imports a download Sonarr or Radarr holds for a manual import. */
 export function useImportDownload() {
   return useMutation({

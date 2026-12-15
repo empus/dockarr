@@ -5,7 +5,7 @@ import { Icon } from '../../components/ui/Icon'
 import { Led, type Tone } from '../../components/ui/Led'
 import { Progress } from '../../components/ui/Progress'
 import { formatBytes, formatDuration, formatPercent, formatRate } from '../../lib/format'
-import { appName, clientName, needsImport, pausable, removable, stateOf } from './labels'
+import { appName, clientName, needsImport, pausable, recheckable, removable, stateOf } from './labels'
 import { MediaTitle } from './MediaTitle'
 import { Thumb } from './Thumb'
 import { useRole } from '../../api/useRole'
@@ -33,6 +33,7 @@ export function ActiveRow({
   posters,
   onPause,
   onRemove,
+  onRecheck,
   onDecide,
   onClear,
 }: {
@@ -41,6 +42,7 @@ export function ActiveRow({
   posters: boolean
   onPause: () => void
   onRemove: () => void
+  onRecheck: () => void
   onDecide: (reject: boolean) => void
   onClear: () => void
 }) {
@@ -113,6 +115,11 @@ export function ActiveRow({
             {canOperate && m?.clearable && !needsImport(d) && (
               <Button size="sm" variant="ghost" tip={`Take it off ${appName[m.app]}'s queue`} onClick={onClear}>
                 Clear…
+              </Button>
+            )}
+            {canOperate && recheckable(d) && (
+              <Button size="sm" variant="ghost" tip="Check its files on disk again" onClick={onRecheck}>
+                Recheck
               </Button>
             )}
             {canOperate && removable(d) && retry(d) && (

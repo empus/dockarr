@@ -121,3 +121,63 @@ func TestSubtitleLanguagesPoorlyServed(t *testing.T) {
 		t.Errorf("with OpenSubtitles.com: %+v", f)
 	}
 }
+
+// Bazarr v1.6.3 calls Gestdown Subvault, and renames it in the settings when
+// it starts: dockarr turns on and checks for the name its version uses.
+func TestSubtitleProvidersRenamed(t *testing.T) {
+	for _, c := range []struct {
+		version, have, want string
+	}{
+		{"v1.6.2", "", "gestdown"},
+		{"v1.6.3", "", "subvault"},
+		{"1.7.0", "subvault", "subvault"}, // renamed at the upgrade: nothing to add
+		{"dev", "", "gestdown"},           // unreadable counts as older
+	} {
+		w, _, _ := newTestWirer(t, &recDocker{})
+		ctx := context.Background()
+		bz := &fakeBazarr{version: c.version, form: url.Values{}}
+		if c.have != "" {
+			bz.form["settings-general-enabled_providers"] = []string{"embeddedsubtitles", c.have, "tvsubtitles", "yifysubtitles"}
+		}
+		srv := httptest.NewServer(bz)
+		r, _ := w.start(ctx, nil)
+		a := api{r.HTTP, srv.URL + "/api", "X-API-KEY", "bazarrkey"}
+		var out bytes.Buffer
+		if err := r.subtitles(ctx, &out, a); err != nil {
+			t.Fatalf("%s: %v\n%s", c.version, err, out.String())
+		}
+		got := bz.form["settings-general-enabled_providers"]
+		if !slices.Contains(got, c.want) || slices.Contains(got, map[string]string{"gestdown": "subvault", "subvault": "gestdown"}[c.want]) {
+			t.Errorf("%s: providers %v, want %s", c.version, got, c.want)
+		}
+		var s bazarrSettings
+		a.get(ctx, "/system/settings", &s)
+		var ch checker
+		r.checkSubtitles(ctx, &ch, a, s)
+		if len(ch.bad) > 0 {
+			t.Errorf("%s: check %v", c.version, ch.bad)
+		}
+		srv.Close()
+	}
+}
+
+// Bazarr v1.6.3 stores the login password as a salted PBKDF2 hash, and
+// upgrades an older MD5 one on the next login; both are the app login.
+func TestBazarrPassword(t *testing.T) {
+	for _, c := range []struct {
+		pw, stored string
+		want       bool
+	}{
+		{"pw", md5hex("pw"), true},
+		{"other", md5hex("pw"), false},
+		{"pw", "pbkdf2:sha256:1000$Ab12cd$d2496a282a41c2686de680aff305d50949f35112eb68224b7ad86657709f2805", true},
+		{"other", "pbkdf2:sha256:1000$Ab12cd$d2496a282a41c2686de680aff305d50949f35112eb68224b7ad86657709f2805", false},
+		{"pw", "scrypt:32768:8:1$Ab12cd$d2496a28", false},
+		{"pw", "pbkdf2:sha256:0$Ab12cd$x", false},
+		{"pw", "", false},
+	} {
+		if got := bazarrPassword(c.pw, c.stored); got != c.want {
+			t.Errorf("%q against %q = %v", c.pw, c.stored, got)
+		}
+	}
+}

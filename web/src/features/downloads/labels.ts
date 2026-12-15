@@ -45,8 +45,15 @@ export function stateOf(d: Download): { label: string; tone: Tone } {
     const bad = m.state.startsWith('failed') || m.health === 'error'
     return { label: imports[m.state], tone: bad ? 'err' : m.health === 'warning' ? 'warn' : 'info' }
   }
+  if (lost(d)) return { label: 'Files missing', tone: 'err' }
   return { label: d.state === 'processing' ? d.status || states.processing : states[d.state], tone: tones[d.state] }
 }
+
+/** qBittorrent can't find a torrent's files: they were moved or deleted outside it. */
+export const lost = (d: Download) => d.client === 'qbittorrent' && d.live && d.status === 'missingFiles'
+
+/** A failed torrent can have its files checked again, e.g. once they're put back. */
+export const recheckable = (d: Download) => d.client === 'qbittorrent' && d.live && d.state === 'failed'
 
 /** A download can be paused or resumed while it's in its client's queue. */
 export const pausable = (d: Download) =>

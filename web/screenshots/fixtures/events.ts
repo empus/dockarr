@@ -4,6 +4,23 @@ type Event = Schemas['EventView']
 
 const log: Event[] = [
   {
+    id: 42,
+    time: ago(2 * minute),
+    app: 'Settings',
+    kind: 'problem',
+    message:
+      'Apps: Radarr: login admin · library /data/movies · Plex connected\nqBittorrent category movies-radarr → movies',
+    count: 1,
+    open: true,
+    fix: {
+      page: 'settings',
+      step: 'apps',
+      app: 'radarr',
+      repairs: ['qbit-category'],
+      changes: ['qBittorrent category movies-radarr → movies'],
+    },
+  },
+  {
     id: 41,
     time: ago(4 * minute),
     app: 'Prowlarr',

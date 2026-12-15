@@ -65,6 +65,8 @@ When SABnzbd's whole queue is paused, the page says so, and why when SABnzbd pau
 
 **Retry…** on a failed download removes it, blocklists the release and searches for another.
 
+**Files missing** means qBittorrent can't find a torrent's files any more: they were moved or deleted outside it, for example after Sonarr or Radarr upgraded the episode or film. **Recheck** has qBittorrent check its files on disk again, so it seeds again once they're back. **Remove…** (×) takes the torrent off qBittorrent's list without deleting anything, since its files are already gone.
+
 **Clear…** is on a finished download Sonarr or Radarr finds nothing to import from, usually a season pack with fewer episodes than the season: it imported what was there, emptied the folder, and keeps waiting for the rest. The card says how many episodes it imported. Clear takes it off the app's queue; nothing is deleted, blocklisted or searched for. Unmonitor the missing episodes in Sonarr unless you want it to search for them. Self-heal clears such a download by itself once every episode it was for is in the library.
 
 Click any title to see its details: poster, ratings, its file, plays, and buttons to open it in Plex, Sonarr, Radarr or Seerr.
@@ -136,7 +138,7 @@ An app's page has its live **Logs** (filter, levels, follow, download), its cont
 
 **Events** (`g e`, or the bell) is dockarr's event log, kept for 90 days:
 
-- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them every day, the hour after the backup, and after every upgrade), such as a certificate that didn't renew. Each closes by itself once it's over, and links to where it's fixed: the Settings step whose check failed, the app's page, Storage, Backups or Downloads. Operators can **Dismiss** one, which hides it until it's reported again.
+- **Open:** what's wrong now. An app that stays unhealthy or keeps restarting, what self-heal couldn't fix, and the errors and warnings Sonarr, Radarr and Prowlarr show on their own health page and SABnzbd's warnings from the last hour (read every 5 minutes), and the failed checks of a finished Settings step (dockarr re-runs them every day, the hour after the backup, and after every upgrade), such as a certificate that didn't renew. Each closes by itself once it's over, and links to where it's fixed: the Settings step whose check failed, the app's page, Storage, Backups or Downloads. Operators can **Dismiss** one, which hides it until it's reported again. When dockarr can put a failed app check right on its own, admins get **Fix**. It changes only that setting in only that app (for now an app's download category or recycle bin folder): it lists the change first (for example `qBittorrent category movies-radarr → movies`), makes it once you confirm, and checks the app again, failing if the problem is still there. Nothing else in that app or any other changes. Nothing is fixed automatically: if you changed a setting in an app on purpose, change it in dockarr instead. Other problems link to their Settings step.
 - **All:** everything reported, open or over, with what self-heal repaired and the new versions found.
 - **Changes** (admins): what each person changed in dockarr (an action, its address, and whether it worked), never what they typed.
 

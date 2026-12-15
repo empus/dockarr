@@ -15,7 +15,8 @@ import (
 
 // Subtitles come in the chosen languages (English by default) from
 // providers that need no account, plus OpenSubtitles.com when its login is
-// set.
+// set. Bazarr v1.6.3 renamed Gestdown to Subvault, renaming it in the
+// settings when it starts.
 var freeProviders = []string{"embeddedsubtitles", "gestdown", "tvsubtitles", "yifysubtitles"}
 
 // freeTV and freeMovies are the languages, by Bazarr's codes, that the
@@ -28,13 +29,39 @@ var (
 		"ru sl sq sr sv th tr ur vi zh")
 )
 
-// providers are the subtitle providers dockarr turns on (a new slice).
-func (r *run) providers() []string {
+// providers are the subtitle providers dockarr turns on (a new slice), by
+// the names of the running Bazarr's version.
+func (r *run) providers(ctx context.Context, a api) []string {
 	out := slices.Clone(freeProviders)
+	if bazarrAtLeast(ctx, a, 1, 6, 3) {
+		out[slices.Index(out, "gestdown")] = "subvault"
+	}
 	if r.cfg.Services["bazarr"].Values["opensubtitles_username"] != "" {
 		out = append(out, "opensubtitlescom")
 	}
 	return out
+}
+
+// bazarrAtLeast reports whether Bazarr is at least the given version. A
+// version it can't read counts as older.
+func bazarrAtLeast(ctx context.Context, a api, want ...int) bool {
+	var st struct {
+		Data struct {
+			Version string `json:"bazarr_version"`
+		}
+	}
+	if a.get(ctx, "/system/status", &st) != nil {
+		return false
+	}
+	var have []int
+	for _, p := range strings.Split(strings.TrimPrefix(st.Data.Version, "v"), ".") {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return false
+		}
+		have = append(have, n)
+	}
+	return slices.Compare(have, want) >= 0
 }
 
 // subtitleCodes are the chosen languages by Bazarr's codes, the first
@@ -194,7 +221,8 @@ func (r *run) subtitles(ctx context.Context, out io.Writer, a api) error {
 	}
 	have := strs(s.General["enabled_providers"])
 	on := slices.Clone(have)
-	for _, p := range r.providers() {
+	providers := r.providers(ctx, a)
+	for _, p := range providers {
 		if !slices.Contains(on, p) {
 			on = append(on, p)
 		}
@@ -206,7 +234,7 @@ func (r *run) subtitles(ctx context.Context, out io.Writer, a api) error {
 		form.Set("settings-opensubtitlescom-username", user)
 		form.Set("settings-opensubtitlescom-password", r.cfg.Services["bazarr"].Values["opensubtitles_password"])
 	}
-	fmt.Fprintf(out, "  %s subtitles from %s\n", name, strings.Join(r.providers(), ", "))
+	fmt.Fprintf(out, "  %s subtitles from %s\n", name, strings.Join(providers, ", "))
 	if len(form) == 0 {
 		return nil
 	}
@@ -271,7 +299,7 @@ func (r *run) checkSubtitles(ctx context.Context, c *checker, a api, s bazarrSet
 			c.caution("subtitle provider %s: %s", p.Name, p.Status)
 		}
 	}
-	if missing := slices.DeleteFunc(r.providers(), func(p string) bool { return slices.Contains(names, p) }); len(missing) > 0 {
+	if missing := slices.DeleteFunc(r.providers(ctx, a), func(p string) bool { return slices.Contains(names, p) }); len(missing) > 0 {
 		c.fail("subtitle providers off: %s", strings.Join(missing, ", "))
 		return
 	}

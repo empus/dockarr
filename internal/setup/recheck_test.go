@@ -7,6 +7,7 @@ import (
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // A done step's failed check stays open in the event log until it passes;
@@ -71,5 +72,31 @@ func TestRecheckDaily(t *testing.T) {
 	s.recheckDue(ctx, at(5).Add(30*time.Minute))
 	if got := s.setting(ctx, dailyKey); got != "2026-12-12" {
 		t.Errorf("checked twice: %q", got)
+	}
+}
+
+// A failed check's event gets the app and those of its problems a repair
+// puts right on its own; a passing check, or one with no repairable
+// problem, gets none.
+func TestCheckFix(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	s.results["apps"] = Step{Checks: []Check{
+		{ID: "radarr", Label: "Radarr", Status: Fail, Detail: "library /data/movies\nqBittorrent category movies-radarr → movies\nrenaming off",
+			Problems: []wiring.Problem{{Text: "qBittorrent category movies-radarr → movies", Repair: wiring.RepairQbitCategory}, {Text: "renaming off"}}},
+		{ID: "sonarr", Label: "Sonarr", Status: OK, Detail: "library /data/tv"},
+		{ID: "bazarr", Label: "Bazarr", Status: Fail, Detail: "its login isn't the app login (admin)",
+			Problems: []wiring.Problem{{Text: "its login isn't the app login (admin)"}}},
+	}}
+	app, problems := s.CheckFix("apps", "Apps: Radarr: library /data/movies\nqBittorrent category movies-radarr → movies\nrenaming off")
+	if app != "radarr" || len(problems) != 1 || problems[0].Repair != wiring.RepairQbitCategory {
+		t.Errorf("Radarr: %q %+v", app, problems)
+	}
+	for _, msg := range []string{"Apps: Sonarr: library /data/tv", "Apps: Bazarr: its login isn't the app login (admin)", "Apps: Prowlarr: y"} {
+		if app, _ := s.CheckFix("apps", msg); app != "" {
+			t.Errorf("%s: app %q, want none", msg, app)
+		}
+	}
+	if app, _ := s.CheckFix("usenet", "Usenet: SABnzbd: x"); app != "" {
+		t.Errorf("a step with no repairs: app %q", app)
 	}
 }

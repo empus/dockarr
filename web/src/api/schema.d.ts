@@ -710,6 +710,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a torrent's files on disk again
+         * @description qBittorrent checks the files it has, e.g. after missing ones were put back, then seeds or downloads the rest. Nothing is deleted. Only for torrents.
+         */
+        post: operations["recheck-download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads/reject": {
         parameters: {
             query?: never;
@@ -1371,7 +1391,7 @@ export interface paths {
         put?: never;
         /**
          * Run one of a step's actions, then its checks
-         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
+         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/repair, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -2344,6 +2364,8 @@ export interface components {
             fix?: string;
             id: string;
             label: string;
+            /** @description Each thing that's wrong, e.g. "qBittorrent category tv-sonarr → tv" */
+            problems?: components["schemas"]["Problem"][];
             /** @enum {string} */
             status: "ok" | "warn" | "fail" | "skip";
         };
@@ -2807,10 +2829,14 @@ export interface components {
             time: string;
         };
         EventFix: {
-            /** @description The service ID, for page app */
+            /** @description The service ID: for page app, or the app the repairs are for */
             app?: string;
+            /** @description What those repairs change, e.g. "qBittorrent category tv-sonarr → tv" */
+            changes?: string[];
             /** @enum {string} */
             page: "settings" | "app" | "storage" | "backups" | "downloads" | "apps";
+            /** @description Repairs for run-setup-action apps/repair, input {app, repairs} */
+            repairs?: string[];
             /** @description The Settings step, for page settings */
             step?: string;
         };
@@ -3127,6 +3153,8 @@ export interface components {
              * @example https://example.com/api/schemas/Input.json
              */
             readonly $schema?: string;
+            /** @description The app to repair (apps repair) */
+            app?: string;
             /** @description NFS export path on the NAS (mount, nfs) */
             export?: string;
             /** @description NFS mount options (mount, nfs); empty uses the defaults */
@@ -3143,6 +3171,8 @@ export interface components {
              * @enum {string}
              */
             protocol?: "nfs" | "smb";
+            /** @description The repairs to make in it, from its check's problems (apps repair) */
+            repairs?: string[];
             /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync) */
             replace?: string[];
             /** @description NAS host name or IP (mount) */
@@ -3615,6 +3645,11 @@ export interface components {
             servers: components["schemas"]["ServerConfig"][];
             /** @enum {string} */
             services: "none" | "nickserv" | "x" | "q";
+        };
+        Problem: {
+            /** @description The repair that puts just this right, if there is one */
+            repair?: string;
+            text: string;
         };
         Profile: {
             /** Format: int64 */
@@ -7002,6 +7037,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Finished"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "recheck-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRef"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkBody"];
                 };
             };
             /** @description Not Found */

@@ -57,3 +57,16 @@ button.app:hover {
     grid-row: 2;
   }
 }
+
+.actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.changes {
+  margin: 0 0 var(--gap);
+  padding-left: 1.2em;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

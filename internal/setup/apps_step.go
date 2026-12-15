@@ -40,6 +40,15 @@ func (s *Service) Wire(ctx context.Context, w io.Writer) error {
 	return s.wire(ctx, w, e)
 }
 
+// repairApp puts just the named problems right in one app, as a failed
+// check's Fix does; nothing else in it or in any other app changes.
+func (s *Service) repairApp(ctx context.Context, w io.Writer, e *env, in Input) error {
+	if in.App == "" || len(in.Repairs) == 0 {
+		return &InputError{"name the app and what to repair"}
+	}
+	return s.wirer.Repair(ctx, w, s.folders(e), in.App, in.Repairs)
+}
+
 // deployApps deploys the enabled apps (applying any pending changes,
 // starting any stopped), then connects them.
 func (s *Service) deployApps(ctx context.Context, w io.Writer, e *env, _ Input) error {
@@ -113,7 +122,7 @@ func (s *Service) checkApps(ctx context.Context, _ io.Writer, e *env) []Check {
 	}
 	out := []Check{login}
 	for _, f := range s.wirer.Check(ctx, s.folders(e)) {
-		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix}
+		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix, Problems: f.Problems}
 		if c.Status == Fail && c.Fix == "" {
 			c.Fix = "deploy"
 		}

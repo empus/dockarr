@@ -29,6 +29,7 @@ const (
 	hashDL   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	hashSeed = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	hashMan  = "cccccccccccccccccccccccccccccccccccccccc"
+	hashGone = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" // its files deleted outside qBittorrent
 )
 
 func newFakes(t *testing.T) *fakes {
@@ -72,7 +73,8 @@ func (f *fakes) qbit(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `[
 			{"hash":"`+hashDL+`","name":"Show.S01E02","state":"downloading","size":1000,"completed":250,"progress":0.25,"dlspeed":100,"eta":75,"tracker":"https://tracker.example/announce","added_on":2},
 			{"hash":"`+hashSeed+`","name":"Film.2024","state":"stalledUP","size":500,"completed":500,"progress":1,"upspeed":7,"eta":8640000,"added_on":1},
-			{"hash":"`+hashMan+`","name":"Manual.Thing","state":"stoppedDL","size":10,"completed":0,"progress":0,"eta":8640000,"added_on":3}]`)
+			{"hash":"`+hashMan+`","name":"Manual.Thing","state":"stoppedDL","size":10,"completed":0,"progress":0,"eta":8640000,"added_on":3},
+			{"hash":"`+hashGone+`","name":"Gone.Thing","state":"missingFiles","size":10,"completed":0,"progress":0,"eta":8640000,"added_on":4}]`)
 	case "/api/v2/torrents/stop":
 		w.WriteHeader(http.StatusNotFound) // qBittorrent 4 has no stop
 	default:
@@ -248,14 +250,37 @@ func TestRemove(t *testing.T) {
 	if err := h.Remove(ctx, Sab, "SABnzbd_nzo_bad", false); err != nil {
 		t.Fatal(err)
 	}
+	// Files qBittorrent lost aren't its any more: only the torrent goes.
+	if err := h.Remove(ctx, Qbit, hashGone, false); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
 		`DELETE /api/v3/queue/bulk?blocklist=true&removeFromClient=true&skipRedownload=false {"ids":[11]}`,
 		"POST /api/v2/torrents/delete? deleteFiles=true&hashes=" + hashMan,
 		"GET /api?apikey=sabkey&del_files=1&mode=queue&name=delete&output=json&value=SABnzbd_nzo_one ",
 		"GET /api?apikey=sabkey&del_files=1&mode=history&name=delete&output=json&value=SABnzbd_nzo_bad ",
+		"POST /api/v2/torrents/delete? deleteFiles=false&hashes=" + hashGone,
 	}
 	if strings.Join(f.calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(f.calls, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestRecheck(t *testing.T) {
+	f := newFakes(t)
+	h := f.hub()
+	ctx := context.Background()
+	if err := h.Recheck(ctx, Sab, "SABnzbd_nzo_one"); !errors.Is(err, ErrNotTorrent) {
+		t.Errorf("rechecking a SABnzbd job: %v", err)
+	}
+	if err := h.Recheck(ctx, Qbit, hashGone); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 1 || f.calls[0] != "POST /api/v2/torrents/recheck? hashes="+hashGone {
+		t.Errorf("calls = %v", f.calls)
+	}
+	if it, _ := h.find(ctx, Qbit, hashGone); it.State != Failed || !strings.Contains(it.Message, "can't find its files") {
+		t.Errorf("lost torrent = %+v", it)
 	}
 }
 

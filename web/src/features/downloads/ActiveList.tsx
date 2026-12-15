@@ -3,6 +3,7 @@ import {
   useClearDownload,
   useImportDownload,
   usePauseDownload,
+  useRecheckDownload,
   useRejectDownload,
   useRemoveDownload,
   type Download,
@@ -14,7 +15,7 @@ import { Switch } from '../../components/ui/Switch'
 import { formatBytes } from '../../lib/format'
 import { useProgressive } from '../../lib/useProgressive'
 import { ActiveRow, retry, titleOf } from './ActiveRow'
-import { appName, clientName } from './labels'
+import { appName, clientName, lost } from './labels'
 import styles from './DownloadsPage.module.css'
 
 /** Downloads in progress or waiting to be imported, each with its progress,
@@ -44,8 +45,9 @@ export function ActiveList({
   const [deciding, setDeciding] = useState<{ d: Download; reject: boolean }>()
   const clear = useClearDownload()
   const [clearing, setClearing] = useState<Download>()
-  const error = pause.error ?? remove.error ?? importIt.error ?? reject.error ?? clear.error
-  const reset = () => [pause, remove, importIt, reject, clear].forEach((m) => m.reset())
+  const recheck = useRecheckDownload()
+  const error = pause.error ?? remove.error ?? importIt.error ?? reject.error ?? clear.error ?? recheck.error
+  const reset = () => [pause, remove, importIt, reject, clear, recheck].forEach((m) => m.reset())
   const { shown, showMore } = useProgressive(items, start)
 
   return (
@@ -95,6 +97,10 @@ export function ActiveList({
                 reset()
                 setClearing(d)
               }}
+              onRecheck={() => {
+                reset()
+                recheck.mutate({ client: d.client, id: d.id })
+              }}
             />
           ))}
         </ul>
@@ -117,7 +123,13 @@ export function ActiveList({
             files, blocklists the release and searches for another. Nothing in your library is touched.
           </p>
         )}
-        {removing && !retry(removing) && (
+        {removing && !retry(removing) && lost(removing) && (
+          <p>
+            {clientName[removing.client]} forgets it. Its files are already gone, so nothing is deleted. Recheck first
+            if you put them back.
+          </p>
+        )}
+        {removing && !retry(removing) && !lost(removing) && (
           <>
             <p>
               {removing.media
