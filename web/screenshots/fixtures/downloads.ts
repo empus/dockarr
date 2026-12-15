@@ -90,6 +90,15 @@ export const items: Download[] = [
     },
   },
   torrent({
+    id: 'e8d2b6f0a4c8e8d2b6f0a4c8e8d2b6f0a4c8e8d2',
+    name: 'Caminandes.S01E02.Gran.Dillama.1080p.WEB-DL-DEMO',
+    size: 880 * MB,
+    progress: 0,
+    state: 'failed',
+    status: 'missingFiles',
+    message: "qBittorrent can't find its files: they were moved or deleted outside it",
+  }),
+  torrent({
     id: 'a3f1c9e2b7d4a3f1c9e2b7d4a3f1c9e2b7d4a3f1',
     name: 'Sprite.Fright.2021.1080p.BluRay.x264-DEMO',
     size: 3.4 * GB,
@@ -163,7 +172,13 @@ export const items: Download[] = [
     uploaded: 2.2 * GB,
     seeds: 0,
     peers: 3,
-    media: media({ app: 'radarr', title: 'Big Buck Bunny (2008)', itemId: 1, quality: 'Bluray-1080p', state: 'imported' }),
+    media: media({
+      app: 'radarr',
+      title: 'Big Buck Bunny (2008)',
+      itemId: 1,
+      quality: 'Bluray-1080p',
+      state: 'imported',
+    }),
   }),
   torrent({
     id: 'f9e8d7c6b5a4f9e8d7c6b5a4f9e8d7c6b5a4f9e8',
@@ -176,7 +191,13 @@ export const items: Download[] = [
     ratio: 1.1,
     seedTime: 9 * day,
     uploaded: 0.9 * GB,
-    media: media({ app: 'radarr', title: 'Elephants Dream (2006)', itemId: 2, quality: 'Bluray-1080p', state: 'imported' }),
+    media: media({
+      app: 'radarr',
+      title: 'Elephants Dream (2006)',
+      itemId: 2,
+      quality: 'Bluray-1080p',
+      state: 'imported',
+    }),
   }),
 ]
 
@@ -190,7 +211,13 @@ export const snapshot: Schemas['Snapshot'] = {
   items,
 }
 
-const wanted = (i: number, app: 'sonarr' | 'radarr', title: string, detail: string, date: string): Schemas['Wanted'] => ({
+const wanted = (
+  i: number,
+  app: 'sonarr' | 'radarr',
+  title: string,
+  detail: string,
+  date: string,
+): Schemas['Wanted'] => ({
   app,
   id: 900 + i,
   itemId: 50 + i,
@@ -243,9 +270,24 @@ const finished = (
 })
 
 export const recent: Schemas['Finished'][] = [
-  finished(1, 'sonarr', 'The Lighthouse Keepers', 'S02E03 · Fog Signals', 'The.Lighthouse.Keepers.S02E03.1080p.WEB.h264-DEMO', 1),
+  finished(
+    1,
+    'sonarr',
+    'The Lighthouse Keepers',
+    'S02E03 · Fog Signals',
+    'The.Lighthouse.Keepers.S02E03.1080p.WEB.h264-DEMO',
+    1,
+  ),
   finished(2, 'radarr', 'Tears of Steel (2012)', '', 'Tears.of.Steel.2012.1080p.BluRay.x264-DEMO', 3),
-  finished(3, 'radarr', 'Night of the Living Dead (1968)', '', 'Night.of.the.Living.Dead.1968.1080p.BluRay.x264-DEMO', 3.5, 'Repair failed, not enough repair blocks'),
+  finished(
+    3,
+    'radarr',
+    'Night of the Living Dead (1968)',
+    '',
+    'Night.of.the.Living.Dead.1968.1080p.BluRay.x264-DEMO',
+    3.5,
+    'Repair failed, not enough repair blocks',
+  ),
   finished(4, 'sonarr', 'Harbour Lights', 'S03E07 · Spring Tide', 'Harbour.Lights.S03E07.1080p.WEB.h264-DEMO', 6),
   finished(5, 'radarr', 'Sintel (2010)', '', 'Sintel.2010.1080p.BluRay.x264-DEMO', 20),
   finished(6, 'sonarr', 'Midnight Bakery', 'S02E09 · Sourdough', 'Midnight.Bakery.S02E09.1080p.WEB.h264-DEMO', 26),

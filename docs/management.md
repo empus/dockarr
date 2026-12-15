@@ -65,6 +65,8 @@ When SABnzbd's whole queue is paused, the page says so, and why when SABnzbd pau
 
 **Retry…** on a failed download removes it, blocklists the release and searches for another.
 
+**Files missing** means qBittorrent can't find a torrent's files any more: they were moved or deleted outside it, for example after Sonarr or Radarr upgraded the episode or film. **Recheck** has qBittorrent check its files on disk again, so it seeds again once they're back. **Remove…** (×) takes the torrent off qBittorrent's list without deleting anything, since its files are already gone.
+
 **Clear…** is on a finished download Sonarr or Radarr finds nothing to import from, usually a season pack with fewer episodes than the season: it imported what was there, emptied the folder, and keeps waiting for the rest. The card says how many episodes it imported. Clear takes it off the app's queue; nothing is deleted, blocklisted or searched for. Unmonitor the missing episodes in Sonarr unless you want it to search for them. Self-heal clears such a download by itself once every episode it was for is in the library.
 
 Click any title to see its details: poster, ratings, its file, plays, and buttons to open it in Plex, Sonarr, Radarr or Seerr.

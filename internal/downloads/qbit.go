@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -82,6 +83,9 @@ func (t qbitTorrent) item() Download {
 	if it.State != Downloading {
 		it.ETA = -1
 	}
+	if t.State == "missingFiles" {
+		it.Message = "qBittorrent can't find its files: they were moved or deleted outside it"
+	}
 	return it
 }
 
@@ -122,9 +126,14 @@ func (q *qbit) pause(ctx context.Context, a wiring.Access, hash string, pause bo
 	return err
 }
 
-// remove deletes a torrent and the files it downloaded.
-func (q *qbit) remove(ctx context.Context, a wiring.Access, hash string) error {
-	return q.call(ctx, a, "torrents/delete", url.Values{"hashes": {hash}, "deleteFiles": {"true"}}, nil)
+// remove deletes a torrent, and with files, the files it downloaded.
+func (q *qbit) remove(ctx context.Context, a wiring.Access, hash string, files bool) error {
+	return q.call(ctx, a, "torrents/delete", url.Values{"hashes": {hash}, "deleteFiles": {strconv.FormatBool(files)}}, nil)
+}
+
+// recheck has qBittorrent check a torrent's files on disk again.
+func (q *qbit) recheck(ctx context.Context, a wiring.Access, hash string) error {
+	return q.call(ctx, a, "torrents/recheck", url.Values{"hashes": {hash}}, nil)
 }
 
 // call runs one API request, POSTing form when it isn't nil, signing in
