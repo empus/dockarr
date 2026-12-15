@@ -7,6 +7,7 @@ import (
 
 	"github.com/empus/dockarr/internal/notify"
 	"github.com/empus/dockarr/internal/store"
+	"github.com/empus/dockarr/internal/wiring"
 )
 
 // A done step's failed check stays open in the event log until it passes;
@@ -74,26 +75,28 @@ func TestRecheckDaily(t *testing.T) {
 	}
 }
 
-// A failed check's event gets the step action its latest check offers, with
-// what it would change; a passing check or an unknown action gets none.
+// A failed check's event gets the app and those of its problems a repair
+// puts right on its own; a passing check, or one with no repairable
+// problem, gets none.
 func TestCheckFix(t *testing.T) {
 	s := newService(t, &fakeDocker{})
 	s.results["apps"] = Step{Checks: []Check{
-		{Label: "Radarr", Status: Fail, Detail: "library /data/movies\nqBittorrent category movies-radarr → movies",
-			Fix: "connect", Problems: []string{"qBittorrent category movies-radarr → movies"}},
-		{Label: "Sonarr", Status: OK, Detail: "library /data/tv", Fix: "connect"},
-		{Label: "Bazarr", Status: Fail, Detail: "x", Fix: "nosuch"},
+		{ID: "radarr", Label: "Radarr", Status: Fail, Detail: "library /data/movies\nqBittorrent category movies-radarr → movies\nrenaming off",
+			Problems: []wiring.Problem{{Text: "qBittorrent category movies-radarr → movies", Repair: wiring.RepairQbitCategory}, {Text: "renaming off"}}},
+		{ID: "sonarr", Label: "Sonarr", Status: OK, Detail: "library /data/tv"},
+		{ID: "bazarr", Label: "Bazarr", Status: Fail, Detail: "its login isn't the app login (admin)",
+			Problems: []wiring.Problem{{Text: "its login isn't the app login (admin)"}}},
 	}}
-	act, changes := s.CheckFix("apps", "Apps: Radarr: library /data/movies\nqBittorrent category movies-radarr → movies")
-	if act != "connect" || len(changes) != 1 || changes[0] != "qBittorrent category movies-radarr → movies" {
-		t.Errorf("Radarr: %q %q", act, changes)
+	app, problems := s.CheckFix("apps", "Apps: Radarr: library /data/movies\nqBittorrent category movies-radarr → movies\nrenaming off")
+	if app != "radarr" || len(problems) != 1 || problems[0].Repair != wiring.RepairQbitCategory {
+		t.Errorf("Radarr: %q %+v", app, problems)
 	}
-	for _, msg := range []string{"Apps: Sonarr: library /data/tv", "Apps: Bazarr: x", "Apps: Prowlarr: y"} {
-		if act, _ := s.CheckFix("apps", msg); act != "" {
-			t.Errorf("%s: action %q, want none", msg, act)
+	for _, msg := range []string{"Apps: Sonarr: library /data/tv", "Apps: Bazarr: its login isn't the app login (admin)", "Apps: Prowlarr: y"} {
+		if app, _ := s.CheckFix("apps", msg); app != "" {
+			t.Errorf("%s: app %q, want none", msg, app)
 		}
 	}
-	if act, _ := s.CheckFix("nosuch", "Apps: Radarr: "); act != "" {
-		t.Errorf("unknown step: action %q", act)
+	if app, _ := s.CheckFix("usenet", "Usenet: SABnzbd: x"); app != "" {
+		t.Errorf("a step with no repairs: app %q", app)
 	}
 }

@@ -259,7 +259,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 		}
 	}
 	if r.enabled("qbittorrent") {
-		r.checkProvider(ctx, c, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) string {
+		r.checkProvider(ctx, c, a, "/downloadclient", "QBittorrent", "qBittorrent", RepairQbitCategory, func(p provider) string {
 			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
 				return fmt.Sprintf("category %v → %s", p.field(cfg.field), want)
 			}
@@ -267,7 +267,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 		})
 	}
 	if r.enabled(sabnzbd) {
-		r.checkProvider(ctx, c, a, "/downloadclient", "Sabnzbd", "SABnzbd", func(p provider) string {
+		r.checkProvider(ctx, c, a, "/downloadclient", "Sabnzbd", "SABnzbd", RepairSabCategory, func(p provider) string {
 			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
 				return fmt.Sprintf("category %v → %s", p.field(cfg.field), want)
 			}
@@ -279,7 +279,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 	if err := a.get(ctx, "/config/mediamanagement", &mm); err != nil {
 		c.fail("media management: %v", err)
 	} else if bin := r.share(ctx, "recycle_dir"); mm["recycleBin"] != bin {
-		c.fail("recycle bin %v → %s", cmp.Or(fmt.Sprint(mm["recycleBin"]), "none"), bin)
+		c.failFix(RepairRecycleBin, "recycle bin %v → %s", cmp.Or(fmt.Sprint(mm["recycleBin"]), "none"), bin)
 	} else if mm["copyUsingHardlinks"] != true || mm["setPermissionsLinux"] != false || mm["deleteEmptyFolders"] != false {
 		c.fail("file handling changed (hardlinks, permissions or empty folder clean-up)")
 	} else {
@@ -300,7 +300,9 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 // checkProvider checks the app's provider of an implementation: present,
 // set up the way dockarr wants (bad returns what's off), and passing the
 // app's own connection test.
-func (r *run) checkProvider(ctx context.Context, c *checker, a api, path, impl, name string, bad func(provider) string) {
+// checkProvider checks the app's provider of an implementation; what bad
+// reports about it can be put right alone by repair, if one is named.
+func (r *run) checkProvider(ctx context.Context, c *checker, a api, path, impl, name, repair string, bad func(provider) string) {
 	var list []provider
 	if err := a.get(ctx, path, &list); err != nil {
 		c.fail("%s: %v", name, err)
@@ -312,7 +314,7 @@ func (r *run) checkProvider(ctx context.Context, c *checker, a api, path, impl, 
 		return
 	}
 	if msg := bad(p); msg != "" {
-		c.fail("%s %s", name, msg)
+		c.failFix(repair, "%s %s", name, msg)
 		return
 	}
 	failed, err := testAll(ctx, a, path)
@@ -449,7 +451,7 @@ func (r *run) checkProwlarr(ctx context.Context, c *checker) {
 			continue
 		}
 		mf, _ := r.Stack.Catalog().Get(id)
-		r.checkProvider(ctx, c, a, "/applications", mf.Name, mf.Name, func(p provider) string {
+		r.checkProvider(ctx, c, a, "/applications", mf.Name, mf.Name, "", func(p provider) string {
 			if p.field("baseUrl") != stack.InternalURL(mf, r.cfg) {
 				return fmt.Sprintf("points at %v", p.field("baseUrl"))
 			}

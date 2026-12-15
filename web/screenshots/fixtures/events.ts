@@ -15,7 +15,8 @@ const log: Event[] = [
     fix: {
       page: 'settings',
       step: 'apps',
-      action: 'connect',
+      app: 'radarr',
+      repairs: ['qbit-category'],
       changes: ['qBittorrent category movies-radarr → movies'],
     },
   },

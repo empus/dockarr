@@ -1371,7 +1371,7 @@ export interface paths {
         put?: never;
         /**
          * Run one of a step's actions, then its checks
-         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/connect, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
+         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/repair, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -2344,8 +2344,8 @@ export interface components {
             fix?: string;
             id: string;
             label: string;
-            /** @description Each thing that's wrong, e.g. "category tv-sonarr → tv" */
-            problems?: string[];
+            /** @description Each thing that's wrong, e.g. "qBittorrent category tv-sonarr → tv" */
+            problems?: components["schemas"]["Problem"][];
             /** @enum {string} */
             status: "ok" | "warn" | "fail" | "skip";
         };
@@ -2809,14 +2809,14 @@ export interface components {
             time: string;
         };
         EventFix: {
-            /** @description The step's action that fixes it, run with run-setup-action */
-            action?: string;
-            /** @description The service ID, for page app */
+            /** @description The service ID: for page app, or the app the repairs are for */
             app?: string;
-            /** @description What the action would change, e.g. "qBittorrent category tv-sonarr → tv" */
+            /** @description What those repairs change, e.g. "qBittorrent category tv-sonarr → tv" */
             changes?: string[];
             /** @enum {string} */
             page: "settings" | "app" | "storage" | "backups" | "downloads" | "apps";
+            /** @description Repairs for run-setup-action apps/repair, input {app, repairs} */
+            repairs?: string[];
             /** @description The Settings step, for page settings */
             step?: string;
         };
@@ -3133,6 +3133,8 @@ export interface components {
              * @example https://example.com/api/schemas/Input.json
              */
             readonly $schema?: string;
+            /** @description The app to repair (apps repair) */
+            app?: string;
             /** @description NFS export path on the NAS (mount, nfs) */
             export?: string;
             /** @description NFS mount options (mount, nfs); empty uses the defaults */
@@ -3149,6 +3151,8 @@ export interface components {
              * @enum {string}
              */
             protocol?: "nfs" | "smb";
+            /** @description The repairs to make in it, from its check's problems (apps repair) */
+            repairs?: string[];
             /** @description Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync) */
             replace?: string[];
             /** @description NAS host name or IP (mount) */
@@ -3621,6 +3625,11 @@ export interface components {
             servers: components["schemas"]["ServerConfig"][];
             /** @enum {string} */
             services: "none" | "nickserv" | "x" | "q";
+        };
+        Problem: {
+            /** @description The repair that puts just this right, if there is one */
+            repair?: string;
+            text: string;
         };
         Profile: {
             /** Format: int64 */

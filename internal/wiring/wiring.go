@@ -50,7 +50,7 @@ const (
 // action that fixes it, when it's not the step's main one.
 type Finding struct {
 	ID, Label, Status, Detail, Fix string
-	Problems                       []string // each thing that's wrong, for a fix to show
+	Problems                       []Problem // each thing that's wrong
 }
 
 // Folders returns the share's existing folder for a configured relative
@@ -212,10 +212,7 @@ func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
 			r.checkArr(ctx, &c, id)
 		}
 		f.Status, f.Detail = c.result()
-		if f.Status == Fail {
-			// It runs, so connecting sends dockarr's settings again.
-			f.Fix, f.Problems = "connect", c.bad
-		}
+		f.Problems = c.bad
 		out = append(out, f)
 		if (id == "sonarr" || id == "radarr") && r.profileName(id) != "" {
 			out = append(out, r.checkQuality(ctx, id))
@@ -234,10 +231,18 @@ func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
 }
 
 // checker collects what's right and wrong with one app.
-type checker struct{ ok, warn, bad []string }
+type checker struct {
+	ok, warn []string
+	bad      []Problem
+}
 
 func (c *checker) good(s string)                { c.ok = append(c.ok, s) }
-func (c *checker) fail(format string, a ...any) { c.bad = append(c.bad, fmt.Sprintf(format, a...)) }
+func (c *checker) fail(format string, a ...any) { c.failFix("", format, a...) }
+
+// failFix is a problem that a repair puts right on its own.
+func (c *checker) failFix(repair, format string, a ...any) {
+	c.bad = append(c.bad, Problem{Text: fmt.Sprintf(format, a...), Repair: repair})
+}
 func (c *checker) caution(format string, a ...any) {
 	c.warn = append(c.warn, fmt.Sprintf(format, a...))
 }
@@ -245,7 +250,11 @@ func (c *checker) caution(format string, a ...any) {
 // result is the overall status, and a detail with what works on its first
 // line and each problem on a line of its own.
 func (c *checker) result() (status, detail string) {
-	lines := append(append([]string{strings.Join(c.ok, " · ")}, c.bad...), c.warn...)
+	lines := []string{strings.Join(c.ok, " · ")}
+	for _, p := range c.bad {
+		lines = append(lines, p.Text)
+	}
+	lines = append(lines, c.warn...)
 	if lines[0] == "" {
 		lines = lines[1:]
 	}

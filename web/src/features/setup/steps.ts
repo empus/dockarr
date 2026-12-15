@@ -301,13 +301,6 @@ export const stepConfig: Record<string, StepConfig> = {
     actions: [
       { action: 'deploy', label: 'Deploy and connect', keys: 'd' },
       {
-        action: 'connect',
-        label: 'Connect apps',
-        keys: 'w',
-        confirm:
-          'dockarr sends its settings to the running apps again, putting back anything changed in them since. Nothing is deployed, and only an app whose config file changes (qbit_manage) restarts.',
-      },
-      {
         action: 'moveshows',
         label: 'Move shows to the profile',
         keys: 'm',

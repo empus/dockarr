@@ -40,8 +40,8 @@ type Check struct {
 	Status string `json:"status" enum:"ok,warn,fail,skip"`
 	Detail string `json:"detail,omitempty"`
 	Fix    string `json:"fix,omitempty" doc:"Action of this step that can fix it"`
-	// Problems: each thing that's wrong, as the fix would change it.
-	Problems []string `json:"problems,omitempty" doc:"Each thing that's wrong, e.g. \"category tv-sonarr → tv\""`
+	// Problems: each thing that's wrong, and the repair that puts just it right.
+	Problems []wiring.Problem `json:"problems,omitempty" doc:"Each thing that's wrong, e.g. \"qBittorrent category tv-sonarr → tv\""`
 }
 
 // Step is one wizard step with its latest check results.
@@ -64,6 +64,8 @@ type Input struct {
 	Pin      int      `json:"pin,omitempty" doc:"Plex sign-in PIN to wait for (signin)"`
 	Plex     string   `json:"plex,omitempty" doc:"Plex server to use: a server ID from GET /api/setup/plex, or \"stack\" (plex connect)"`
 	Replace  []string `json:"replace,omitempty" maxItems:"64" doc:"Names whose records dockarr didn't create, to replace with dockarr's (domain connect, tunnel or sync)"`
+	App      string   `json:"app,omitempty" pattern:"^[a-z][a-z0-9_]*$" maxLength:"64" doc:"The app to repair (apps repair)"`
+	Repairs  []string `json:"repairs,omitempty" maxItems:"8" doc:"The repairs to make in it, from its check's problems (apps repair)"`
 }
 
 // ErrBusy means another setup task is running.
@@ -188,7 +190,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
 		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},
-		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "connect": s.connectApps, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
+		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "repair": s.repairApp, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
 		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
 		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},

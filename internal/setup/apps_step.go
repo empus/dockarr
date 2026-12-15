@@ -2,7 +2,6 @@ package setup
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -41,10 +40,13 @@ func (s *Service) Wire(ctx context.Context, w io.Writer) error {
 	return s.wire(ctx, w, e)
 }
 
-// connectApps sends dockarr's settings to the running apps again, without
-// deploying or restarting anything.
-func (s *Service) connectApps(ctx context.Context, w io.Writer, e *env, _ Input) error {
-	return errors.Join(s.wire(ctx, w, e), s.SyncQbit(ctx, w))
+// repairApp puts just the named problems right in one app, as a failed
+// check's Fix does; nothing else in it or in any other app changes.
+func (s *Service) repairApp(ctx context.Context, w io.Writer, e *env, in Input) error {
+	if in.App == "" || len(in.Repairs) == 0 {
+		return &InputError{"name the app and what to repair"}
+	}
+	return s.wirer.Repair(ctx, w, s.folders(e), in.App, in.Repairs)
 }
 
 // deployApps deploys the enabled apps (applying any pending changes,
