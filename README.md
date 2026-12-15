@@ -8,7 +8,7 @@ A self-hosted web console that sets up, wires together, monitors and manages an 
 
 ![The Overview: headline numbers, VPN, storage and downloads, what Plex is playing and a tile per app](docs/images/overview.png)
 
-**[More screenshots →](docs/management.md)** Every page, with Settings, Downloads, Requests, Statistics, Backups, Apps and the phone view.
+**[More screenshots →](docs/management.md)** Every page, with Settings, Downloads, Calendar, Add, Requests, Statistics, Backups, Apps and the phone view.
 
 ## What it does
 

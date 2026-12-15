@@ -39,6 +39,16 @@ const shots: Shot[] = [
   { name: 'settings', path: '/settings?step=vpn', view: desktop, full: true },
   { name: 'downloads', path: '/downloads', view: desktop },
   { name: 'calendar', path: '/calendar', view: desktop },
+  {
+    name: 'add',
+    path: '/add',
+    view: desktop,
+    then: async (page) => {
+      await page.getByRole('searchbox', { name: /^Find a show/ }).fill('harbour')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(600)
+    },
+  },
   { name: 'statistics', path: '/stats?days=7', view: desktop },
   { name: 'requests', path: '/requests', view: desktop },
   {

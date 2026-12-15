@@ -71,9 +71,13 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ## Calendar
 
+![The Calendar's week: episodes and films due, marked Downloaded or Missing](images/calendar.png)
+
 **Calendar** (`g k`) shows what Sonarr and Radarr expect: monitored episodes with their air time, and films on each of their release dates, in cinemas, digital and physical. **Week** (`w`) shows a week, a column a day; **Month** (`m`) shows the whole month from Monday, each title on a line with a green mark once downloaded and an amber one when missing. On a narrow screen both become a list of days, and the month lists only days with something on. The calendar remembers which view you last used in this browser. In the week view each title is marked **Downloaded** once it's in the library, or **Missing** when its date has passed without it. **Previous** (`p`), **This week** or **This month** (`t`) and **Next** (`n`) move a week or a month at a time, and **TV** or **Films** shows only one app. Times are in your browser's time zone. Click a title to see its details.
 
 ## Add
+
+![Add: search results for a show, and the shows Sonarr monitors](images/add.png)
 
 **Add** (`g n`) finds a show or film and puts it in Sonarr or Radarr, which search your indexers for it at once and send what they find to qBittorrent or SABnzbd. Pick **TV** (`t`) or **Films** (`f`), type a title (`/` jumps to the box) and press **Enter**. Shows come from TheTVDB through Sonarr, films from TMDB through Radarr; `tvdb:ID`, `tmdb:ID` and `imdb:ID` find one exactly. **Quality** is the profile to download in, dockarr's own by default, and for a show **Get** says which episodes: all, only new ones, the first season or the latest. **Add to Sonarr** or **Add to Radarr** adds it, monitored, in the app's first library folder. What's already in your library says so; click its title to see its details. Below, **Monitored shows** or **Monitored films** lists what Sonarr or Radarr is watching for, by title: a show's episodes on disk out of those aired and its next one, a film **Downloaded**, **Missing** or not out yet. Type in its filter to narrow it, and click a title for its details. **Stop** (operators) asks first, then tells Sonarr or Radarr to stop watching for that title: it stays in the library with its files, and you can monitor it again in the app. Adding needs an operator or admin. It's on the phone's bottom bar, so you can add something from the sofa.
 
