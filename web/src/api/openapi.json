@@ -9103,6 +9103,7 @@
     },
     "/api/containers": {
       "get": {
+        "description": "dockarr itself, the media stack's apps, and a Plex server on this machine. Other containers aren't listed.",
         "operationId": "list-containers",
         "responses": {
           "200": {
@@ -9141,7 +9142,7 @@
             "session": []
           }
         ],
-        "summary": "List all containers",
+        "summary": "List dockarr's containers",
         "tags": [
           "containers"
         ]
@@ -9209,7 +9210,7 @@
             "session": []
           }
         ],
-        "summary": "Inspect one container",
+        "summary": "Inspect one of dockarr's containers",
         "tags": [
           "containers"
         ]

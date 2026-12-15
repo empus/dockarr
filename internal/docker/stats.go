@@ -28,6 +28,7 @@ type cpuSample struct{ total, system uint64 }
 type Collector struct {
 	docker   *Client
 	interval time.Duration
+	keep     func(Container) bool
 
 	mu      sync.Mutex
 	prev    map[string]cpuSample
@@ -36,9 +37,10 @@ type Collector struct {
 	lastErr string
 }
 
-// NewCollector creates a collector sampling every interval.
-func NewCollector(d *Client, interval time.Duration) *Collector {
-	return &Collector{docker: d, interval: interval, prev: map[string]cpuSample{}, subs: map[chan []Stats]struct{}{}}
+// NewCollector creates a collector sampling, every interval, the running
+// containers keep accepts.
+func NewCollector(d *Client, interval time.Duration, keep func(Container) bool) *Collector {
+	return &Collector{docker: d, interval: interval, keep: keep, prev: map[string]cpuSample{}, subs: map[chan []Stats]struct{}{}}
 }
 
 // Run samples until ctx is cancelled.
@@ -86,7 +88,7 @@ func (c *Collector) sample(ctx context.Context) {
 	var wg sync.WaitGroup
 	results := make(chan container.StatsResponse, len(list))
 	for _, ct := range list {
-		if ct.State != "running" {
+		if ct.State != "running" || !c.keep(ct) {
 			continue
 		}
 		wg.Add(1)
