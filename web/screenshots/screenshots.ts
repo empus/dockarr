@@ -38,6 +38,7 @@ const shots: Shot[] = [
   },
   { name: 'settings', path: '/settings?step=vpn', view: desktop, full: true },
   { name: 'downloads', path: '/downloads', view: desktop },
+  { name: 'calendar', path: '/calendar', view: desktop },
   { name: 'statistics', path: '/stats?days=7', view: desktop },
   { name: 'requests', path: '/requests', view: desktop },
   {

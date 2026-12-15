@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -51,6 +52,22 @@ func (s *Server) registerDownloads() {
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []downloads.Finished }, error) {
 		ev, err := s.Downloads.Recent(ctx, 50)
 		return &struct{ Body []downloads.Finished }{ev}, downloadsErr(err)
+	})
+
+	register(s, viewer, huma.Operation{
+		OperationID: "get-calendar", Method: http.MethodGet, Path: "/api/downloads/calendar", Tags: tags,
+		Summary:     "Monitored episodes airing and films released from start until end, from Sonarr and Radarr",
+		Description: "A film is listed once for each of its release dates (cinemas, digital, physical) in the range.",
+		Errors:      errs,
+	}, func(ctx context.Context, in *struct {
+		Start time.Time `query:"start" required:"true"`
+		End   time.Time `query:"end" required:"true" doc:"At most 62 days after start"`
+	}) (*struct{ Body []downloads.CalendarItem }, error) {
+		if !in.End.After(in.Start) || in.End.Sub(in.Start) > 62*24*time.Hour {
+			return nil, huma.Error422UnprocessableEntity("end must be after start, and at most 62 days later")
+		}
+		items, err := s.Downloads.Calendar(ctx, in.Start, in.End)
+		return &struct{ Body []downloads.CalendarItem }{items}, downloadsErr(err)
 	})
 
 	register(s, operator, huma.Operation{

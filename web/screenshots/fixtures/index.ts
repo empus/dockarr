@@ -1,3 +1,5 @@
+import { lookup, monitored, profiles } from './add.ts'
+import { calendar } from './calendar.ts'
 import { containerDetail, containers } from './containers.ts'
 import { recent, wantedPage } from './downloads.ts'
 import { events, eventStatus } from './events.ts'
@@ -31,6 +33,10 @@ export const fixtures: Fixtures = {
   '/api/users': misc.users,
   '/api/downloads/wanted': (q) => wantedPage(q),
   '/api/downloads/recent': recent,
+  '/api/downloads/calendar': calendar,
+  '/api/downloads/lookup': (q) => lookup(q),
+  '/api/downloads/profiles': profiles,
+  '/api/downloads/monitored': (q) => monitored(q),
   '/api/stats/summary': (q) => summary(q),
   '/api/stats/users': plexUsers,
   '/api/stats/media': plexMedia,

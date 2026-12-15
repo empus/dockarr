@@ -5,6 +5,8 @@ export type NavItem = {
     | '/'
     | '/apps'
     | '/downloads'
+    | '/calendar'
+    | '/add'
     | '/stats'
     | '/requests'
     | '/storage'
@@ -43,6 +45,21 @@ export const navItems: NavItem[] = [
     icon: 'download',
     keys: 'g q',
     services: ['qbittorrent', 'sabnzbd', 'sonarr', 'radarr'],
+  },
+  {
+    to: '/calendar',
+    label: 'Calendar',
+    icon: 'calendar',
+    keys: 'g k',
+    services: ['sonarr', 'radarr'],
+    notOnPhone: true,
+  },
+  {
+    to: '/add',
+    label: 'Add',
+    icon: 'plus',
+    keys: 'g n',
+    services: ['sonarr', 'radarr'],
   },
   { to: '/stats', label: 'Statistics', short: 'Stats', icon: 'chart', keys: 'g c', services: ['tautulli'] },
   { to: '/requests', label: 'Requests', icon: 'inbox', keys: 'g r', services: ['seerr'] },

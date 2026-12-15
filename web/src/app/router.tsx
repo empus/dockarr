@@ -5,6 +5,8 @@ import { AppShell } from '../components/layout/AppShell'
 import { AppDetailPage } from '../features/apps/AppDetailPage'
 import { AppsPage } from '../features/apps/AppsPage'
 import { AuthPage } from '../features/auth/AuthPage'
+import { AddPage } from '../features/add/AddPage'
+import { CalendarPage } from '../features/calendar/CalendarPage'
 import { DownloadsPage } from '../features/downloads/DownloadsPage'
 import { validateDownloadsSearch } from '../features/downloads/search'
 import { IrcPage, validateIrcSearch } from '../features/irc/IrcPage'
@@ -47,6 +49,8 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => root, path: '/apps', component: AppsPage }),
   createRoute({ getParentRoute: () => root, path: '/requests', component: RequestsPage }),
+  createRoute({ getParentRoute: () => root, path: '/calendar', component: CalendarPage }),
+  createRoute({ getParentRoute: () => root, path: '/add', component: AddPage }),
   createRoute({
     getParentRoute: () => root,
     path: '/apps/$name',

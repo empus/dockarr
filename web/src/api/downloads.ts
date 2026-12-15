@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useEventSource } from '../lib/useEventSource'
 import { api, unwrap } from './client'
@@ -10,6 +10,10 @@ export type Download = components['schemas']['Download']
 export type DownloadClient = components['schemas']['DownloadClient']
 export type Wanted = components['schemas']['Wanted']
 export type Finished = components['schemas']['Finished']
+export type CalendarItem = components['schemas']['CalendarItem']
+export type Found = components['schemas']['Found']
+export type Watched = components['schemas']['Watched']
+export type Monitor = 'all' | 'future' | 'firstSeason' | 'latestSeason'
 export type Arr = Wanted['app']
 export type WantedKind = 'missing' | 'cutoff'
 export type DownloadRef = { client: Download['client']; id: string }
@@ -57,6 +61,68 @@ export function useRecent() {
     queryKey: ['downloads', 'recent'],
     queryFn: () => unwrap(api.GET('/api/downloads/recent')),
     refetchInterval: 60_000,
+  })
+}
+
+/** Episodes airing and films released from start until end. */
+export function useCalendar(start: Date, end: Date, enabled = true) {
+  const query = { start: start.toISOString(), end: end.toISOString() }
+  return useQuery({
+    queryKey: ['downloads', 'calendar', query],
+    queryFn: () => unwrap(api.GET('/api/downloads/calendar', { params: { query } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5 * 60_000,
+    enabled,
+  })
+}
+
+/** Shows (TheTVDB, through Sonarr) or films (TMDB, through Radarr) matching term. */
+export function useLookup(app: Arr, term: string) {
+  return useQuery({
+    queryKey: ['downloads', 'lookup', app, term],
+    queryFn: () => unwrap(api.GET('/api/downloads/lookup', { params: { query: { app, term } } })),
+    enabled: term.trim() !== '',
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+/** Sonarr's or Radarr's quality profiles, and the one dockarr set up. */
+export function useProfiles(app: Arr, enabled = true) {
+  return useQuery({
+    queryKey: ['downloads', 'profiles', app],
+    queryFn: () => unwrap(api.GET('/api/downloads/profiles', { params: { query: { app } } })),
+    staleTime: 5 * 60_000,
+    enabled,
+  })
+}
+
+/** The shows Sonarr or the films Radarr is monitoring, by title. */
+export function useMonitored(app: Arr, enabled = true) {
+  return useQuery({
+    queryKey: ['downloads', 'monitored', app],
+    queryFn: () => unwrap(api.GET('/api/downloads/monitored', { params: { query: { app } } })),
+    staleTime: 60_000,
+    enabled,
+  })
+}
+
+/** Stops Sonarr or Radarr watching for a show or film; it keeps its files. */
+export function useUnmonitor() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { app: Arr; id: number }) => unwrap(api.POST('/api/downloads/unmonitor', { body: b })),
+    onSuccess: (_, b) => qc.invalidateQueries({ queryKey: ['downloads', 'monitored', b.app] }),
+  })
+}
+
+/** Adds a show or film to Sonarr or Radarr, which then search for it. */
+export function useAddTitle() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { app: Arr; remoteId: number; profile: number; monitor: Monitor }) =>
+      unwrap(api.POST('/api/downloads/add', { body: b })),
+    onSuccess: (_, b) => qc.invalidateQueries({ queryKey: ['downloads', 'monitored', b.app] }),
   })
 }
 
