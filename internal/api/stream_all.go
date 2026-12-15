@@ -52,7 +52,7 @@ func (s *Server) streamAllLogs(w http.ResponseWriter, r *http.Request) {
 	lines := make(chan AppLogLine, 256)
 	var wg sync.WaitGroup
 	for _, c := range list {
-		ours := c.Project == stack.Project || c.Name == "dockarr"
+		ours := stack.Ours(c)
 		app := c.Name
 		if c.Project == stack.Project && c.Service != "" {
 			app = c.Service // its container may be renamed

@@ -461,7 +461,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all containers */
+        /**
+         * List dockarr's containers
+         * @description dockarr itself, the media stack's apps, and a Plex server on this machine. Other containers aren't listed.
+         */
         get: operations["list-containers"];
         put?: never;
         post?: never;
@@ -478,7 +481,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Inspect one container */
+        /** Inspect one of dockarr's containers */
         get: operations["get-container"];
         put?: never;
         post?: never;

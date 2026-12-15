@@ -167,10 +167,7 @@ func (s *Service) plexHere(ctx context.Context, e *env) *PlexHere {
 	name := stack.ContainerNameOf(mf, e.cfg)
 	i := slices.IndexFunc(others, func(o otherContainer) bool { return o.Name == name })
 	if i < 0 {
-		i = slices.IndexFunc(others, func(o otherContainer) bool {
-			img := strings.ToLower(o.Image)
-			return strings.Contains(img, "pms-docker") || strings.Contains(img, "/plex:") || strings.HasSuffix(img, "/plex")
-		})
+		i = slices.IndexFunc(others, func(o otherContainer) bool { return stack.PlexImage(o.Image) })
 	}
 	if i < 0 {
 		return nil
