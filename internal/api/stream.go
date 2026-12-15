@@ -65,7 +65,12 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	tail = min(tail, 5000)
 
-	rc, err := s.Docker.Logs(r.Context(), r.PathValue("id"), tail, true)
+	c, err := s.inspect(r.Context(), r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "container not found", http.StatusNotFound)
+		return
+	}
+	rc, err := s.Docker.Logs(r.Context(), c.ID, tail, true)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return

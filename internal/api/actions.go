@@ -15,9 +15,6 @@ import (
 	"github.com/empus/dockarr/internal/stack"
 )
 
-// selfProject is dockarr's own compose project; dockarr won't stop itself.
-const selfProject = "dockarr"
-
 func (s *Server) registerActions() {
 	tags := []string{"containers"}
 
@@ -29,11 +26,11 @@ func (s *Server) registerActions() {
 		ID     string `path:"id" doc:"Container ID or name"`
 		Action string `path:"action" enum:"start,stop,restart"`
 	}) (*struct{}, error) {
-		c, err := s.Docker.Inspect(ctx, in.ID)
+		c, err := s.inspect(ctx, in.ID)
 		if err != nil {
-			return nil, huma.Error404NotFound("container not found", err)
+			return nil, err
 		}
-		if in.Action == "stop" && c.Project == selfProject {
+		if in.Action == "stop" && c.Project == stack.SelfProject {
 			return nil, huma.Error409Conflict("dockarr can't stop itself; use docker compose on the host")
 		}
 		if err := s.containerAction(ctx, c.Container, in.Action); errors.Is(err, stack.ErrBusy) {
@@ -51,9 +48,9 @@ func (s *Server) registerActions() {
 	}, func(ctx context.Context, in *struct {
 		ID string `path:"id" doc:"Container ID or name"`
 	}) (*taskOutput, error) {
-		c, err := s.Docker.Inspect(ctx, in.ID)
+		c, err := s.inspect(ctx, in.ID)
 		if err != nil {
-			return nil, huma.Error404NotFound("container not found", err)
+			return nil, err
 		}
 		if !managed(c.Container) {
 			return nil, huma.Error422UnprocessableEntity("only services dockarr deployed can be updated here")

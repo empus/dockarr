@@ -112,9 +112,9 @@ Click any title to see its details: poster, ratings, its file, plays, and button
 
 ## Apps
 
-![The Apps page: every container, and a new dockarr release to install](images/apps.png)
+![The Apps page: dockarr's containers, and a new dockarr release to install](images/apps.png)
 
-**Apps** (`g a`) lists every container with its status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`.
+**Apps** (`g a`) lists dockarr's containers (dockarr itself, the stack's apps, and a Plex server on this machine) with their status, CPU, memory, image and ports, as a table or cards (`v`). Filter with `/`. Other containers on the machine aren't shown, counted in the top bar's totals, or touched.
 
 **Updates:** every app is pinned to an exact version. Every 12 hours dockarr looks for newer ones and tells you: once on Discord, Pushover and IRC, in a banner on the Overview, and in [Events](#events). Nothing updates by itself: **Update to …** on an app's page backs up its data first, and **Roll back** undoes it. **Update all** (`U`, admins) updates every app with a newer version in one go, with its progress live: new versions download in the background after each check (or first, if they haven't yet) while everything keeps running, then the apps update one at a time, the VPN first, and it stops at the first that fails.
 

@@ -42,7 +42,7 @@ function subscribe(cb: () => void) {
   }
 }
 
-/** Live stats for all running containers, keyed by container ID. One shared stream. */
+/** Live stats for dockarr's running containers, keyed by container ID. One shared stream. */
 export function useStats(): Record<string, LiveStats> {
   return useSyncExternalStore(subscribe, () => state)
 }

@@ -289,7 +289,7 @@ Bold and colour turn off in channels that block them (+c), or always; emoji can 
 
 | Action | What it does | Role |
 |---|---|---|
-| **Start**, **Stop**, **Restart** | Any container; dockarr won't stop itself. Starting or restarting gluetun recreates the apps in its network with it | Operator |
+| **Start**, **Stop**, **Restart** | Any of dockarr's containers (itself, the stack's apps, a Plex server on this machine); dockarr won't stop itself. Starting or restarting gluetun recreates the apps in its network with it | Operator |
 | **Update to …** / **Pull image** | Stack apps only: back up, switch version, recreate; or pull the pinned image again | Admin |
 | **Roll back** | Restores the data from just before the update (backing up the current data first) and the old version | Admin |
 
