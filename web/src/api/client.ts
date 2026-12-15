@@ -36,7 +36,8 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: ErrorBody; res
       .map((e) => [e.location?.replace(/^body\./, ''), e.message].filter(Boolean).join(': '))
       .join('; ')
     const base = error?.detail ?? error?.title ?? response.statusText
-    throw new ApiError(response.status, fields ? `${base}: ${fields}` : base)
+    // A detail that already says what the field details say isn't repeated.
+    throw new ApiError(response.status, fields && !base.includes(fields) ? `${base}: ${fields}` : base)
   }
   return data as T
 }
