@@ -3,6 +3,9 @@ package wiring
 import (
 	"context"
 	"crypto/md5"
+	"crypto/pbkdf2"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -90,6 +93,23 @@ func (r *run) wireBazarr(ctx context.Context, out io.Writer) error {
 	return r.subtitles(ctx, out, a)
 }
 
+// bazarrPassword reports whether a password matches Bazarr's stored hash:
+// "pbkdf2:sha256:<iterations>$<salt>$<hex>" since v1.6.3, which also
+// upgrades an older one on the next login, or the hex MD5 before it.
+func bazarrPassword(pw, stored string) bool {
+	if m := md5.Sum([]byte(pw)); stored == hex.EncodeToString(m[:]) {
+		return true
+	}
+	method, rest, _ := strings.Cut(stored, "$")
+	salt, want, _ := strings.Cut(rest, "$")
+	iter, err := strconv.Atoi(strings.TrimPrefix(method, "pbkdf2:sha256:"))
+	if !strings.HasPrefix(method, "pbkdf2:sha256:") || err != nil || iter < 1 || iter > 10_000_000 {
+		return false
+	}
+	key, err := pbkdf2.Key(sha256.New, pw, []byte(salt), iter, sha256.Size)
+	return err == nil && subtle.ConstantTimeCompare([]byte(hex.EncodeToString(key)), []byte(want)) == 1
+}
+
 func postForm(ctx context.Context, a api, form url.Values) error {
 	return a.do(ctx, http.MethodPost, "/system/settings", strings.NewReader(form.Encode()), "application/x-www-form-urlencoded", nil)
 }
@@ -117,8 +137,7 @@ func (r *run) checkBazarr(ctx context.Context, c *checker) {
 		c.fail("its API doesn't answer: %v", err)
 		return
 	}
-	sum := md5.Sum([]byte(r.cfg.Global["app_password"]))
-	if s.Auth.Type != "form" || s.Auth.Username != r.cfg.Global["app_username"] || s.Auth.Password != hex.EncodeToString(sum[:]) {
+	if s.Auth.Type != "form" || s.Auth.Username != r.cfg.Global["app_username"] || !bazarrPassword(r.cfg.Global["app_password"], s.Auth.Password) {
 		c.fail("its login isn't the app login (%s)", r.cfg.Global["app_username"])
 	} else {
 		c.good("login " + s.Auth.Username)

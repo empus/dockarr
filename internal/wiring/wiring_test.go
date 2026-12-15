@@ -147,6 +147,7 @@ type fakeBazarr struct {
 	form     url.Values
 	saves    int
 	profiles []map[string]any
+	version  string // Bazarr's version, e.g. v1.6.3
 }
 
 func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +165,7 @@ func (f *fakeBazarr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply := func(x any) { json.NewEncoder(w).Encode(x) }
 	switch {
 	case r.URL.Path == "/api/system/status":
-		reply(map[string]any{})
+		reply(map[string]any{"data": map[string]string{"bazarr_version": f.version}})
 	case r.URL.Path == "/api/system/settings" && r.Method == http.MethodPost:
 		r.ParseForm()
 		f.saves++
