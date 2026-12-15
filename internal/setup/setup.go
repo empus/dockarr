@@ -40,6 +40,8 @@ type Check struct {
 	Status string `json:"status" enum:"ok,warn,fail,skip"`
 	Detail string `json:"detail,omitempty"`
 	Fix    string `json:"fix,omitempty" doc:"Action of this step that can fix it"`
+	// Problems: each thing that's wrong, as the fix would change it.
+	Problems []string `json:"problems,omitempty" doc:"Each thing that's wrong, e.g. \"category tv-sonarr → tv\""`
 }
 
 // Step is one wizard step with its latest check results.
@@ -186,7 +188,7 @@ func New(st store.Store, stk *stack.Manager, d host.Docker, m host.Machine, wr *
 		{"vpn", "VPN", s.checkVPN, map[string]action{"deploy": s.deployVPN, "killswitch": s.testKillSwitch, "switch": s.switchServer}, []string{gluetun}},
 		{"downloads", "qBittorrent", s.checkDownloads, map[string]action{"deploy": s.deployQbit, "syncport": s.syncPort}, []string{"qbittorrent"}},
 		{"usenet", "Usenet", s.checkUsenet, map[string]action{"deploy": s.deployUsenet}, []string{"sabnzbd"}},
-		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
+		{"apps", "Apps", s.checkApps, map[string]action{"deploy": s.deployApps, "connect": s.connectApps, "moveshows": s.moveLibrary("sonarr"), "movemovies": s.moveLibrary("radarr")}, nil},
 		{"indexers", "Indexers", s.checkIndexers, map[string]action{"sync": s.syncIndexers}, []string{"prowlarr"}},
 		{"plex", "Plex", s.checkPlex, map[string]action{"signin": s.plexSignIn, "connect": s.setupPlex}, []string{"plex", "tautulli", "seerr"}},
 		{"livetv", "Live TV", s.checkLiveTV, map[string]action{"deploy": s.setupLiveTV, "register": s.registerLiveTV}, wiring.LiveTV},

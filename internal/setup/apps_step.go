@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -38,6 +39,12 @@ func (s *Service) Wire(ctx context.Context, w io.Writer) error {
 		return err
 	}
 	return s.wire(ctx, w, e)
+}
+
+// connectApps sends dockarr's settings to the running apps again, without
+// deploying or restarting anything.
+func (s *Service) connectApps(ctx context.Context, w io.Writer, e *env, _ Input) error {
+	return errors.Join(s.wire(ctx, w, e), s.SyncQbit(ctx, w))
 }
 
 // deployApps deploys the enabled apps (applying any pending changes,
@@ -113,7 +120,7 @@ func (s *Service) checkApps(ctx context.Context, _ io.Writer, e *env) []Check {
 	}
 	out := []Check{login}
 	for _, f := range s.wirer.Check(ctx, s.folders(e)) {
-		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix}
+		c := Check{ID: f.ID, Label: f.Label, Status: f.Status, Detail: f.Detail, Fix: f.Fix, Problems: f.Problems}
 		if c.Status == Fail && c.Fix == "" {
 			c.Fix = "deploy"
 		}

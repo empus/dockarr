@@ -155,3 +155,24 @@ func (s *Service) setting(ctx context.Context, key string) string {
 	}
 	return ""
 }
+
+// CheckFix is how to fix a failed check's event: the step's action its
+// latest check offers, and what that would change. Empty when the step
+// hasn't been checked since dockarr started, or the check passes now.
+func (s *Service) CheckFix(step, message string) (action string, problems []string) {
+	d := s.def(step)
+	if d == nil {
+		return "", nil
+	}
+	s.mu.Lock()
+	st := s.results[step]
+	s.mu.Unlock()
+	for _, c := range st.Checks {
+		if c.Status == Fail && c.Fix != "" && strings.HasPrefix(message, d.title+": "+c.Label+": ") {
+			if _, ok := d.actions[c.Fix]; ok {
+				return c.Fix, c.Problems
+			}
+		}
+	}
+	return "", nil
+}

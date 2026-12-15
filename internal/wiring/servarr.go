@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -260,7 +261,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 	if r.enabled("qbittorrent") {
 		r.checkProvider(ctx, c, a, "/downloadclient", "QBittorrent", "qBittorrent", func(p provider) string {
 			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
-				return fmt.Sprintf("uses category %v, not %s", p.field(cfg.field), want)
+				return fmt.Sprintf("category %v → %s", p.field(cfg.field), want)
 			}
 			return ""
 		})
@@ -268,7 +269,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 	if r.enabled(sabnzbd) {
 		r.checkProvider(ctx, c, a, "/downloadclient", "Sabnzbd", "SABnzbd", func(p provider) string {
 			if want := r.cfg.Global[cfg.category]; p.field(cfg.field) != want {
-				return fmt.Sprintf("uses category %v, not %s", p.field(cfg.field), want)
+				return fmt.Sprintf("category %v → %s", p.field(cfg.field), want)
 			}
 			return ""
 		})
@@ -278,7 +279,7 @@ func (r *run) checkArr(ctx context.Context, c *checker, id string) {
 	if err := a.get(ctx, "/config/mediamanagement", &mm); err != nil {
 		c.fail("media management: %v", err)
 	} else if bin := r.share(ctx, "recycle_dir"); mm["recycleBin"] != bin {
-		c.fail("deleted files aren't kept in the recycle bin %s", bin)
+		c.fail("recycle bin %v → %s", cmp.Or(fmt.Sprint(mm["recycleBin"]), "none"), bin)
 	} else if mm["copyUsingHardlinks"] != true || mm["setPermissionsLinux"] != false || mm["deleteEmptyFolders"] != false {
 		c.fail("file handling changed (hardlinks, permissions or empty folder clean-up)")
 	} else {

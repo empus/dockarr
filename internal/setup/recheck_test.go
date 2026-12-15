@@ -73,3 +73,27 @@ func TestRecheckDaily(t *testing.T) {
 		t.Errorf("checked twice: %q", got)
 	}
 }
+
+// A failed check's event gets the step action its latest check offers, with
+// what it would change; a passing check or an unknown action gets none.
+func TestCheckFix(t *testing.T) {
+	s := newService(t, &fakeDocker{})
+	s.results["apps"] = Step{Checks: []Check{
+		{Label: "Radarr", Status: Fail, Detail: "library /data/movies\nqBittorrent category movies-radarr → movies",
+			Fix: "connect", Problems: []string{"qBittorrent category movies-radarr → movies"}},
+		{Label: "Sonarr", Status: OK, Detail: "library /data/tv", Fix: "connect"},
+		{Label: "Bazarr", Status: Fail, Detail: "x", Fix: "nosuch"},
+	}}
+	act, changes := s.CheckFix("apps", "Apps: Radarr: library /data/movies\nqBittorrent category movies-radarr → movies")
+	if act != "connect" || len(changes) != 1 || changes[0] != "qBittorrent category movies-radarr → movies" {
+		t.Errorf("Radarr: %q %q", act, changes)
+	}
+	for _, msg := range []string{"Apps: Sonarr: library /data/tv", "Apps: Bazarr: x", "Apps: Prowlarr: y"} {
+		if act, _ := s.CheckFix("apps", msg); act != "" {
+			t.Errorf("%s: action %q, want none", msg, act)
+		}
+	}
+	if act, _ := s.CheckFix("nosuch", "Apps: Radarr: "); act != "" {
+		t.Errorf("unknown step: action %q", act)
+	}
+}

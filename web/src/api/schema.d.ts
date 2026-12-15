@@ -1371,7 +1371,7 @@ export interface paths {
         put?: never;
         /**
          * Run one of a step's actions, then its checks
-         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
+         * @description Actions: host/freeports, host/rename, scratch/prepare, nas/mount, nas/prepare, nas/startup (macOS), vpn/deploy, vpn/killswitch, vpn/switch, downloads/deploy, downloads/syncport, apps/deploy, apps/connect, apps/moveshows, apps/movemovies, indexers/sync, plex/signin, plex/connect, livetv/deploy, livetv/register, domain/connect, domain/tunnel, domain/sync, requests/connect, notify/test, notify/seerr. The action "check" is served by run-setup-check.
          */
         post: operations["run-setup-action"];
         delete?: never;
@@ -2344,6 +2344,8 @@ export interface components {
             fix?: string;
             id: string;
             label: string;
+            /** @description Each thing that's wrong, e.g. "category tv-sonarr → tv" */
+            problems?: string[];
             /** @enum {string} */
             status: "ok" | "warn" | "fail" | "skip";
         };
@@ -2807,8 +2809,12 @@ export interface components {
             time: string;
         };
         EventFix: {
+            /** @description The step's action that fixes it, run with run-setup-action */
+            action?: string;
             /** @description The service ID, for page app */
             app?: string;
+            /** @description What the action would change, e.g. "qBittorrent category tv-sonarr → tv" */
+            changes?: string[];
             /** @enum {string} */
             page: "settings" | "app" | "storage" | "backups" | "downloads" | "apps";
             /** @description The Settings step, for page settings */

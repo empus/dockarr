@@ -32,6 +32,10 @@ type eventFix struct {
 	Page string `json:"page" enum:"settings,app,storage,backups,downloads,apps"`
 	Step string `json:"step,omitempty" doc:"The Settings step, for page settings"`
 	App  string `json:"app,omitempty" doc:"The service ID, for page app"`
+	// Action and Changes: the step's action that fixes a failed check, and
+	// what it would change, for a Fix button to show before running it.
+	Action  string   `json:"action,omitempty" doc:"The step's action that fixes it, run with run-setup-action"`
+	Changes []string `json:"changes,omitempty" doc:"What the action would change, e.g. \"qBittorrent category tv-sonarr → tv\""`
 }
 
 // storagePages are the self-heal notes about disks, fixed on the Storage page.
@@ -110,7 +114,11 @@ func (s *Server) registerEvents() {
 		out := make([]eventView, len(list))
 		ids := s.appIDs(ctx)
 		for i, e := range list {
-			out[i] = eventView{ID: e.ID, Time: e.Time, App: e.App, Kind: e.Kind, Message: e.Message, Actor: e.Actor, Count: e.Count, Open: e.Open, Fix: fixFor(e, ids)}
+			f := fixFor(e, ids)
+			if f != nil && e.Open && strings.HasPrefix(e.Source, "checks/") && s.Setup != nil {
+				f.Action, f.Changes = s.Setup.CheckFix(f.Step, e.Message)
+			}
+			out[i] = eventView{ID: e.ID, Time: e.Time, App: e.App, Kind: e.Kind, Message: e.Message, Actor: e.Actor, Count: e.Count, Open: e.Open, Fix: f}
 		}
 		return &struct{ Body []eventView }{out}, nil
 	})

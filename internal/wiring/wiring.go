@@ -48,7 +48,10 @@ const (
 
 // Finding is the result of checking one app's wiring. Fix names the Setup
 // action that fixes it, when it's not the step's main one.
-type Finding struct{ ID, Label, Status, Detail, Fix string }
+type Finding struct {
+	ID, Label, Status, Detail, Fix string
+	Problems                       []string // each thing that's wrong, for a fix to show
+}
 
 // Folders returns the share's existing folder for a configured relative
 // path (matched in any case), so the apps use e.g. an existing TV/.
@@ -209,6 +212,10 @@ func (w *Wirer) Check(ctx context.Context, folders Folders) []Finding {
 			r.checkArr(ctx, &c, id)
 		}
 		f.Status, f.Detail = c.result()
+		if f.Status == Fail {
+			// It runs, so connecting sends dockarr's settings again.
+			f.Fix, f.Problems = "connect", c.bad
+		}
 		out = append(out, f)
 		if (id == "sonarr" || id == "radarr") && r.profileName(id) != "" {
 			out = append(out, r.checkQuality(ctx, id))
