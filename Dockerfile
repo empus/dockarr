@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
 
 # 3. Docker CLI and compose plugin (static binaries) to apply the media stack,
 #    for the target platform
-FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker
+FROM docker:29.10.1-cli@sha256:960ff7847fdf81be967b26b92fb38d89a2c887452d9c4e235e82b39737183967 AS docker
 
 # 4. Minimal runtime. dockarr needs the Docker socket, which is root-equivalent
 #    anyway, so the image runs as root rather than juggling the socket's GID.
